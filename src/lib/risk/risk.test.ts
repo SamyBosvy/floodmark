@@ -361,6 +361,30 @@ describe("reserve calculator and drill", () => {
     const moved = runDrill({ ...FJORD, avgOnlineTicket: 800, avgDailyPayout: 4000 }, "fails_today", 54000);
     expect(moved.northwindPays).toBeCloseTo(54000, 6);
   });
+  it("says what each decision still leaves uncovered", () => {
+    const d = runDrill({ ...FJORD, avgOnlineTicket: 800, avgDailyPayout: 4000 }, "fails_today");
+    expect(d.preventions).toEqual([
+      { kind: "full_reserve", amount: 108000, uncoveredAfter: 0 },
+      { kind: "payout_delay", days: 24, uncoveredAfter: 0 },
+      { kind: "limit", monthlySalesLimit: 13300, uncoveredAfter: 0 },
+      { kind: "band_reserve", amount: 54000, uncoveredAfter: 54000 },
+    ]);
+  });
+  it("never suggests a reserve of zero, or a band target that is already held", () => {
+    const small = { ...FJORD, avgDailyOnlineSales30: 0, sales30: 9000, refunds30: 155, reserveHeld: 0, band: "A" as const, avgOnlineTicket: 0, avgDailyPayout: 300 };
+    expect(runDrill(small, "fails_today").preventions).toEqual([
+      { kind: "full_reserve", amount: 200, uncoveredAfter: 0 },
+      { kind: "payout_delay", days: 1, uncoveredAfter: 0 },
+    ]);
+    const held = runDrill({ ...FJORD, avgOnlineTicket: 800, avgDailyPayout: 4000 }, "fails_today", 54000);
+    expect(held.preventions.some((x) => x.kind === "band_reserve")).toBe(false);
+  });
+  it("offers a sales limit only when it closes the gap, and reports a delay that is too short", () => {
+    const refunds = { ...FJORD, refunds30: 15000, avgOnlineTicket: 800, avgDailyPayout: 500 };
+    const d = runDrill(refunds, "fails_today");
+    expect(d.preventions.some((x) => x.kind === "limit")).toBe(false);
+    expect(d.preventions.find((x) => x.kind === "payout_delay")).toEqual({ kind: "payout_delay", days: 60, uncoveredAfter: 81000 });
+  });
   it("deliveries stopping for 30 days raises the exposure", () => {
     const d = runDrill({ ...FJORD, avgOnlineTicket: 800, avgDailyPayout: 4000 }, "deliveries_stop");
     expect(d.exposure.ead).toBeCloseTo(4000 * 0.6 * 75, 6);

@@ -21,12 +21,51 @@ export interface DrillResult {
   waitingCustomers: number;
   reserveCovers: number;
   northwindPays: number;
-  /** Decisions that would have prevented the uncovered loss. */
-  preventions: Array<
-    | { kind: "reserve"; amount: number }
-    | { kind: "payout_delay"; days: number }
-    | { kind: "limit"; monthlySalesLimit: number }
-  >;
+  /** Decisions that would have prevented or reduced the uncovered loss, each with what it still leaves uncovered. */
+  preventions: Prevention[];
+}
+
+export type Prevention = { uncoveredAfter: number } & (
+  | { kind: "full_reserve"; amount: number }
+  | { kind: "band_reserve"; amount: number }
+  | { kind: "payout_delay"; days: number }
+  | { kind: "limit"; monthlySalesLimit: number }
+);
+
+/** Longest payout delay the drill suggests, in days. */
+const MAX_DELAY_DAYS = 60;
+const roundUp100 = (x: number) => Math.ceil(x / 100) * 100;
+
+/**
+ * What could have been decided before the scenario, and the loss each option still leaves.
+ * An option that changes nothing (a band target at or below the reserve held) is left out, and a sales
+ * limit is only offered when it closes the gap alone: it cannot reduce chargebacks, refunds or a negative balance.
+ */
+export function drillPreventions(scen: DrillInputs, exposure: ExposureResult): Prevention[] {
+  if (exposure.uncovered <= 0) return [];
+  const { ead, reserveHeld, uncovered, targetReserve, futureDelivery } = exposure;
+  const left = (reserve: number) => Math.max(0, ead - reserve);
+  const out: Prevention[] = [];
+
+  const full = roundUp100(ead);
+  out.push({ kind: "full_reserve", amount: full, uncoveredAfter: left(full) });
+
+  if (scen.avgDailyPayout > 0) {
+    const days = Math.min(MAX_DELAY_DAYS, Math.ceil(uncovered / scen.avgDailyPayout));
+    out.push({ kind: "payout_delay", days, uncoveredAfter: Math.max(0, uncovered - days * scen.avgDailyPayout) });
+  }
+
+  // Room left in the reserve for future deliveries once the other parts of the exposure are counted.
+  const room = reserveHeld - (ead - futureDelivery);
+  if (futureDelivery > 0 && room > 0) {
+    const dailyCap = room / (scen.shareDeliveredLater * scen.avgDaysToDelivery);
+    const monthlySalesLimit = Math.floor((dailyCap * 30) / 100) * 100;
+    if (monthlySalesLimit > 0) out.push({ kind: "limit", monthlySalesLimit, uncoveredAfter: 0 });
+  }
+
+  const band = Math.round(targetReserve / 100) * 100;
+  if (band > reserveHeld && band < full) out.push({ kind: "band_reserve", amount: band, uncoveredAfter: left(band) });
+  return out;
 }
 
 export interface DrillInputs extends ExposureInputs {
@@ -87,19 +126,6 @@ export function runDrill(
     });
   }
 
-  const preventions: DrillResult["preventions"] = [];
-  if (exposure.uncovered > 0) {
-    preventions.push({ kind: "reserve", amount: Math.max(exposure.targetReserve, 0) });
-    if (scen.avgDailyPayout > 0) {
-      preventions.push({ kind: "payout_delay", days: Math.min(60, Math.ceil(exposure.uncovered / scen.avgDailyPayout)) });
-    }
-    if (exposure.futureDelivery > 0 && scen.shareDeliveredLater > 0 && scen.avgDaysToDelivery > 0) {
-      // Monthly online sales at which the future-delivery exposure equals the reserve held.
-      const dailyCap = exposure.reserveHeld / (scen.shareDeliveredLater * scen.avgDaysToDelivery);
-      preventions.push({ kind: "limit", monthlySalesLimit: Math.max(0, Math.floor((dailyCap * 30) / 100) * 100) });
-    }
-  }
-
   return {
     scenario,
     exposure,
@@ -107,6 +133,6 @@ export function runDrill(
     waitingCustomers: waiting.reduce((s, b) => s + b.customers, 0),
     reserveCovers: Math.min(exposure.reserveHeld, exposure.ead),
     northwindPays: exposure.uncovered,
-    preventions,
+    preventions: drillPreventions(scen, exposure),
   };
 }

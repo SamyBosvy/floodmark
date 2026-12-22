@@ -12,7 +12,7 @@ import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { portfolioQuery } from "@/lib/desk/queries";
 import { permissions, useDesk } from "@/lib/desk/session";
-import { SCENARIOS, runDrill, type Scenario } from "@/lib/risk";
+import { SCENARIOS, runDrill, type Prevention, type Scenario } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_desk/drill")({
@@ -56,6 +56,14 @@ function DrillPage() {
   const held = v.exposure.reserveHeld;
   const r = runDrill(v.drill, scenario, reserve ?? undefined, p.thresholds);
   const e = r.exposure;
+  const prevents = r.preventions.filter((x) => x.uncoveredAfter <= 0);
+  const reduces = r.preventions.filter((x) => x.uncoveredAfter > 0);
+  // Northwind's own rule is the band target; when that is already held, only the full amount helps.
+  const toPropose = r.preventions.find((x) => x.kind === "band_reserve") ?? r.preventions.find((x) => x.kind === "full_reserve");
+  const preventionText = (x: Prevention) =>
+    x.kind === "payout_delay" ? t("drill.prevent.payout_delay", { days: f.days(x.days) })
+    : x.kind === "limit" ? t("drill.prevent.limit", { amount: f.eur(x.monthlySalesLimit) })
+    : t(`drill.prevent.${x.kind}`, { amount: f.eur(x.amount), band: v.band });
 
   const run = () => {
     setRan(true);
@@ -248,17 +256,27 @@ function DrillPage() {
                 <p className="text-sm">{t("drill.preventNone")}</p>
               ) : (
                 <ul className="list-disc space-y-1.5 pl-5 text-sm">
-                  {r.preventions.map((x) => (
-                    <li key={x.kind}>
-                      {x.kind === "reserve" ? t("drill.prevent.reserve", { amount: f.eur(x.amount), band: v.band }) : x.kind === "payout_delay" ? t("drill.prevent.payout_delay", { days: x.days }) : t("drill.prevent.limit", { amount: f.eur(x.monthlySalesLimit) })}
-                    </li>
+                  {prevents.map((x) => (
+                    <li key={x.kind}>{preventionText(x)}</li>
                   ))}
                 </ul>
               )}
-              {can.propose && r.preventions.length > 0 ? (
+              {reduces.length > 0 ? (
+                <div className="border-t pt-3">
+                  <h3 className="text-sm font-semibold">{t("drill.reduceTitle")}</h3>
+                  <ul className="mt-1.5 list-disc space-y-1.5 pl-5 text-sm">
+                    {reduces.map((x) => (
+                      <li key={x.kind}>
+                        {preventionText(x)} <span className="font-medium text-act">{t("drill.preventLeaves", { amount: f.eur(x.uncoveredAfter) })}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {can.propose && toPropose && "amount" in toPropose ? (
                 <Button asChild className="tap">
-                  <Link to="/propose" search={{ merchant: v.m.id, option: "fixed", amount: Math.round(e.targetReserve / 100) * 100, scenario }}>
-                    {t("drill.toProposal")}
+                  <Link to="/propose" search={{ merchant: v.m.id, option: "fixed", amount: toPropose.amount, scenario }}>
+                    {t("drill.toProposal", { amount: f.eur(toPropose.amount) })}
                   </Link>
                 </Button>
               ) : null}

@@ -119,14 +119,15 @@ export function FormulaTip({ explained, formulaKey, vars, label, children }: { e
   );
 }
 
+/** A headline figure. Its size follows the width of its own box, so an amount is never cut off. */
 export function Stat({ label, value, sub, tip, emphasis }: { label: string; value: string; sub?: string; tip?: ReactNode; emphasis?: boolean }) {
   return (
-    <div className="min-w-0 px-4 py-4">
-      <div className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        <span className="truncate">{label}</span>
+    <div className="@container min-w-0 px-4 py-4">
+      <div className="flex min-h-8 items-center gap-1 text-xs font-medium uppercase text-muted-foreground lg:min-h-6">
+        <span>{label}</span>
         {tip}
       </div>
-      <p className={cn("num mt-1 truncate text-2xl font-medium sm:text-3xl", emphasis && "text-act")}>{value}</p>
+      <p className={cn("num mt-1 whitespace-nowrap text-[clamp(1rem,14.5cqi,1.875rem)] font-medium leading-tight", emphasis && "text-act")}>{value}</p>
       {sub ? <p className="mt-1 text-xs text-muted-foreground">{sub}</p> : null}
     </div>
   );

@@ -1,0 +1,82 @@
+import { todayUtc } from "@/lib/format";
+import { buildPortfolio, type Portfolio } from "./portfolio";
+import type {
+  AiDraftRow,
+  AuditRow,
+  DailyRow,
+  Db,
+  DecisionRow,
+  DisputeRow,
+  EvidenceRow,
+  MerchantRow,
+  MetricsRow,
+  ReserveRow,
+  ScoreRow,
+  SettingRow,
+} from "./types";
+
+/** Reads every page of a query: the Data API returns at most 1,000 rows per request. */
+export async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const size = 1000;
+  const out: T[] = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await page(from, from + size - 1);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as T[];
+    out.push(...rows);
+    if (rows.length < size) return out;
+  }
+}
+
+function unwrap<T>(res: { data: unknown; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return (res.data ?? []) as T;
+}
+
+export async function loadPortfolio(db: Db, workspaceId: string): Promise<Portfolio> {
+  const [merchants, metrics, reserves, scores, settings] = await Promise.all([
+    db.from("v_merchants").select("*").eq("workspace_id", workspaceId).order("name"),
+    db.rpc("merchant_metrics", { p_ws: workspaceId }),
+    db.from("reserves").select("*").eq("workspace_id", workspaceId),
+    db.from("v_score_results").select("*").eq("workspace_id", workspaceId).order("id"),
+    db.from("v_settings").select("*").eq("workspace_id", workspaceId),
+  ]);
+  return buildPortfolio({
+    workspaceId,
+    today: todayUtc(),
+    merchants: unwrap<MerchantRow[]>(merchants),
+    metrics: unwrap<MetricsRow[]>(metrics),
+    reserves: unwrap<ReserveRow[]>(reserves),
+    scores: unwrap<ScoreRow[]>(scores),
+    settings: unwrap<SettingRow[]>(settings),
+  });
+}
+
+export function loadDisputes(db: Db, workspaceId: string): Promise<DisputeRow[]> {
+  return fetchAll<DisputeRow>((from, to) =>
+    db.from("v_disputes").select("*").eq("workspace_id", workspaceId).order("reply_deadline").order("id").range(from, to),
+  );
+}
+export function loadEvidence(db: Db, workspaceId: string): Promise<EvidenceRow[]> {
+  return fetchAll<EvidenceRow>((from, to) => db.from("v_evidence").select("*").eq("workspace_id", workspaceId).order("ref").range(from, to));
+}
+export function loadDecisions(db: Db, workspaceId: string): Promise<DecisionRow[]> {
+  return fetchAll<DecisionRow>((from, to) =>
+    db.from("v_decisions").select("*").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).order("id").range(from, to),
+  );
+}
+export function loadDrafts(db: Db, workspaceId: string): Promise<AiDraftRow[]> {
+  return fetchAll<AiDraftRow>((from, to) =>
+    db.from("v_ai_drafts").select("*").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).order("id").range(from, to),
+  );
+}
+export function loadAudit(db: Db, workspaceId: string): Promise<AuditRow[]> {
+  return fetchAll<AuditRow>((from, to) =>
+    db.from("v_audit_events").select("*").eq("workspace_id", workspaceId).order("at", { ascending: false }).order("id", { ascending: false }).range(from, to),
+  );
+}
+export function loadDaily(db: Db, merchantId: string, fromDay: string): Promise<DailyRow[]> {
+  return fetchAll<DailyRow>((from, to) =>
+    db.from("v_daily_totals").select("*").eq("merchant_id", merchantId).gte("day", fromDay).order("day", { ascending: false }).order("id").range(from, to),
+  );
+}

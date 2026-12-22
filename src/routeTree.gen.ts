@@ -10,33 +10,253 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DeskRouteImport } from './routes/_desk'
+import { Route as AboutRouteImport } from './routes/about'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as DemoRouteImport } from './routes/demo'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as DeskAccessRouteImport } from './routes/_desk.access'
+import { Route as DeskAuditRouteImport } from './routes/_desk.audit'
+import { Route as DeskDecisionsRouteImport } from './routes/_desk.decisions'
+import { Route as DeskDisputesRouteImport } from './routes/_desk.disputes'
+import { Route as DeskDrillRouteImport } from './routes/_desk.drill'
+import { Route as DeskExposureRouteImport } from './routes/_desk.exposure'
+import { Route as DeskMonitorRouteImport } from './routes/_desk.monitor'
+import { Route as DeskProposeRouteImport } from './routes/_desk.propose'
+import { Route as DeskScoreRouteImport } from './routes/_desk.score'
+import { Route as DeskSettingsRouteImport } from './routes/_desk.settings'
+import { Route as DeskSqlRouteImport } from './routes/_desk.sql'
+import { Route as DeskMerchantsIndexRouteImport } from './routes/_desk.merchants.index'
+import { Route as DeskMerchantsMerchantIdRouteImport } from './routes/_desk.merchants.$merchantId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DeskRoute = DeskRouteImport.update({
+  id: '/_desk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DemoRoute = DemoRouteImport.update({
+  id: '/demo',
+  path: '/demo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeskAccessRoute = DeskAccessRouteImport.update({
+  id: '/access',
+  path: '/access',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskAuditRoute = DeskAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskDecisionsRoute = DeskDecisionsRouteImport.update({
+  id: '/decisions',
+  path: '/decisions',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskDisputesRoute = DeskDisputesRouteImport.update({
+  id: '/disputes',
+  path: '/disputes',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskDrillRoute = DeskDrillRouteImport.update({
+  id: '/drill',
+  path: '/drill',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskExposureRoute = DeskExposureRouteImport.update({
+  id: '/exposure',
+  path: '/exposure',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskMonitorRoute = DeskMonitorRouteImport.update({
+  id: '/monitor',
+  path: '/monitor',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskProposeRoute = DeskProposeRouteImport.update({
+  id: '/propose',
+  path: '/propose',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskScoreRoute = DeskScoreRouteImport.update({
+  id: '/score',
+  path: '/score',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskSettingsRoute = DeskSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskSqlRoute = DeskSqlRouteImport.update({
+  id: '/sql',
+  path: '/sql',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskMerchantsIndexRoute = DeskMerchantsIndexRouteImport.update({
+  id: '/merchants/',
+  path: '/merchants/',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskMerchantsMerchantIdRoute = DeskMerchantsMerchantIdRouteImport.update({
+  id: '/merchants/$merchantId',
+  path: '/merchants/$merchantId',
+  getParentRoute: () => DeskRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/auth': typeof AuthRoute
+  '/demo': typeof DemoRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/access': typeof DeskAccessRoute
+  '/audit': typeof DeskAuditRoute
+  '/decisions': typeof DeskDecisionsRoute
+  '/disputes': typeof DeskDisputesRoute
+  '/drill': typeof DeskDrillRoute
+  '/exposure': typeof DeskExposureRoute
+  '/monitor': typeof DeskMonitorRoute
+  '/propose': typeof DeskProposeRoute
+  '/score': typeof DeskScoreRoute
+  '/settings': typeof DeskSettingsRoute
+  '/sql': typeof DeskSqlRoute
+  '/merchants/$merchantId': typeof DeskMerchantsMerchantIdRoute
+  '/merchants/': typeof DeskMerchantsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/auth': typeof AuthRoute
+  '/demo': typeof DemoRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/access': typeof DeskAccessRoute
+  '/audit': typeof DeskAuditRoute
+  '/decisions': typeof DeskDecisionsRoute
+  '/disputes': typeof DeskDisputesRoute
+  '/drill': typeof DeskDrillRoute
+  '/exposure': typeof DeskExposureRoute
+  '/monitor': typeof DeskMonitorRoute
+  '/propose': typeof DeskProposeRoute
+  '/score': typeof DeskScoreRoute
+  '/settings': typeof DeskSettingsRoute
+  '/sql': typeof DeskSqlRoute
+  '/merchants/$merchantId': typeof DeskMerchantsMerchantIdRoute
+  '/merchants': typeof DeskMerchantsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_desk': typeof DeskRouteWithChildren
+  '/about': typeof AboutRoute
+  '/auth': typeof AuthRoute
+  '/demo': typeof DemoRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/_desk/access': typeof DeskAccessRoute
+  '/_desk/audit': typeof DeskAuditRoute
+  '/_desk/decisions': typeof DeskDecisionsRoute
+  '/_desk/disputes': typeof DeskDisputesRoute
+  '/_desk/drill': typeof DeskDrillRoute
+  '/_desk/exposure': typeof DeskExposureRoute
+  '/_desk/monitor': typeof DeskMonitorRoute
+  '/_desk/propose': typeof DeskProposeRoute
+  '/_desk/score': typeof DeskScoreRoute
+  '/_desk/settings': typeof DeskSettingsRoute
+  '/_desk/sql': typeof DeskSqlRoute
+  '/_desk/merchants/$merchantId': typeof DeskMerchantsMerchantIdRoute
+  '/_desk/merchants/': typeof DeskMerchantsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/about'
+    | '/auth'
+    | '/demo'
+    | '/reset-password'
+    | '/access'
+    | '/audit'
+    | '/decisions'
+    | '/disputes'
+    | '/drill'
+    | '/exposure'
+    | '/monitor'
+    | '/propose'
+    | '/score'
+    | '/settings'
+    | '/sql'
+    | '/merchants/$merchantId'
+    | '/merchants/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/about'
+    | '/auth'
+    | '/demo'
+    | '/reset-password'
+    | '/access'
+    | '/audit'
+    | '/decisions'
+    | '/disputes'
+    | '/drill'
+    | '/exposure'
+    | '/monitor'
+    | '/propose'
+    | '/score'
+    | '/settings'
+    | '/sql'
+    | '/merchants/$merchantId'
+    | '/merchants'
+  id:
+    | '__root__'
+    | '/'
+    | '/_desk'
+    | '/about'
+    | '/auth'
+    | '/demo'
+    | '/reset-password'
+    | '/_desk/access'
+    | '/_desk/audit'
+    | '/_desk/decisions'
+    | '/_desk/disputes'
+    | '/_desk/drill'
+    | '/_desk/exposure'
+    | '/_desk/monitor'
+    | '/_desk/propose'
+    | '/_desk/score'
+    | '/_desk/settings'
+    | '/_desk/sql'
+    | '/_desk/merchants/$merchantId'
+    | '/_desk/merchants/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DeskRoute: typeof DeskRouteWithChildren
+  AboutRoute: typeof AboutRoute
+  AuthRoute: typeof AuthRoute
+  DemoRoute: typeof DemoRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +268,176 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_desk': {
+      id: '/_desk'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof DeskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/demo': {
+      id: '/demo'
+      path: '/demo'
+      fullPath: '/demo'
+      preLoaderRoute: typeof DemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_desk/access': {
+      id: '/_desk/access'
+      path: '/access'
+      fullPath: '/access'
+      preLoaderRoute: typeof DeskAccessRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/audit': {
+      id: '/_desk/audit'
+      path: '/audit'
+      fullPath: '/audit'
+      preLoaderRoute: typeof DeskAuditRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/decisions': {
+      id: '/_desk/decisions'
+      path: '/decisions'
+      fullPath: '/decisions'
+      preLoaderRoute: typeof DeskDecisionsRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/disputes': {
+      id: '/_desk/disputes'
+      path: '/disputes'
+      fullPath: '/disputes'
+      preLoaderRoute: typeof DeskDisputesRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/drill': {
+      id: '/_desk/drill'
+      path: '/drill'
+      fullPath: '/drill'
+      preLoaderRoute: typeof DeskDrillRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/exposure': {
+      id: '/_desk/exposure'
+      path: '/exposure'
+      fullPath: '/exposure'
+      preLoaderRoute: typeof DeskExposureRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/monitor': {
+      id: '/_desk/monitor'
+      path: '/monitor'
+      fullPath: '/monitor'
+      preLoaderRoute: typeof DeskMonitorRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/propose': {
+      id: '/_desk/propose'
+      path: '/propose'
+      fullPath: '/propose'
+      preLoaderRoute: typeof DeskProposeRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/score': {
+      id: '/_desk/score'
+      path: '/score'
+      fullPath: '/score'
+      preLoaderRoute: typeof DeskScoreRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/settings': {
+      id: '/_desk/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof DeskSettingsRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/sql': {
+      id: '/_desk/sql'
+      path: '/sql'
+      fullPath: '/sql'
+      preLoaderRoute: typeof DeskSqlRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/merchants/': {
+      id: '/_desk/merchants/'
+      path: '/merchants'
+      fullPath: '/merchants/'
+      preLoaderRoute: typeof DeskMerchantsIndexRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/merchants/$merchantId': {
+      id: '/_desk/merchants/$merchantId'
+      path: '/merchants/$merchantId'
+      fullPath: '/merchants/$merchantId'
+      preLoaderRoute: typeof DeskMerchantsMerchantIdRouteImport
+      parentRoute: typeof DeskRoute
+    }
   }
 }
 
+interface DeskRouteChildren {
+  DeskAccessRoute: typeof DeskAccessRoute
+  DeskAuditRoute: typeof DeskAuditRoute
+  DeskDecisionsRoute: typeof DeskDecisionsRoute
+  DeskDisputesRoute: typeof DeskDisputesRoute
+  DeskDrillRoute: typeof DeskDrillRoute
+  DeskExposureRoute: typeof DeskExposureRoute
+  DeskMonitorRoute: typeof DeskMonitorRoute
+  DeskProposeRoute: typeof DeskProposeRoute
+  DeskScoreRoute: typeof DeskScoreRoute
+  DeskSettingsRoute: typeof DeskSettingsRoute
+  DeskSqlRoute: typeof DeskSqlRoute
+  DeskMerchantsMerchantIdRoute: typeof DeskMerchantsMerchantIdRoute
+  DeskMerchantsIndexRoute: typeof DeskMerchantsIndexRoute
+}
+
+const DeskRouteChildren: DeskRouteChildren = {
+  DeskAccessRoute: DeskAccessRoute,
+  DeskAuditRoute: DeskAuditRoute,
+  DeskDecisionsRoute: DeskDecisionsRoute,
+  DeskDisputesRoute: DeskDisputesRoute,
+  DeskDrillRoute: DeskDrillRoute,
+  DeskExposureRoute: DeskExposureRoute,
+  DeskMonitorRoute: DeskMonitorRoute,
+  DeskProposeRoute: DeskProposeRoute,
+  DeskScoreRoute: DeskScoreRoute,
+  DeskSettingsRoute: DeskSettingsRoute,
+  DeskSqlRoute: DeskSqlRoute,
+  DeskMerchantsMerchantIdRoute: DeskMerchantsMerchantIdRoute,
+  DeskMerchantsIndexRoute: DeskMerchantsIndexRoute,
+}
+
+const DeskRouteWithChildren = DeskRoute._addFileChildren(DeskRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DeskRoute: DeskRouteWithChildren,
+  AboutRoute: AboutRoute,
+  AuthRoute: AuthRoute,
+  DemoRoute: DemoRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

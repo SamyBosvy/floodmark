@@ -26,8 +26,12 @@ export function overMastercardLimit(chargebacks: number, ratio: number, t: Thres
   return chargebacks >= t.mcMinChargebacks && ratio >= t.mcRatio;
 }
 
-/** Northwind's own earlier warnings: watch at 0.65%, act at 0.9%. No minimum number of events. */
-export function northwindLevel(ratio: number, t: Thresholds = DEFAULT_THRESHOLDS): Level {
+/**
+ * Northwind's own earlier warnings: watch at 0.65%, act at 0.9%.
+ * They apply from a handful of events (3 by default), far below Visa's 1,500, so one stray dispute is not a warning.
+ */
+export function northwindLevel(ratio: number, events: number = Infinity, t: Thresholds = DEFAULT_THRESHOLDS): Level {
+  if (events < t.nwMinEvents) return "safe";
   if (ratio >= t.nwAct) return "act";
   if (ratio >= t.nwWatch) return "watch";
   return "safe";
@@ -67,6 +71,12 @@ export interface MonitorRow {
   mcProjectedRatio: number | null;
   mcProjectedOverLimit: boolean;
   northwind: Level;
+  northwindEvents: number;
+}
+
+function worstLevel(a: Level, b: Level): Level {
+  const rank: Record<Level, number> = { safe: 0, watch: 1, act: 2 };
+  return rank[a] >= rank[b] ? a : b;
 }
 
 export function monitorRow(i: MonitorInputs, t: Thresholds = DEFAULT_THRESHOLDS): MonitorRow {
@@ -76,7 +86,6 @@ export function monitorRow(i: MonitorInputs, t: Thresholds = DEFAULT_THRESHOLDS)
   const mRatio = mastercardRatio(i.mcChargebacksThisMonth, i.cardTransactionsLastMonth);
   const projCb = monthEndProjection(i.mcChargebacksThisMonth, i.daysElapsed, i.daysInMonth);
   const projMcRatio = projCb === null ? null : mastercardRatio(projCb, i.cardTransactionsLastMonth);
-  const worst = Math.max(vRatio, mRatio);
   return {
     visaEvents,
     visaRatio: vRatio,
@@ -89,7 +98,10 @@ export function monitorRow(i: MonitorInputs, t: Thresholds = DEFAULT_THRESHOLDS)
     mcProjectedChargebacks: projCb,
     mcProjectedRatio: projMcRatio,
     mcProjectedOverLimit: projCb !== null && projMcRatio !== null && overMastercardLimit(projCb, projMcRatio, t),
-    northwind: northwindLevel(worst, t),
+    northwind:
+      // The stricter of the two readings, each judged on its own event count.
+      worstLevel(northwindLevel(vRatio, visaEvents, t), northwindLevel(mRatio, i.mcChargebacksThisMonth, t)),
+    northwindEvents: visaEvents + i.mcChargebacksThisMonth,
   };
 }
 

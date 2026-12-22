@@ -1,0 +1,38 @@
+import type { Locale } from "@/i18n";
+
+const TAG: Record<Locale, string> = { en: "en-IE", fr: "fr-FR" };
+
+export function eur(v: number, locale: Locale, decimals = 0): string {
+  return new Intl.NumberFormat(TAG[locale], { style: "currency", currency: "EUR", minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(v);
+}
+export function pct(v: number, locale: Locale, decimals = 0): string {
+  return new Intl.NumberFormat(TAG[locale], { style: "percent", minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(v);
+}
+export function num(v: number, locale: Locale, decimals = 0): string {
+  return new Intl.NumberFormat(TAG[locale], { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(v);
+}
+/** A calendar date (YYYY-MM-DD or a timestamp), shown in UTC. */
+export function date(iso: string | null | undefined, locale: Locale): string {
+  if (!iso) return "–";
+  const d = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
+  return new Intl.DateTimeFormat(TAG[locale], { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(d);
+}
+export function dateTime(iso: string | null | undefined, locale: Locale): string {
+  if (!iso) return "–";
+  return new Intl.DateTimeFormat(TAG[locale], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(iso));
+}
+export function monthName(iso: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(TAG[locale], { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+}
+/** Today's date in UTC, the clock the database uses. */
+export function todayUtc(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+export function addDays(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+export function diffDays(a: string, b: string): number {
+  return Math.round((Date.parse(`${a.slice(0, 10)}T00:00:00Z`) - Date.parse(`${b.slice(0, 10)}T00:00:00Z`)) / 86400000);
+}

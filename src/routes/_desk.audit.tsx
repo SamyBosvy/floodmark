@@ -1,0 +1,154 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { z } from "zod";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Empty, PageHeader, Panel } from "@/components/desk/bits";
+import { AuditList } from "@/components/desk/parts";
+import { useI18n } from "@/i18n";
+import { en } from "@/i18n/en";
+import { downloadText, toCsv } from "@/lib/download";
+import { auditQuery, portfolioQuery } from "@/lib/desk/queries";
+import { useDesk } from "@/lib/desk/session";
+
+export const Route = createFileRoute("/_desk/audit")({
+  validateSearch: z.object({ group: z.string().optional(), actor: z.string().optional(), merchant: z.string().optional(), from: z.string().optional(), to: z.string().optional() }),
+  head: () => ({ meta: [{ title: `${en.audit.title} · ${en.app.name}` }, { name: "description", content: en.audit.lead }] }),
+  component: AuditPage,
+});
+
+const GROUPS = {
+  decision: (a: string) => a.startsWith("decision.") && a !== "decision.blocked",
+  block: (a: string) => a === "decision.blocked",
+  ai: (a: string) => a.startsWith("ai_draft."),
+  setting: (a: string) => a.startsWith("setting."),
+  access: (a: string) => a.startsWith("access.") || a.startsWith("export."),
+  dispute: (a: string) => a.startsWith("dispute."),
+  score: (a: string) => a.startsWith("score."),
+} as const;
+type Group = keyof typeof GROUPS;
+const LIMIT = 300;
+
+function AuditPage() {
+  const desk = useDesk();
+  const { t } = useI18n();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { data: p } = useSuspenseQuery(portfolioQuery(desk.workspaceId));
+  const { data: audit } = useSuspenseQuery(auditQuery(desk.workspaceId));
+  const names = new Map(p.merchants.map((v) => [v.m.id, v.m.name]));
+  const group = search.group && search.group in GROUPS ? (search.group as Group) : undefined;
+  const actors = Array.from(new Set(audit.map((a) => a.actor_name))).sort();
+  const merchants = Array.from(new Set(audit.map((a) => a.merchant_id).filter((x): x is string => Boolean(x))))
+    .map((id) => ({ id, name: names.get(id) ?? id }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const rows = audit.filter(
+    (a) => (!group || GROUPS[group](a.action)) && (!search.actor || a.actor_name === search.actor) && (!search.merchant || a.merchant_id === search.merchant) && (!search.from || a.at.slice(0, 10) >= search.from) && (!search.to || a.at.slice(0, 10) <= search.to),
+  );
+  const set = (patch: Record<string, string | undefined>) => navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }), replace: true });
+  const filtered = Boolean(group || search.actor || search.merchant || search.from || search.to);
+
+  const exportCsv = () => {
+    try {
+      downloadText(
+        `floodmark-audit-${p.today}.csv`,
+        toCsv(
+          ["when_utc", "who", "role", "action", "entity", "entity_id", "merchant", "before", "after", "reason"],
+          rows.map((a) => [a.at, a.actor_name, a.actor_role, a.action, a.entity, a.entity_id, a.merchant_id ? (names.get(a.merchant_id) ?? a.merchant_id) : "", a.before === null ? "" : JSON.stringify(a.before), a.after === null ? "" : JSON.stringify(a.after), a.reason]),
+        ),
+        "text/csv",
+      );
+    } catch {
+      toast.error(t("settings.exportFailed"));
+    }
+  };
+
+  return (
+    <>
+      <PageHeader
+        title={t("audit.title")}
+        lead={t("audit.lead")}
+        actions={
+          <Button type="button" variant="outline" className="tap" onClick={exportCsv}>
+            {t("common.exportCsv")}
+          </Button>
+        }
+      />
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="space-y-1">
+          <Label htmlFor="f-action">{t("audit.filterAction")}</Label>
+          <Select value={group ?? "all"} onValueChange={(v) => set({ group: v === "all" ? undefined : v })}>
+            <SelectTrigger id="f-action" className="tap bg-card">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("common.all")}</SelectItem>
+              {(Object.keys(GROUPS) as Group[]).map((g) => (
+                <SelectItem key={g} value={g}>
+                  {t(`audit.group.${g}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="f-actor">{t("audit.filterActor")}</Label>
+          <Select value={search.actor ?? "all"} onValueChange={(v) => set({ actor: v === "all" ? undefined : v })}>
+            <SelectTrigger id="f-actor" className="tap bg-card">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("common.all")}</SelectItem>
+              {actors.map((a) => (
+                <SelectItem key={a} value={a}>
+                  {a}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="f-merchant">{t("audit.filterMerchant")}</Label>
+          <Select value={search.merchant ?? "all"} onValueChange={(v) => set({ merchant: v === "all" ? undefined : v })}>
+            <SelectTrigger id="f-merchant" className="tap bg-card">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("common.all")}</SelectItem>
+              {merchants.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {m.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="f-from">{t("audit.filterFrom")}</Label>
+          <Input id="f-from" type="date" value={search.from ?? ""} onChange={(e) => set({ from: e.target.value || undefined })} className="tap bg-card" />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="f-to">{t("audit.filterTo")}</Label>
+          <Input id="f-to" type="date" value={search.to ?? ""} onChange={(e) => set({ to: e.target.value || undefined })} className="tap bg-card" />
+        </div>
+      </div>
+      <Panel
+        title={t("audit.count", { n: rows.length })}
+        hint={`${t("audit.appendOnly")} ${t("app.utcNote")}`}
+        actions={
+          filtered ? (
+            <button type="button" onClick={() => navigate({ to: ".", search: {}, replace: true })} className="min-h-11 text-sm font-medium text-primary underline underline-offset-4">
+              {t("audit.clear")}
+            </button>
+          ) : undefined
+        }
+      >
+        {rows.length === 0 ? <Empty>{t("common.noRows")}</Empty> : <AuditList rows={rows.slice(0, LIMIT)} merchantName={(id) => names.get(id)} />}
+        {rows.length > LIMIT ? <p className="border-t px-4 py-2 text-xs text-muted-foreground">{t("common.showing", { n: LIMIT, total: rows.length })}</p> : null}
+      </Panel>
+    </>
+  );
+}

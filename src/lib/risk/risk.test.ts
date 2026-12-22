@@ -104,7 +104,7 @@ describe("Acceptance 7: small merchant, 40 events at 2%", () => {
   const ratio = visaRatio(10, 30, 2000);
   it("ratio is 2%", () => expect(ratio).toBeCloseTo(0.02, 10));
   it('is not "over Visa\'s limit"', () => expect(overVisaMerchantLimit(events, ratio)).toBe(false));
-  it("does trigger Northwind's own warning", () => expect(northwindLevel(ratio)).toBe("act"));
+  it("does trigger Northwind's own warning", () => expect(northwindLevel(ratio, events)).toBe("act"));
   it("the monitor row says the same", () => {
     const row = monitorRow({
       visaFraudReports: 10,
@@ -182,6 +182,8 @@ describe("scheme limits", () => {
     expect(northwindLevel(0.0064)).toBe("safe");
     expect(northwindLevel(0.0065)).toBe("watch");
     expect(northwindLevel(0.009)).toBe("act");
+    expect(northwindLevel(0.04, 1)).toBe("safe");
+    expect(northwindLevel(0.04, 3)).toBe("act");
   });
   it("card-testing alert above five times the 30-day average", () => {
     expect(cardTestingAlert(260, 50)).toBe(true);

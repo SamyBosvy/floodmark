@@ -353,7 +353,7 @@ function makeCatalogue(): MerchantSpec[] {
   }
   sectors.forEach((sector, idx) => {
     const country = weighted(r, COUNTRIES);
-    const sole = r() < 0.265;
+    const sole = r() < 0.31;
     let name = "";
     for (let tries = 0; tries < 50 && (!name || used.has(name)); tries++) {
       name = sole
@@ -725,15 +725,15 @@ const SETTING_META: Record<string, { unit: string; kind: "scheme_rule" | "northw
   mc_min_chargebacks: { unit: "num", kind: "scheme_rule", source: "Mastercard Excessive Chargeback Program, minimum monthly chargebacks (as given in the project brief)" },
 };
 function makeSettings() {
-  const keys = [...Object.keys(SETTING_KEYS), "nw_min_events"];
-  const flat: Record<string, number> = { nw_min_events: 3 };
+  const keys = Object.keys(SETTING_KEYS);
+  const flat: Record<string, number> = {};
   const t = DEFAULT_THRESHOLDS;
   Object.assign(flat, {
     coverage_a: t.coverage.A, coverage_b: t.coverage.B, coverage_c: t.coverage.C, coverage_d: t.coverage.D, coverage_e: t.coverage.E,
     pd_a: t.pd.A, pd_b: t.pd.B, pd_c: t.pd.C, pd_d: t.pd.D, pd_e: t.pd.E,
     lgd_floor: t.lgdFloor, snapshot_max_age_days: t.snapshotMaxAgeDays,
     visa_merchant_ratio: t.visaMerchantRatio, visa_min_events: t.visaMinEvents, visa_portfolio_line_1: t.visaPortfolioLine1, visa_portfolio_line_2: t.visaPortfolioLine2,
-    mc_ratio: t.mcRatio, mc_min_chargebacks: t.mcMinChargebacks, nw_watch: t.nwWatch, nw_act: t.nwAct,
+    mc_ratio: t.mcRatio, mc_min_chargebacks: t.mcMinChargebacks, nw_watch: t.nwWatch, nw_act: t.nwAct, nw_min_events: t.nwMinEvents,
     card_testing_multiple: t.cardTestingMultiple, card_testing_min_failed: t.cardTestingMinFailed, dispute_due_red_days: t.disputeDueRedDays,
     health_high: t.healthHigh, drill_delivery_stop_days: t.drillDeliveryStopDays, drill_card_testing_share: t.drillCardTestingShare, drill_holiday_multiplier: t.drillHolidayMultiplier,
   });

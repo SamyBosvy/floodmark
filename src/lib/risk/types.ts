@@ -35,6 +35,8 @@ export interface Thresholds {
   mcMinChargebacks: number;
   nwWatch: number;
   nwAct: number;
+  /** Events needed before Northwind's own warning applies. Far below Visa's minimum. */
+  nwMinEvents: number;
   cardTestingMultiple: number;
   cardTestingMinFailed: number;
   disputeDueRedDays: number;

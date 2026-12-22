@@ -59,17 +59,29 @@ returns boolean language sql stable security definer set search_path = public as
   )
 $$;
 
-create function public.is_demo_workspace(_workspace_id uuid)
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.workspaces w where w.id = _workspace_id and w.is_demo)
+-- Workspaces a signed-out visitor may read: the demo only.
+create function public.demo_workspace_ids()
+returns setof uuid language sql stable security definer set search_path = public as $$
+  select id from public.workspaces where is_demo
+$$;
+
+-- Workspaces the signed-in user may read: the demo, plus their own while they hold a role.
+create function public.readable_workspace_ids()
+returns setof uuid language sql stable security definer set search_path = public as $$
+  select id from public.workspaces where is_demo
+  union
+  select p.workspace_id from public.profiles p
+  where p.id = auth.uid() and exists (select 1 from public.user_roles r where r.user_id = p.id)
 $$;
 
 revoke execute on function public.has_role(uuid, public.app_role) from public, anon;
 grant execute on function public.has_role(uuid, public.app_role) to authenticated, service_role;
 revoke execute on function public.is_member(uuid) from public, anon;
 grant execute on function public.is_member(uuid) to authenticated, service_role;
-revoke execute on function public.is_demo_workspace(uuid) from public;
-grant execute on function public.is_demo_workspace(uuid) to anon, authenticated, service_role;
+revoke execute on function public.demo_workspace_ids() from public;
+grant execute on function public.demo_workspace_ids() to anon, authenticated, service_role;
+revoke execute on function public.readable_workspace_ids() from public, anon;
+grant execute on function public.readable_workspace_ids() to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- Risk data
@@ -289,22 +301,24 @@ alter table public.decisions enable row level security;
 alter table public.audit_events enable row level security;
 alter table public.settings enable row level security;
 
-create policy "Anyone can read the demo workspace" on public.workspaces for select to anon, authenticated using (is_demo);
-create policy "Members read their workspace" on public.workspaces for select to authenticated using (public.is_member(id));
+create policy "Visitors read the demo workspace" on public.workspaces for select to anon using (is_demo);
+create policy "Users read the demo and their workspace" on public.workspaces for select to authenticated
+  using (id in (select public.readable_workspace_ids()));
 
 create policy "Members read colleagues" on public.profiles for select to authenticated
-  using (id = auth.uid() or public.is_member(workspace_id));
-create policy "Users read their own roles" on public.user_roles for select to authenticated using (user_id = auth.uid());
-create policy "Owner reads all roles" on public.user_roles for select to authenticated using (public.has_role(auth.uid(), 'owner'));
-create policy "Owner reads the allowlist" on public.allowed_emails for select to authenticated using (public.has_role(auth.uid(), 'owner'));
+  using (id = (select auth.uid()) or (select public.is_member(workspace_id)));
+create policy "Users read their own roles, the owner reads all" on public.user_roles for select to authenticated
+  using (user_id = (select auth.uid()) or (select public.has_role((select auth.uid()), 'owner')));
+create policy "Owner reads the allowlist" on public.allowed_emails for select to authenticated
+  using ((select public.has_role((select auth.uid()), 'owner')));
 
 do $$
 declare t text;
 begin
   foreach t in array array['merchants','daily_totals','disputes','evidence','reserves','score_results','ai_drafts','decisions','audit_events','settings']
   loop
-    execute format('create policy "Anyone can read demo rows" on public.%I for select to anon, authenticated using (public.is_demo_workspace(workspace_id))', t);
-    execute format('create policy "Members read their workspace rows" on public.%I for select to authenticated using (public.is_member(workspace_id))', t);
+    execute format('create policy "Visitors read demo rows" on public.%I for select to anon using (workspace_id in (select public.demo_workspace_ids()))', t);
+    execute format('create policy "Users read demo rows and their workspace rows" on public.%I for select to authenticated using (workspace_id in (select public.readable_workspace_ids()))', t);
   end loop;
 end $$;
 

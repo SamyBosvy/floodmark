@@ -1,0 +1,129 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { fail, type Result } from "./result";
+
+const uuid = z.string().uuid();
+const role = z.enum(["risk_analyst", "risk_lead", "disputes_specialist", "viewer"]);
+const band = z.enum(["A", "B", "C", "D", "E"]);
+const proposal = z.union([
+  z.object({ type: z.literal("fixed"), amount: z.number().min(0).max(100_000_000) }),
+  z.object({ type: z.literal("rolling"), percentage: z.number().min(0).max(1), daysHeld: z.number().int().min(1).max(365) }),
+  z.object({ monthlySalesLimit: z.number().min(0).max(1_000_000_000) }),
+  z.object({ days: z.number().int().min(1).max(90) }),
+  z.object({ action: z.literal("close_account") }),
+  z.object({ action: z.enum(["reply", "accept_loss"]), disputeRef: z.string().max(20) }),
+  z.object({ band, fromBand: band }),
+]);
+
+/** Every handler resolves the caller from their session and refuses when they hold no role. */
+async function withActor<T>(ctx: { supabase: import("./types").Db; userId: string }, run: (actor: import("./actor.server").Actor) => Promise<Result<T>>): Promise<Result<T>> {
+  const { getActor } = await import("./actor.server");
+  const actor = await getActor(ctx);
+  if (!actor) return fail("forbidden");
+  try {
+    return await run(actor);
+  } catch (error) {
+    console.error("desk action failed", error instanceof Error ? error.message : error);
+    return fail("failed");
+  }
+}
+
+export const prepareSignupFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ email: z.string().email().max(254) }).parse(d))
+  .handler(async ({ data }) => {
+    const { prepareSignup } = await import("./access.server");
+    await prepareSignup(data.email);
+    return { ok: true as const };
+  });
+
+export const syncAccessFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { syncAccess } = await import("./access.server");
+    return syncAccess(context);
+  });
+
+export const inviteFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ email: z.string().email().max(254), role }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./access.server")).invite(a, data.email, data.role)));
+
+export const changeRoleFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ email: z.string().email().max(254), role }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./access.server")).changeRole(a, data.email, data.role)));
+
+export const setRevokedFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ email: z.string().email().max(254), revoked: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./access.server")).setRevoked(a, data.email, data.revoked)));
+
+export const saveDecisionFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        id: uuid.optional(),
+        merchantId: uuid,
+        kind: z.enum(["reserve", "limit", "payout_delay", "dispute_reply", "close_account", "score_override"]),
+        proposal,
+        evidenceIds: z.array(z.string().regex(/^EV-\d{4,}$/)).max(40),
+        reason: z.string().max(2000),
+        disputeId: uuid.optional(),
+        aiDraftId: uuid.optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).saveDecision(context.supabase, a, data)));
+
+export const submitDecisionFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: uuid }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).submitDecision(context.supabase, a, data.id)));
+
+export const reviewDecisionFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: uuid, action: z.enum(["approve", "return", "reject"]), reason: z.string().max(2000) }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).reviewDecision(context.supabase, a, data.id, data.action, data.reason)));
+
+export const addEvidenceFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ disputeId: uuid, type: z.string().min(2).max(40).regex(/^[a-z_]+$/), datedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), text: z.string().min(3).max(400) }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).addEvidence(context.supabase, a, data)));
+
+export const markDisputeSentFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ disputeId: uuid }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).markDisputeSent(context.supabase, a, data.disputeId)));
+
+export const updateSettingFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ key: z.string().regex(/^[a-z0-9_]+$/).max(60), value: z.number().min(0).max(1_000_000), reason: z.string().min(3).max(500) }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).updateSetting(context.supabase, a, data.key, data.value, data.reason)));
+
+export const generateDraftFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({ kind: z.enum(["decision_memo", "merchant_notice", "dispute_reply", "score_explanation"]), merchantId: uuid, disputeId: uuid.optional(), proposal: proposal.optional(), locale: z.enum(["en", "fr"]) })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./ai.server")).generateDraft(context.supabase, a, data)));
+
+export const resolveDraftFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: uuid, action: z.enum(["accept", "edit", "reject"]), editedText: z.string().max(6000).optional() }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./ai.server")).resolveDraft(context.supabase, a, data.id, data.action, data.editedText)));
+
+export const logExportFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ format: z.enum(["json", "csv"]) }).parse(d))
+  .handler(async ({ data, context }) =>
+    withActor(context, async (a) => {
+      if (a.role !== "owner") return fail("forbidden");
+      const { audit } = await import("./actor.server");
+      await audit(a, { action: "export.run", entity: "export", entityId: data.format, after: { format: data.format } });
+      return { ok: true as const, data: null };
+    }),
+  );

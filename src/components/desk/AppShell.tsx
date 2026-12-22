@@ -1,0 +1,187 @@
+import { Suspense, useState, type ReactNode } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Activity, ClipboardCheck, Database, Gauge, Info, KeyRound, ListChecks, LogOut, Menu, ScrollText, Settings, Store, TableProperties, Waves } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useFmt } from "@/hooks/use-fmt";
+import { useI18n, type TKey } from "@/i18n";
+import { supabase } from "@/integrations/supabase/client";
+import { portfolioQuery } from "@/lib/desk/queries";
+import { permissions, useDesk, writeDemoRole } from "@/lib/desk/session";
+import { cn } from "@/lib/utils";
+import { Logo, PageLoading } from "./bits";
+import { InstallButton } from "./InstallButton";
+import { LanguageSwitch, ThemeToggle } from "./Prefs";
+
+type NavTo = "/exposure" | "/merchants" | "/disputes" | "/decisions" | "/drill" | "/monitor" | "/score" | "/sql" | "/audit" | "/settings" | "/about" | "/access";
+interface NavItem {
+  to: NavTo;
+  label: TKey;
+  icon: typeof Gauge;
+}
+const MAIN: NavItem[] = [
+  { to: "/exposure", label: "nav.exposure", icon: Gauge },
+  { to: "/merchants", label: "nav.merchants", icon: Store },
+  { to: "/disputes", label: "nav.disputes", icon: ListChecks },
+  { to: "/decisions", label: "nav.decisions", icon: ClipboardCheck },
+  { to: "/drill", label: "nav.drill", icon: Waves },
+];
+const MORE: NavItem[] = [
+  { to: "/monitor", label: "nav.monitor", icon: Activity },
+  { to: "/score", label: "nav.score", icon: TableProperties },
+  { to: "/sql", label: "nav.sql", icon: Database },
+  { to: "/audit", label: "nav.audit", icon: ScrollText },
+  { to: "/settings", label: "nav.settings", icon: Settings },
+  { to: "/about", label: "nav.about", icon: Info },
+];
+const ACCESS: NavItem = { to: "/access", label: "nav.access", icon: KeyRound };
+
+function NavLink({ item, onClick, compact }: { item: NavItem; onClick?: () => void; compact?: boolean }) {
+  const { t } = useI18n();
+  const Icon = item.icon;
+  return (
+    <Link
+      to={item.to}
+      {...(onClick ? { onClick } : {})}
+      className={cn(
+        "tap flex items-center gap-2.5 border-l-2 border-transparent px-3 text-sm text-foreground hover:bg-accent",
+        compact && "min-h-14 flex-1 flex-col justify-center gap-0.5 border-l-0 border-t-2 px-1 text-[11px] leading-tight",
+      )}
+      activeProps={{ className: "border-primary bg-accent font-semibold", "aria-current": "page" }}
+    >
+      <Icon className="size-4 shrink-0" aria-hidden="true" />
+      <span className={cn(compact ? "max-w-full truncate" : "truncate")}>{t(item.label)}</span>
+    </Link>
+  );
+}
+
+function Freshness() {
+  const desk = useDesk();
+  const { t } = useI18n();
+  const f = useFmt();
+  const { data } = useQuery(portfolioQuery(desk.workspaceId));
+  if (!data?.lastLoadedAt) return null;
+  const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(data.lastLoadedAt));
+  return (
+    <p className="truncate text-xs text-muted-foreground">
+      {t("common.dataAsOf", { when: `${f.rel(data.lastLoadedAt.slice(0, 10), data.today)} ${time} UTC` })}
+    </p>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const desk = useDesk();
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const more = permissions(desk).owner && desk.mode === "live" ? [...MORE, ACCESS] : MORE;
+
+  const leave = async () => {
+    await qc.cancelQueries();
+    qc.clear();
+    if (desk.mode === "demo") writeDemoRole(null);
+    else await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  };
+  const leaveLabel = t(desk.mode === "demo" ? "common.exitDemo" : "common.signOut");
+  const who = (
+    <div className="min-w-0 text-xs">
+      <p className="truncate font-medium">{desk.name}</p>
+      <p className="truncate text-muted-foreground">{t(`roles.${desk.roleLabel}`)}</p>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      {desk.mode === "demo" ? (
+        <div role="status" className="sticky top-0 z-40 flex min-h-7 items-center justify-center border-b border-watch bg-watch-soft px-4 py-1 text-center text-xs font-medium text-foreground">
+          {t("app.demoBanner")}
+        </div>
+      ) : null}
+      <div className="flex flex-1">
+        <aside className={cn("sticky hidden w-56 shrink-0 flex-col border-r bg-card md:flex", desk.mode === "demo" ? "top-7 h-[calc(100dvh-1.75rem)]" : "top-0 h-dvh")}>
+          <Link to="/exposure" className="flex items-center gap-2 border-b px-4 py-3">
+            <Logo />
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold leading-tight">{t("app.name")}</span>
+              <span className="block truncate text-xs text-muted-foreground">{t("app.company")}</span>
+            </span>
+          </Link>
+          <nav aria-label={t("nav.main")} className="flex-1 overflow-y-auto py-2">
+            {MAIN.map((i) => (
+              <NavLink key={i.to} item={i} />
+            ))}
+            <p className="mt-4 px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t("common.more")}</p>
+            {more.map((i) => (
+              <NavLink key={i.to} item={i} />
+            ))}
+          </nav>
+          <div className="space-y-2 border-t p-3">
+            <InstallButton className="w-full" />
+            {who}
+            <button type="button" onClick={leave} className="tap flex w-full items-center gap-2 border px-3 text-sm hover:bg-accent">
+              <LogOut className="size-4" aria-hidden="true" />
+              {leaveLabel}
+            </button>
+          </div>
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex items-center justify-between gap-3 border-b bg-card px-4 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <Link to="/exposure" className="flex items-center gap-2 md:hidden" aria-label={t("app.name")}>
+                <Logo />
+              </Link>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium md:hidden">{t(`roles.${desk.roleLabel}`)}</p>
+                <Freshness />
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <LanguageSwitch />
+              <ThemeToggle className="hidden sm:inline-flex" />
+            </div>
+          </div>
+          <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-10">
+            <Suspense fallback={<PageLoading />}>{children}</Suspense>
+          </main>
+        </div>
+      </div>
+
+      <nav aria-label={t("nav.main")} className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
+        {MAIN.map((i) => (
+          <NavLink key={i.to} item={i} compact />
+        ))}
+        <button type="button" onClick={() => setMoreOpen(true)} className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent px-1 text-[11px] leading-tight hover:bg-accent">
+          <Menu className="size-4" aria-hidden="true" />
+          {t("common.more")}
+        </button>
+      </nav>
+      <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+        <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <SheetHeader>
+            <SheetTitle>{t("common.more")}</SheetTitle>
+          </SheetHeader>
+          <div className="px-2">
+            {more.map((i) => (
+              <NavLink key={i.to} item={i} onClick={() => setMoreOpen(false)} />
+            ))}
+            <div className="mt-3 space-y-3 border-t px-2 pt-3">
+              <div className="flex items-center justify-between gap-3">
+                {who}
+                <ThemeToggle />
+              </div>
+              <InstallButton className="w-full" />
+              <button type="button" onClick={leave} className="tap flex w-full items-center gap-2 border px-3 text-sm hover:bg-accent">
+                <LogOut className="size-4" aria-hidden="true" />
+                {leaveLabel}
+              </button>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}
+

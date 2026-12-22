@@ -1,0 +1,195 @@
+import { useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { AlertTriangle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { useFmt } from "@/hooks/use-fmt";
+import { useI18n, type TKey } from "@/i18n";
+import { resolveDraftFn } from "@/lib/desk/desk.functions";
+import { permissions, useBlockText, useDesk, useDeskAction } from "@/lib/desk/session";
+import type { AiDraftRow, AuditRow, DecisionRow, DecisionStatus, ProposalJson } from "@/lib/desk/types";
+import { SOURCE_FIELDS, analyseDraft, type Block, type Level } from "@/lib/risk";
+import { cn } from "@/lib/utils";
+import { Tag } from "./bits";
+
+const FIELDS = new Set(SOURCE_FIELDS);
+
+export function useProposalText() {
+  const { t } = useI18n();
+  const f = useFmt();
+  return (p: ProposalJson): string => {
+    if ("type" in p) return p.type === "fixed" ? t("decisions.p.fixed", { amount: f.eur(p.amount) }) : t("decisions.p.rolling", { pct: f.pct(p.percentage), days: p.daysHeld });
+    if ("monthlySalesLimit" in p) return t("decisions.p.limit", { amount: f.eur(p.monthlySalesLimit) });
+    if ("days" in p) return t("decisions.p.payout_delay", { days: p.days });
+    if ("band" in p) return t("decisions.p.score_override", { band: p.band });
+    if (p.action === "close_account") return t("decisions.p.close_account");
+    return t(p.action === "reply" ? "decisions.p.reply" : "decisions.p.accept_loss", { ref: p.disputeRef });
+  };
+}
+
+const STATUS_LEVEL: Record<DecisionStatus, Level | "neutral"> = { Draft: "neutral", Submitted: "watch", Approved: "safe", Returned: "watch", Rejected: "act" };
+export function DecisionStatusTag({ status }: { status: DecisionStatus }) {
+  const { t } = useI18n();
+  return <Tag level={STATUS_LEVEL[status]}>{t(`decisionStatus.${status}`)}</Tag>;
+}
+
+/** The rules that stop a proposal, in plain words. */
+export function BlockList({ blocks, title }: { blocks: Block[]; title: TKey }) {
+  const { t } = useI18n();
+  const text = useBlockText();
+  if (blocks.length === 0) return null;
+  return (
+    <div role="alert" className="border border-act bg-act-soft px-4 py-3 text-sm">
+      <p className="flex items-center gap-2 font-semibold">
+        <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+        {t(title)}
+      </p>
+      <ul className="mt-2 list-disc space-y-1 pl-5">
+        {blocks.map((b) => (
+          <li key={b.code}>{text(b)}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** An AI draft: labelled until a person accepts or edits it, with every uncited sentence marked. */
+export function DraftCard({ draft, evidenceRefs, compact }: { draft: AiDraftRow; evidenceRefs: ReadonlySet<string>; compact?: boolean }) {
+  const { t } = useI18n();
+  const f = useFmt();
+  const desk = useDesk();
+  const act = useDeskAction();
+  const resolve = useServerFn(resolveDraftFn);
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const text = draft.edited_text ?? draft.text;
+  const [value, setValue] = useState(text);
+  const analysis = useMemo(() => analyseDraft(text, evidenceRefs, FIELDS), [text, evidenceRefs]);
+  const open = draft.status === "pending" || draft.status === "edited";
+  const label: TKey = draft.status === "accepted" ? "ai.accepted" : draft.status === "edited" ? "ai.edited" : draft.status === "rejected" ? "ai.rejected" : draft.source === "template" ? "ai.template" : "ai.label";
+  const run = async (action: "accept" | "edit" | "reject") => {
+    setBusy(true);
+    const done = await act(() => resolve({ data: action === "edit" ? { id: draft.id, action, editedText: value } : { id: draft.id, action } }), {
+      success: t(action === "accept" ? "ai.acceptedOk" : action === "edit" ? "ai.editedOk" : "ai.rejectedOk"),
+    });
+    setBusy(false);
+    if (done !== null) setEditing(false);
+  };
+  return (
+    <article className={cn("border bg-card", draft.status === "rejected" && "opacity-70")}>
+      <header className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+        <Tag level={draft.status === "accepted" ? "safe" : draft.status === "rejected" ? "neutral" : "watch"}>{t(label)}</Tag>
+        <span className="text-xs font-medium">{t(`ai.kind.${draft.kind}`)}</span>
+        <span className="text-xs text-muted-foreground">
+          {t("ai.dataDate", { date: f.date(draft.snapshot_date) })} · {draft.created_by_name}
+        </span>
+      </header>
+      <div className="px-4 py-3">
+        {editing ? (
+          <Textarea value={value} onChange={(e) => setValue(e.target.value)} rows={compact ? 6 : 9} className="text-sm" aria-label={t("ai.edit")} />
+        ) : (
+          <p className="text-sm leading-relaxed">
+            {analysis.sentences.map((s, i) => (
+              <span key={i}>
+                <span className={cn(!s.ok && "bg-highlight px-0.5")}>{s.text}</span>
+                {!s.ok ? <span className="mx-1 border border-act px-1 text-[11px] font-medium text-act">{t(s.unknown.length ? "ai.unknownCitation" : "ai.uncited")}</span> : null}{" "}
+              </span>
+            ))}
+          </p>
+        )}
+        <p className={cn("mt-3 text-xs", analysis.ok ? "text-muted-foreground" : "font-medium text-act")}>{analysis.ok ? t("ai.allCited") : t("ai.uncitedCount", { n: analysis.sentences.filter((s) => !s.ok).length })}</p>
+      </div>
+      {open && permissions(desk).draft ? (
+        <footer className="flex flex-wrap gap-2 border-t px-4 py-2">
+          {editing ? (
+            <>
+              <Button type="button" size="sm" className="tap" disabled={busy} onClick={() => run("edit")}>
+                {t("ai.saveEdit")}
+              </Button>
+              <Button type="button" size="sm" variant="outline" className="tap" onClick={() => setEditing(false)}>
+                {t("common.cancel")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button type="button" size="sm" className="tap" disabled={busy || !analysis.ok} onClick={() => run("accept")}>
+                {t("ai.accept")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="tap"
+                disabled={busy}
+                onClick={() => {
+                  setValue(text);
+                  setEditing(true);
+                }}
+              >
+                {t("ai.edit")}
+              </Button>
+              <Button type="button" size="sm" variant="outline" className="tap" disabled={busy} onClick={() => run("reject")}>
+                {t("ai.reject")}
+              </Button>
+            </>
+          )}
+        </footer>
+      ) : null}
+    </article>
+  );
+}
+
+function json(v: unknown): string {
+  if (v === null || v === undefined) return "–";
+  if (typeof v !== "object") return String(v);
+  return Object.entries(v as Record<string, unknown>)
+    .map(([k, x]) => `${k}: ${typeof x === "object" && x !== null ? JSON.stringify(x) : typeof x === "number" ? Math.round(x * 100) / 100 : String(x)}`)
+    .join(" · ");
+}
+
+export function AuditList({ rows, merchantName }: { rows: AuditRow[]; merchantName?: (id: string) => string | undefined }) {
+  const { t, td } = useI18n();
+  const f = useFmt();
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[56rem] text-left text-sm">
+        <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+          <tr>
+            <th className="px-3 py-2 font-medium">{t("audit.col.when")}</th>
+            <th className="px-3 py-2 font-medium">{t("audit.col.who")}</th>
+            <th className="px-3 py-2 font-medium">{t("audit.col.action")}</th>
+            <th className="px-3 py-2 font-medium">{t("audit.col.entity")}</th>
+            <th className="px-3 py-2 font-medium">{t("audit.col.before")}</th>
+            <th className="px-3 py-2 font-medium">{t("audit.col.after")}</th>
+            <th className="px-3 py-2 font-medium">{t("audit.col.reason")}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {rows.map((r) => (
+            <tr key={r.id} className="align-top">
+              <td className="num whitespace-nowrap px-3 py-2 text-xs">{f.dateTime(r.at)}</td>
+              <td className="px-3 py-2">
+                <span className="block">{r.actor_name}</span>
+                <span className="block text-xs text-muted-foreground">{td(`roles.${r.actor_role}`)}</span>
+              </td>
+              <td className="px-3 py-2">
+                <Tag level={r.action === "decision.blocked" ? "act" : "neutral"}>{td(`audit.action.${r.action}`)}</Tag>
+              </td>
+              <td className="px-3 py-2">
+                <span className="num block text-xs">{r.entity_id ?? "–"}</span>
+                {r.merchant_id && merchantName ? <span className="block text-xs text-muted-foreground">{merchantName(r.merchant_id)}</span> : null}
+              </td>
+              <td className="num max-w-56 break-words px-3 py-2 text-xs text-muted-foreground">{json(r.before)}</td>
+              <td className="num max-w-56 break-words px-3 py-2 text-xs">{json(r.after)}</td>
+              <td className="max-w-72 px-3 py-2 text-xs">{r.reason ?? "–"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function decisionAgeDays(d: DecisionRow, today: string): number {
+  return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d.snapshot_date}T00:00:00Z`)) / 86400000);
+}

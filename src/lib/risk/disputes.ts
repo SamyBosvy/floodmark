@@ -1,0 +1,221 @@
+import { monthEndProjection } from "./exposure";
+import { DEFAULT_THRESHOLDS } from "./thresholds";
+import type { DisputeReason, Thresholds } from "./types";
+
+export type Level = "safe" | "watch" | "act";
+
+/** Visa ratio = (fraud reports + disputes) / settled online card payments in the month. */
+export function visaRatio(fraudReports: number, disputes: number, settledOnlinePayments: number): number {
+  if (settledOnlinePayments <= 0) return 0;
+  return (fraudReports + disputes) / settledOnlinePayments;
+}
+
+/** Over Visa's merchant limit only with at least 1,500 counted events AND a ratio of 1.5% or more. */
+export function overVisaMerchantLimit(events: number, ratio: number, t: Thresholds = DEFAULT_THRESHOLDS): boolean {
+  return events >= t.visaMinEvents && ratio >= t.visaMerchantRatio;
+}
+
+/** Mastercard ratio = this month's chargebacks / last month's transactions. */
+export function mastercardRatio(chargebacksThisMonth: number, transactionsLastMonth: number): number {
+  if (transactionsLastMonth <= 0) return 0;
+  return chargebacksThisMonth / transactionsLastMonth;
+}
+
+/** Over Mastercard's limit only with at least 100 chargebacks AND a ratio of 1.5% or more. */
+export function overMastercardLimit(chargebacks: number, ratio: number, t: Thresholds = DEFAULT_THRESHOLDS): boolean {
+  return chargebacks >= t.mcMinChargebacks && ratio >= t.mcRatio;
+}
+
+/** Northwind's own earlier warnings: watch at 0.65%, act at 0.9%. No minimum number of events. */
+export function northwindLevel(ratio: number, t: Thresholds = DEFAULT_THRESHOLDS): Level {
+  if (ratio >= t.nwAct) return "act";
+  if (ratio >= t.nwWatch) return "watch";
+  return "safe";
+}
+
+/** Where the whole portfolio stands against Visa's acquirer lines (0.5% and 0.7%). */
+export function portfolioLevel(ratio: number, t: Thresholds = DEFAULT_THRESHOLDS): Level {
+  if (ratio >= t.visaPortfolioLine2) return "act";
+  if (ratio >= t.visaPortfolioLine1) return "watch";
+  return "safe";
+}
+
+/** Card-testing alert when failed payments in a day exceed five times the 30-day average. */
+export function cardTestingAlert(failedToday: number, avgFailed30: number, t: Thresholds = DEFAULT_THRESHOLDS): boolean {
+  return failedToday >= t.cardTestingMinFailed && failedToday > t.cardTestingMultiple * avgFailed30;
+}
+
+export interface MonitorInputs {
+  visaFraudReports: number;
+  visaDisputes: number;
+  onlinePaymentsThisMonth: number;
+  mcChargebacksThisMonth: number;
+  cardTransactionsLastMonth: number;
+  daysElapsed: number;
+  daysInMonth: number;
+}
+
+export interface MonitorRow {
+  visaEvents: number;
+  visaRatio: number;
+  visaOverLimit: boolean;
+  visaProjectedEvents: number | null;
+  visaProjectedOverLimit: boolean;
+  mcRatio: number;
+  mcOverLimit: boolean;
+  mcProjectedChargebacks: number | null;
+  mcProjectedRatio: number | null;
+  mcProjectedOverLimit: boolean;
+  northwind: Level;
+}
+
+export function monitorRow(i: MonitorInputs, t: Thresholds = DEFAULT_THRESHOLDS): MonitorRow {
+  const visaEvents = i.visaFraudReports + i.visaDisputes;
+  const vRatio = visaRatio(i.visaFraudReports, i.visaDisputes, i.onlinePaymentsThisMonth);
+  const projEvents = monthEndProjection(visaEvents, i.daysElapsed, i.daysInMonth);
+  const mRatio = mastercardRatio(i.mcChargebacksThisMonth, i.cardTransactionsLastMonth);
+  const projCb = monthEndProjection(i.mcChargebacksThisMonth, i.daysElapsed, i.daysInMonth);
+  const projMcRatio = projCb === null ? null : mastercardRatio(projCb, i.cardTransactionsLastMonth);
+  const worst = Math.max(vRatio, mRatio);
+  return {
+    visaEvents,
+    visaRatio: vRatio,
+    visaOverLimit: overVisaMerchantLimit(visaEvents, vRatio, t),
+    visaProjectedEvents: projEvents,
+    // Events and payments both grow through the month, so the ratio is held and the event count projected.
+    visaProjectedOverLimit: projEvents !== null && overVisaMerchantLimit(projEvents, vRatio, t),
+    mcRatio: mRatio,
+    mcOverLimit: overMastercardLimit(i.mcChargebacksThisMonth, mRatio, t),
+    mcProjectedChargebacks: projCb,
+    mcProjectedRatio: projMcRatio,
+    mcProjectedOverLimit: projCb !== null && projMcRatio !== null && overMastercardLimit(projCb, projMcRatio, t),
+    northwind: northwindLevel(worst, t),
+  };
+}
+
+export type EvidenceType =
+  | "authentication_record"
+  | "device_match"
+  | "delivery_record"
+  | "customer_message"
+  | "product_description"
+  | "terms_accepted"
+  | "cancellation_log"
+  | "transaction_records"
+  | "refund_record";
+
+export interface ChecklistItem {
+  type: EvidenceType;
+  required: boolean;
+  /** The evidence must be dated on or after the payment date. */
+  afterPayment?: boolean;
+}
+
+/** What each dispute reason needs before a reply can be sent. */
+export const EVIDENCE_CHECKLIST: Record<DisputeReason, ChecklistItem[]> = {
+  fraud: [
+    { type: "authentication_record", required: true },
+    { type: "device_match", required: false },
+  ],
+  not_received: [
+    { type: "delivery_record", required: true, afterPayment: true },
+    { type: "customer_message", required: false },
+  ],
+  not_as_described: [
+    { type: "product_description", required: true },
+    { type: "customer_message", required: true },
+  ],
+  cancelled_subscription: [
+    { type: "terms_accepted", required: true },
+    { type: "cancellation_log", required: true },
+  ],
+  duplicate: [
+    { type: "transaction_records", required: true },
+    { type: "refund_record", required: false },
+  ],
+};
+
+export interface EvidenceItem {
+  type: string;
+  /** ISO date (YYYY-MM-DD). */
+  date: string;
+}
+
+export interface ChecklistResult {
+  items: Array<ChecklistItem & { status: "attached" | "missing" | "dated_before_payment" }>;
+  missing: EvidenceType[];
+  datedBeforePayment: EvidenceType[];
+  canReply: boolean;
+}
+
+export function checkEvidence(
+  reason: DisputeReason,
+  evidence: ReadonlyArray<EvidenceItem>,
+  paymentDate: string,
+): ChecklistResult {
+  const items = EVIDENCE_CHECKLIST[reason].map((item) => {
+    const matches = evidence.filter((e) => e.type === item.type);
+    let status: "attached" | "missing" | "dated_before_payment" = "missing";
+    if (matches.length > 0) {
+      status =
+        item.afterPayment && !matches.some((e) => e.date >= paymentDate) ? "dated_before_payment" : "attached";
+    }
+    return { ...item, status };
+  });
+  const missing = items.filter((i) => i.required && i.status === "missing").map((i) => i.type);
+  const datedBeforePayment = items
+    .filter((i) => i.required && i.status === "dated_before_payment")
+    .map((i) => i.type);
+  return { items, missing, datedBeforePayment, canReply: missing.length === 0 && datedBeforePayment.length === 0 };
+}
+
+export interface WinRate {
+  won: number;
+  lost: number;
+  rate: number | null;
+}
+
+export function winRateByReason(
+  disputes: ReadonlyArray<{ reason: DisputeReason; outcome: string | null }>,
+): Record<DisputeReason, WinRate> {
+  const out: Record<DisputeReason, WinRate> = {
+    fraud: { won: 0, lost: 0, rate: null },
+    not_received: { won: 0, lost: 0, rate: null },
+    not_as_described: { won: 0, lost: 0, rate: null },
+    cancelled_subscription: { won: 0, lost: 0, rate: null },
+    duplicate: { won: 0, lost: 0, rate: null },
+  };
+  for (const d of disputes) {
+    const r = out[d.reason];
+    if (d.outcome === "won") r.won += 1;
+    else if (d.outcome === "lost") r.lost += 1;
+  }
+  for (const r of Object.values(out)) {
+    const n = r.won + r.lost;
+    r.rate = n > 0 ? r.won / n : null;
+  }
+  return out;
+}
+
+export type ReplyAdvice =
+  | { action: "reply"; why: "evidence_complete" }
+  | { action: "accept_loss"; why: "evidence_missing" | "evidence_misdated" | "low_win_rate" };
+
+/** Weak evidence means accepting the loss; the reason is always given. */
+export function replyAdvice(check: ChecklistResult, reasonWinRate: number | null): ReplyAdvice {
+  if (check.missing.length > 0) return { action: "accept_loss", why: "evidence_missing" };
+  if (check.datedBeforePayment.length > 0) return { action: "accept_loss", why: "evidence_misdated" };
+  if (reasonWinRate !== null && reasonWinRate < 0.2) return { action: "accept_loss", why: "low_win_rate" };
+  return { action: "reply", why: "evidence_complete" };
+}
+
+/** Days until the reply deadline; negative when it has passed. */
+export function daysUntil(deadline: string, today: string): number {
+  const a = Date.UTC(+deadline.slice(0, 4), +deadline.slice(5, 7) - 1, +deadline.slice(8, 10));
+  const b = Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10));
+  return Math.round((a - b) / 86400000);
+}
+
+export function isDueSoon(deadline: string, today: string, t: Thresholds = DEFAULT_THRESHOLDS): boolean {
+  return daysUntil(deadline, today) <= t.disputeDueRedDays;
+}

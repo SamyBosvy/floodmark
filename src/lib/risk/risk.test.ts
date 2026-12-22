@@ -1,0 +1,366 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_THRESHOLDS,
+  analyseDraft,
+  bandForTotal,
+  cardTestingAlert,
+  checkDecision,
+  checkEvidence,
+  computeExposure,
+  expectedChargebacks,
+  fraudBasisPoints,
+  futureDeliveryExposure,
+  lgd,
+  monitorRow,
+  monthEndProjection,
+  northwindLevel,
+  overMastercardLimit,
+  overVisaMerchantLimit,
+  proposalEffect,
+  refundExposure,
+  replyAdvice,
+  runDrill,
+  scorePoints,
+  smallestChangeToLowerBand,
+  targetReserve,
+  thresholdsFromSettings,
+  totalPoints,
+  visaRatio,
+  winRateByReason,
+  type ExposureInputs,
+} from "./index";
+
+/** Fjord Getaways at baseline: online sales EUR 4,000 a day, 60% delivered later, 45 days ahead, reserve EUR 12,000, band D. */
+const FJORD: ExposureInputs = {
+  avgDailyOnlineSales30: 4000,
+  shareDeliveredLater: 0.6,
+  avgDaysToDelivery: 45,
+  cardSales90: 240000,
+  disputeValue90: 0,
+  winRate: 0,
+  sales30: 120000,
+  refunds30: 0,
+  negativeBalance: 0,
+  reserveHeld: 12000,
+  band: "D",
+};
+/** The same merchant as the 11-day-old snapshot saw it: EUR 3,200 a day. */
+const FJORD_STALE: ExposureInputs = { ...FJORD, avgDailyOnlineSales30: 3200 };
+
+describe("Acceptance 1: Fjord Getaways exposure", () => {
+  const r = computeExposure(FJORD);
+  it("4,000 x 60% x 45 days = 108,000 exposure", () => {
+    expect(r.futureDelivery).toBeCloseTo(108000, 6);
+    expect(r.expectedChargebacks).toBe(0);
+    expect(r.refund).toBe(0);
+    expect(r.negativeBalance).toBe(0);
+    expect(r.ead).toBeCloseTo(108000, 6);
+  });
+  it("reserve 12,000 leaves 96,000 uncovered", () => {
+    expect(r.reserveHeld).toBe(12000);
+    expect(r.uncovered).toBeCloseTo(96000, 6);
+  });
+  it("at PD 10% the expected loss is 9,600", () => {
+    expect(r.pd).toBe(0.1);
+    expect(r.expectedLoss).toBeCloseTo(9600, 6);
+  });
+});
+
+describe("Acceptance 2: Fjord Getaways target reserve and the stale draft", () => {
+  it("band D target reserve is 54,000 on current data", () => {
+    expect(computeExposure(FJORD).targetReserve).toBeCloseTo(54000, 6);
+  });
+  it("the 11-day-old draft gives 43,200", () => {
+    expect(computeExposure(FJORD_STALE).targetReserve).toBeCloseTo(43200, 6);
+  });
+  it("submission built on an 11-day-old snapshot is refused", () => {
+    const blocks = checkDecision({
+      phase: "submit",
+      snapshotDate: "2026-12-11",
+      today: "2026-12-22",
+      makerId: "analyst",
+      isSoleTrader: false,
+      humanReason: "Raise the reserve to the band D target.",
+    });
+    expect(blocks.map((b) => b.code)).toContain("stale_snapshot");
+    expect(blocks.find((b) => b.code === "stale_snapshot")?.detail).toEqual({ age: 11, max: 7 });
+  });
+  it("the same proposal on a 7-day-old snapshot is allowed", () => {
+    expect(
+      checkDecision({
+        phase: "submit",
+        snapshotDate: "2026-12-15",
+        today: "2026-12-22",
+        makerId: "analyst",
+        isSoleTrader: false,
+        humanReason: "Raise the reserve to the band D target.",
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("Acceptance 7: small merchant, 40 events at 2%", () => {
+  const events = 40;
+  const ratio = visaRatio(10, 30, 2000);
+  it("ratio is 2%", () => expect(ratio).toBeCloseTo(0.02, 10));
+  it('is not "over Visa\'s limit"', () => expect(overVisaMerchantLimit(events, ratio)).toBe(false));
+  it("does trigger Northwind's own warning", () => expect(northwindLevel(ratio)).toBe("act"));
+  it("the monitor row says the same", () => {
+    const row = monitorRow({
+      visaFraudReports: 10,
+      visaDisputes: 30,
+      onlinePaymentsThisMonth: 2000,
+      mcChargebacksThisMonth: 0,
+      cardTransactionsLastMonth: 2500,
+      daysElapsed: 20,
+      daysInMonth: 30,
+    });
+    expect(row.visaOverLimit).toBe(false);
+    expect(row.northwind).toBe("act");
+    expect(row.visaProjectedEvents).toBeCloseTo(60, 6);
+  });
+});
+
+describe("formulas", () => {
+  it("future-delivery exposure never goes negative", () => {
+    expect(futureDeliveryExposure(-5, 0.5, 10)).toBe(0);
+  });
+  it("expected chargebacks = sales x rate x (1 - win rate)", () => {
+    expect(expectedChargebacks(100000, 0.01, 0.4)).toBeCloseTo(600, 6);
+  });
+  it("refund exposure = 30-day sales x refund rate", () => {
+    expect(refundExposure(50000, 0.03)).toBeCloseTo(1500, 6);
+  });
+  it("LGD is never below 10%", () => {
+    expect(lgd(0, 50000)).toBe(0.1);
+    expect(lgd(1000, 50000)).toBe(0.1);
+    expect(lgd(25000, 50000)).toBe(0.5);
+    expect(lgd(0, 0)).toBe(0.1);
+  });
+  it("a fully covered merchant still carries the floor loss", () => {
+    const r = computeExposure({ ...FJORD, reserveHeld: 200000 });
+    expect(r.uncovered).toBe(0);
+    expect(r.expectedLoss).toBeCloseTo(0.1 * 0.1 * 108000, 6);
+  });
+  it("target reserve by band", () => {
+    expect(targetReserve(100000, DEFAULT_THRESHOLDS.coverage.A)).toBe(0);
+    expect(targetReserve(100000, DEFAULT_THRESHOLDS.coverage.B)).toBeCloseTo(10000, 6);
+    expect(targetReserve(100000, DEFAULT_THRESHOLDS.coverage.C)).toBe(25000);
+    expect(targetReserve(100000, DEFAULT_THRESHOLDS.coverage.E)).toBe(80000);
+  });
+  it("fraud basis points", () => {
+    expect(fraudBasisPoints(900, 1000000)).toBeCloseTo(9, 6);
+    expect(fraudBasisPoints(900, 0)).toBe(0);
+  });
+  it("month-end projection", () => {
+    expect(monthEndProjection(12, 10, 30)).toBeCloseTo(36, 6);
+    expect(monthEndProjection(12, 0, 30)).toBeNull();
+  });
+  it("settings override the defaults", () => {
+    const t = thresholdsFromSettings([
+      { key: "coverage_d", value: 0.6 },
+      { key: "unknown", value: 5 },
+    ]);
+    expect(t.coverage.D).toBe(0.6);
+    expect(t.coverage.E).toBe(0.8);
+    expect(computeExposure(FJORD, t).targetReserve).toBeCloseTo(64800, 6);
+  });
+});
+
+describe("scheme limits", () => {
+  it("Visa needs both 1,500 events and 1.5%", () => {
+    expect(overVisaMerchantLimit(1500, 0.015)).toBe(true);
+    expect(overVisaMerchantLimit(1499, 0.05)).toBe(false);
+    expect(overVisaMerchantLimit(5000, 0.0149)).toBe(false);
+  });
+  it("Mastercard needs both 100 chargebacks and 1.5%", () => {
+    expect(overMastercardLimit(100, 0.015)).toBe(true);
+    expect(overMastercardLimit(99, 0.03)).toBe(false);
+    expect(overMastercardLimit(300, 0.01)).toBe(false);
+  });
+  it("Northwind warnings: watch at 0.65%, act at 0.9%", () => {
+    expect(northwindLevel(0.0064)).toBe("safe");
+    expect(northwindLevel(0.0065)).toBe("watch");
+    expect(northwindLevel(0.009)).toBe("act");
+  });
+  it("card-testing alert above five times the 30-day average", () => {
+    expect(cardTestingAlert(260, 50)).toBe(true);
+    expect(cardTestingAlert(250, 50)).toBe(false);
+    expect(cardTestingAlert(6, 1)).toBe(false);
+  });
+});
+
+describe("score", () => {
+  const fjord = scorePoints({
+    monthsAsCustomer: 2,
+    sector: "travel",
+    disputeRatio30: 0,
+    disputeRatioPrior60: 0,
+    refundRate30: 0,
+    salesSpikeRatio: 1.34,
+    negativeBalanceDays90: 6,
+    avgDaysToDelivery: 45,
+    kycTier: "High",
+  });
+  it("Fjord Getaways scores 100 points, band D", () => {
+    expect(totalPoints(fjord)).toBe(100);
+    expect(bandForTotal(totalPoints(fjord))).toBe("D");
+  });
+  it("band edges", () => {
+    expect(bandForTotal(32)).toBe("A");
+    expect(bandForTotal(33)).toBe("B");
+    expect(bandForTotal(64)).toBe("B");
+    expect(bandForTotal(65)).toBe("C");
+    expect(bandForTotal(96)).toBe("C");
+    expect(bandForTotal(97)).toBe("D");
+    expect(bandForTotal(128)).toBe("D");
+    expect(bandForTotal(129)).toBe("E");
+  });
+  it("smallest change to move down a band removes at least the points needed", () => {
+    const move = smallestChangeToLowerBand(fjord);
+    expect(move).not.toBeNull();
+    expect(move?.toBand).toBe("C");
+    expect(move?.pointsNeeded).toBe(4);
+    const cut = move?.changes.reduce((s, c) => s + (c.from - c.to), 0) ?? 0;
+    expect(cut).toBeGreaterThanOrEqual(4);
+    expect(move?.changes).toEqual([{ factor: "delivery_days", from: 20, to: 16 }]);
+    expect(move?.actionable).toBe(true);
+  });
+  it("band A has nowhere lower to go", () => {
+    const low = scorePoints({
+      monthsAsCustomer: 60,
+      sector: "restaurants",
+      disputeRatio30: 0,
+      disputeRatioPrior60: 0,
+      refundRate30: 0.01,
+      salesSpikeRatio: 1,
+      negativeBalanceDays90: 0,
+      avgDaysToDelivery: 0,
+      kycTier: "Low",
+    });
+    expect(bandForTotal(totalPoints(low))).toBe("A");
+    expect(smallestChangeToLowerBand(low)).toBeNull();
+  });
+});
+
+describe("dispute evidence", () => {
+  it('"not received" needs a delivery record dated after the payment', () => {
+    expect(checkEvidence("not_received", [], "2026-11-01").canReply).toBe(false);
+    const early = checkEvidence("not_received", [{ type: "delivery_record", date: "2026-10-30" }], "2026-11-01");
+    expect(early.canReply).toBe(false);
+    expect(early.datedBeforePayment).toEqual(["delivery_record"]);
+    expect(checkEvidence("not_received", [{ type: "delivery_record", date: "2026-11-04" }], "2026-11-01").canReply).toBe(true);
+  });
+  it("weak evidence means accepting the loss, with the reason", () => {
+    const c = checkEvidence("cancelled_subscription", [{ type: "terms_accepted", date: "2026-01-01" }], "2026-11-01");
+    expect(c.missing).toEqual(["cancellation_log"]);
+    expect(replyAdvice(c, 0.5)).toEqual({ action: "accept_loss", why: "evidence_missing" });
+  });
+  it("win rate by reason", () => {
+    const w = winRateByReason([
+      { reason: "fraud", outcome: "won" },
+      { reason: "fraud", outcome: "lost" },
+      { reason: "fraud", outcome: "lost" },
+      { reason: "duplicate", outcome: null },
+    ]);
+    expect(w.fraud.rate).toBeCloseTo(1 / 3, 6);
+    expect(w.duplicate.rate).toBeNull();
+  });
+});
+
+describe("AI draft citations", () => {
+  const ids = new Set(["EV-0142", "EV-0143"]);
+  const fields = new Set(["merchants.kyc_tier", "exposure.uncovered"]);
+  it("every sentence needs an evidence ID or a source field", () => {
+    const a = analyseDraft(
+      "Uncovered exposure is EUR 96,000 [field:exposure.uncovered]. The merchant delivered late [EV-0142].\nThe merchant seems unreliable.\nMissing: proof of delivery for order 88.",
+      ids,
+      fields,
+    );
+    expect(a.sentences).toHaveLength(4);
+    expect(a.uncited).toBe(1);
+    expect(a.ok).toBe(false);
+    expect(a.sentences[2]?.ok).toBe(false);
+    expect(a.sentences[3]?.isMissingNote).toBe(true);
+    expect(a.sentences[3]?.ok).toBe(true);
+  });
+  it("an ID from another merchant is refused", () => {
+    const a = analyseDraft("The parcel was signed for [EV-0999].", ids, fields);
+    expect(a.unknown).toEqual(["EV-0999"]);
+    expect(a.ok).toBe(false);
+  });
+});
+
+describe("decision blocks", () => {
+  const base = {
+    snapshotDate: "2026-12-20",
+    today: "2026-12-22",
+    makerId: "u1",
+    isSoleTrader: false,
+    humanReason: "Exposure is far above the reserve held.",
+  };
+  it("maker and checker cannot be the same person", () => {
+    const blocks = checkDecision({ ...base, phase: "approve", checkerId: "u1", reviewReason: "Agreed." });
+    expect(blocks.map((b) => b.code)).toEqual(["same_person"]);
+  });
+  it("a different checker with a reason passes", () => {
+    expect(checkDecision({ ...base, phase: "approve", checkerId: "u2", reviewReason: "Agreed." })).toEqual([]);
+  });
+  it("a sole trader needs a human reason", () => {
+    const blocks = checkDecision({ ...base, phase: "submit", isSoleTrader: true, humanReason: "" });
+    expect(blocks.map((b) => b.code)).toEqual(["sole_trader_no_reason"]);
+  });
+  it("an AI draft with an uncited sentence blocks", () => {
+    const blocks = checkDecision({
+      ...base,
+      phase: "submit",
+      draftText: "The reserve is too low.",
+      validEvidenceIds: new Set<string>(),
+      validFields: new Set<string>(),
+    });
+    expect(blocks.map((b) => b.code)).toEqual(["uncited_sentence"]);
+  });
+  it("approval of a stale proposal is refused too", () => {
+    const blocks = checkDecision({
+      ...base,
+      snapshotDate: "2026-12-11",
+      phase: "approve",
+      checkerId: "u2",
+      reviewReason: "Agreed.",
+    });
+    expect(blocks.map((b) => b.code)).toEqual(["stale_snapshot"]);
+  });
+});
+
+describe("reserve calculator and drill", () => {
+  const payout = { avgDailyCardSales30: 4000, avgDailyRefunds30: 0 };
+  it("a fixed reserve at the target halves the uncovered amount", () => {
+    const e = proposalEffect(FJORD, payout, { kind: "fixed", amount: 54000 });
+    expect(e.before.uncovered).toBeCloseTo(96000, 6);
+    expect(e.after.uncovered).toBeCloseTo(54000, 6);
+    expect(e.after.expectedLoss).toBeCloseTo(5400, 6);
+    expect(e.oneOffHeld).toBe(42000);
+  });
+  it("a rolling 10% reserve held 90 days reaches 36,000 and trims the daily payout", () => {
+    const e = proposalEffect(FJORD, payout, { kind: "rolling", percentage: 0.1, daysHeld: 90 });
+    expect(e.reserveAfter).toBeCloseTo(36000, 6);
+    expect(e.dailyPayoutBefore).toBe(4000);
+    expect(e.dailyPayoutAfter).toBeCloseTo(3600, 6);
+  });
+  it("a monthly limit caps the future-delivery exposure", () => {
+    const e = proposalEffect(FJORD, payout, { kind: "limit", monthlySalesLimit: 60000 });
+    expect(e.after.futureDelivery).toBeCloseTo(54000, 6);
+  });
+  it("the drill at baseline matches the exposure, and the slider moves the line", () => {
+    const d = runDrill({ ...FJORD, avgOnlineTicket: 800, avgDailyPayout: 4000 }, "fails_today");
+    expect(d.northwindPays).toBeCloseTo(96000, 6);
+    expect(d.reserveCovers).toBe(12000);
+    expect(d.waiting.reduce((s, b) => s + b.value, 0)).toBeCloseTo(108000, 6);
+    const moved = runDrill({ ...FJORD, avgOnlineTicket: 800, avgDailyPayout: 4000 }, "fails_today", 54000);
+    expect(moved.northwindPays).toBeCloseTo(54000, 6);
+  });
+  it("deliveries stopping for 30 days raises the exposure", () => {
+    const d = runDrill({ ...FJORD, avgOnlineTicket: 800, avgDailyPayout: 4000 }, "deliveries_stop");
+    expect(d.exposure.ead).toBeCloseTo(4000 * 0.6 * 75, 6);
+  });
+});

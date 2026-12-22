@@ -366,3 +366,13 @@ describe("reserve calculator and drill", () => {
     expect(d.exposure.ead).toBeCloseTo(4000 * 0.6 * 75, 6);
   });
 });
+
+ it("a fresh proposal cannot refresh an old attached AI draft", () => {
+   const blocks = checkDecision({phase:"submit",snapshotDate:"2026-12-22",today:"2026-12-22",makerId:"a",isSoleTrader:false,humanReason:"Check current sales",draftText:"Sales are 3200 [field:daily_totals.online_sales_30d].",draftSnapshotDate:"2026-12-11",validFields:new Set(["daily_totals.online_sales_30d"])});
+   expect(blocks.map(b=>b.code)).toContain("stale_snapshot");
+ });
+
+it("a citation on the next sentence cannot cover an uncited first sentence", () => {
+ expect(analyseDraft("The merchant is dangerous. [EV-0142] sales fell.",new Set(["EV-0142"]),new Set()).uncited).toBe(1);
+ expect(analyseDraft("Delivered [EV-0142]. another claim with no evidence.",new Set(["EV-0142"]),new Set()).uncited).toBe(1);
+});

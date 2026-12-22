@@ -35,7 +35,7 @@ function sql(statement: string, as?: { role: "anon" | "authenticated" | "service
   if (!psql) throw new Error("no database");
   const prefix = as ? `set role ${as.role}; ${as.sub ? `set request.jwt.claim.sub = '${as.sub}';` : ""}` : "";
   const [bin, ...args] = psql;
-  const r = spawnSync(bin as string, [...args, "-X", "-At", "-v", "ON_ERROR_STOP=1", "-c", `${prefix} ${statement}`], { encoding: "utf8" });
+  const r = spawnSync(bin as string, [...args, "-X", "-At", "-q", "-v", "ON_ERROR_STOP=1", "-c", `${prefix} ${statement}`], { encoding: "utf8" });
   return { ok: r.status === 0, out: r.stdout.trim().split("\n").pop() ?? "", err: r.stderr };
 }
 const one = (statement: string) => sql(statement).out;
@@ -182,4 +182,37 @@ describe.skipIf(!psql)("database acceptance tests (local Postgres, real migratio
       expect(one(`select count(*) || ':' || count(reason) from audit_events`)).toBe("2:0");
     });
   });
+  describe("atomic review", () => {
+    const id = "33333333-0000-4000-8000-000000000001";
+    it("a failed reserve effect rolls back both the decision and its audit entry", () => {
+      expect(sql(`insert into decisions(id,workspace_id,merchant_id,ref,kind,proposal,snapshot_date,reason,maker_id,maker_name,status)
+        values('${id}','${LIVE}','${M_LIVE}','DEC-0100','reserve','{"type":"fixed","amount":1000}',current_date,'Reserve needed.','${maker}','Maker','Submitted')`,{role:"service_role"}).ok).toBe(true);
+      const before = one(`select count(*) from audit_events`);
+      const r = sql(`select commit_review('${checker}','${LIVE}','${id}','Approved','Reviewed current data.')`,{role:"service_role"});
+      expect(r.err).toMatch(/missing_effect/);
+      expect(one(`select status from decisions where id='${id}'`)).toBe("Submitted");
+      expect(one(`select count(*) from audit_events`)).toBe(before);
+    });
+    it("the signed-in checker cannot call the privileged transaction directly", () => {
+      expect(sql(`select commit_review('${checker}','${LIVE}','${id}','Approved','Reviewed.')`,{role:"authenticated",sub:checker}).err).toMatch(/permission denied/);
+    });
+    it("a verified review applies the reserve and logs it exactly once", () => {
+      const effect = '{"type":"fixed","percentage":0,"days_held":0,"balance":1000,"payout_delay_days":0,"monthly_sales_limit":null}';
+      expect(sql(`select commit_review('${checker}','${LIVE}','${id}','Approved','Reviewed current data.','${effect}')`,{role:"service_role"}).ok).toBe(true);
+      expect(one(`select status from decisions where id='${id}'`)).toBe("Approved");
+      expect(one(`select balance from reserves where merchant_id='${M_LIVE}'`)).toBe("1000.00");
+      expect(one(`select count(*) from audit_events where entity_id='DEC-0100' and action='decision.approved'`)).toBe("1");
+      expect(sql(`select commit_review('${checker}','${LIVE}','${id}','Approved','Reviewed.','${effect}')`,{role:"service_role"}).err).toMatch(/invalid_status/);
+    });
+  });
+
+  it("language is an owner-only editable profile field, not permission to edit membership", () => {
+    expect(sql(`update profiles set locale='fr' where id='${maker}'`,{role:"authenticated",sub:maker}).ok).toBe(true);
+    expect(one(`select locale from profiles where id='${maker}'`)).toBe("fr");
+    expect(sql(`update profiles set locale='en' where id='${maker}'`,{role:"authenticated",sub:checker}).ok).toBe(true);
+    expect(one(`select locale from profiles where id='${maker}'`)).toBe("fr");
+    expect(sql(`update profiles set workspace_id='${DEMO}' where id='${maker}'`,{role:"authenticated",sub:maker}).err).toMatch(/permission denied/);
+    expect(sql(`update profiles set locale='xx' where id='${maker}'`,{role:"authenticated",sub:maker}).err).toMatch(/invalid_locale/);
+  });
+
 });

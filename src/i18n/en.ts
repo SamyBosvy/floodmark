@@ -688,6 +688,7 @@ export const en = {
     },
   },
   settings: {
+    languageSaveFailed: 'Your language changed for this visit, but could not be saved to your account. Try again.',
     title: "Settings",
     lead: "Every threshold the desk uses, with its source and the date it was last checked.",
     preferences: "Preferences",

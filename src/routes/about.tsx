@@ -5,6 +5,9 @@ import { InstallButton } from "@/components/desk/InstallButton";
 import { LanguageSwitch } from "@/components/desk/Prefs";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
+import exposureImage from "@/assets/exposure.png.asset.json";
+import drillImage from "@/assets/drill.png.asset.json";
+import deskImage from "@/assets/desk.png.asset.json";
 
 export const Route = createFileRoute("/about")({
   head: () => ({
@@ -22,6 +25,7 @@ export const Route = createFileRoute("/about")({
 
 const ROLES = ["owner", "risk_analyst", "risk_lead", "disputes_specialist", "viewer"] as const;
 const TOURS = ["risk_analyst", "risk_lead", "disputes_specialist", "auditor"] as const;
+const SCREEN_IMAGES = { exposure: exposureImage.url, drill: drillImage.url, desk: deskImage.url };
 const SCREENS = ["exposure", "drill", "desk"] as const;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -94,7 +98,7 @@ function AboutPage() {
           <div className="space-y-6">
             {SCREENS.map((s) => (
               <figure key={s} className="border bg-card">
-                <img src={`/screens/${s}.png`} alt={t(`about.screens.${s}`)} loading="lazy" width={1280} height={800} className="h-auto w-full" />
+                <img src={SCREEN_IMAGES[s]} alt={t(`about.screens.${s}`)} loading="lazy" width={1280} height={800} className="h-auto w-full" />
                 <figcaption className="border-t px-4 py-2 text-sm">{t(`about.screens.${s}`)}</figcaption>
               </figure>
             ))}

@@ -32,8 +32,8 @@ async function nextRef(workspaceId: string): Promise<string> {
   return `DEC-${String(last + 1).padStart(4, "0")}`;
 }
 
-async function readDecision(db: Db, id: string): Promise<DecisionRow | null> {
-  const { data, error } = await db.from("v_decisions").select("*").eq("id", id).maybeSingle();
+async function readDecision(db: Db, id: string, ws: string): Promise<DecisionRow | null> {
+  const { data, error } = await db.from("v_decisions").select("*").eq("id", id).eq("workspace_id", ws).maybeSingle();
   if (error) throw new Error(error.message);
   return (data as unknown as DecisionRow | null) ?? null;
 }
@@ -64,7 +64,15 @@ export async function saveDecision(db: Db, actor: Actor, input: SaveDecisionInpu
   if (!mayPropose(actor, input.kind)) return fail("forbidden");
   const snap = await snapshotFor(db, actor, input.merchantId);
   if (!snap) return fail("not_found");
-  const today = todayUtc();
+  if (input.disputeId) {
+    const { data: dispute, error } = await db.from("disputes").select("merchant_id,workspace_id,type").eq("id", input.disputeId).maybeSingle();
+    if (error || !dispute || dispute.merchant_id !== input.merchantId || dispute.workspace_id !== actor.workspaceId || dispute.type !== "dispute") return fail("invalid");
+  }
+  if (input.aiDraftId) {
+    const { data: draft, error } = await db.from("ai_drafts").select("merchant_id,workspace_id").eq("id", input.aiDraftId).maybeSingle();
+    if (error || !draft || draft.merchant_id !== input.merchantId || draft.workspace_id !== actor.workspaceId) return fail("invalid");
+  }
+  const today = snap.view.metrics.last_loaded_at?.slice(0, 10) ?? "1970-01-01";
   const values = {
     kind: input.kind,
     proposal: input.proposal as unknown as NonNullable<Json>,
@@ -79,8 +87,9 @@ export async function saveDecision(db: Db, actor: Actor, input: SaveDecisionInpu
     rel: false,
   };
   if (input.id) {
-    const existing = await readDecision(db, input.id);
+    const existing = await readDecision(db, input.id, actor.workspaceId);
     if (!existing || existing.merchant_id !== input.merchantId) return fail("not_found");
+    if (existing.maker_id !== actor.id && !existing.rel) return fail("forbidden");
     if (existing.status !== "Draft" && existing.status !== "Returned") return fail("invalid");
     const { error } = await supabaseAdmin
       .from("decisions")
@@ -106,14 +115,15 @@ async function blocksFor(db: Db, actor: Actor, d: DecisionRow, phase: "submit" |
   const [merchant, evidence, draft, settings] = await Promise.all([
     db.from("merchants").select("legal_form").eq("id", d.merchant_id).maybeSingle(),
     db.from("evidence").select("ref").eq("merchant_id", d.merchant_id),
-    d.ai_draft_id ? db.from("ai_drafts").select("text, edited_text, status").eq("id", d.ai_draft_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    d.ai_draft_id ? db.from("v_ai_drafts").select("text, edited_text, status, snapshot_date, merchant_id").eq("id", d.ai_draft_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     db.from("v_settings").select("key, value").eq("workspace_id", actor.workspaceId),
   ]);
   if (merchant.error || evidence.error || draft.error || settings.error || !merchant.data) return null;
   const { thresholdsFromSettings } = await import("@/lib/risk");
   const t = thresholdsFromSettings((settings.data ?? []).map((s) => ({ key: s.key ?? "", value: Number(s.value) })));
+  if (draft.data && draft.data.merchant_id !== d.merchant_id) return [{ code: "unknown_evidence", detail: { ids: "AI draft belongs to another merchant" } }];
   const draftText = draft.data && draft.data.status !== "rejected" ? (draft.data.edited_text ?? draft.data.text) : null;
-  return checkDecision(
+  const blocks = checkDecision(
     {
       phase,
       snapshotDate: d.snapshot_date,
@@ -124,12 +134,23 @@ async function blocksFor(db: Db, actor: Actor, d: DecisionRow, phase: "submit" |
       humanReason: d.reason,
       reviewReason: reviewReason ?? null,
       draftText,
+      draftSnapshotDate: draft.data?.snapshot_date ?? null,
       validEvidenceIds: new Set((evidence.data ?? []).map((e) => e.ref)),
       validFields: FIELDS,
       citedEvidenceIds: d.evidence_ids,
     },
     t,
   );
+  if (d.kind === "dispute_reply" && "action" in d.proposal && d.proposal.action === "reply") {
+    const { checkEvidence } = await import("@/lib/risk");
+    const { data: dispute } = await db.from("v_disputes").select("reason,payment_date,merchant_id,type").eq("id", d.dispute_id ?? "").maybeSingle();
+    const { data: ev } = await db.from("v_evidence").select("type,dated_on").eq("dispute_id", d.dispute_id ?? "");
+    if (!dispute || dispute.merchant_id !== d.merchant_id || dispute.type !== "dispute" ||
+        !checkEvidence(dispute.reason as import("@/lib/risk").DisputeReason, (ev ?? []).map(e => ({type:e.type ?? "",date:e.dated_on ?? ""})), dispute.payment_date ?? "").canReply) {
+      blocks.push({ code: "unknown_evidence", detail: { ids: "Required dispute evidence is missing or dated before the payment" } });
+    }
+  }
+  return blocks;
 }
 
 async function logBlocked(actor: Actor, d: DecisionRow, phase: string, blocks: Block[]) {
@@ -146,9 +167,10 @@ async function logBlocked(actor: Actor, d: DecisionRow, phase: string, blocks: B
 
 /** Submits a draft for review. Refused, with the reasons, when a rule is broken; every refusal is logged. */
 export async function submitDecision(db: Db, actor: Actor, id: string): Promise<Result<{ ref: string }>> {
-  const d = await readDecision(db, id);
+  const d = await readDecision(db, id, actor.workspaceId);
   if (!d) return fail("not_found");
   if (!mayPropose(actor, d.kind)) return fail("forbidden");
+  if (d.maker_id !== actor.id && !d.rel) return fail("forbidden");
   if (d.status !== "Draft" && d.status !== "Returned") return fail("invalid");
   const blocks = await blocksFor(db, actor, d, "submit");
   if (!blocks) return fail("failed");
@@ -173,59 +195,26 @@ function toProposal(p: ProposalJson): Proposal | null {
   return null;
 }
 
-/** Writes what an approved decision changes. Simulated: no money moves, a reserve is a number in a table. */
-async function applyApproved(db: Db, actor: Actor, d: DecisionRow): Promise<{ before: unknown; after: unknown }> {
-  const p = d.proposal;
-  if (d.kind === "close_account") {
-    const { error } = await supabaseAdmin.from("merchants").update({ status: "closed" }).eq("id", d.merchant_id);
-    if (error) throw new Error(error.message);
-    return { before: { merchant_status: "active" }, after: { merchant_status: "closed" } };
-  }
-  if (d.kind === "dispute_reply" && d.dispute_id && "action" in p) {
-    const accept = p.action === "accept_loss";
-    const { error } = await supabaseAdmin
-      .from("disputes")
-      .update(accept ? { status: "accepted", outcome: "lost" } : { status: "ready_to_send" })
-      .eq("id", d.dispute_id);
-    if (error) throw new Error(error.message);
-    return { before: { dispute_status: "open" }, after: { dispute_status: accept ? "accepted" : "ready_to_send" } };
-  }
-  if (d.kind === "score_override" && "band" in p) {
-    const { data: latest, error: readError } = await db.from("v_score_results").select("*").eq("merchant_id", d.merchant_id).order("scored_on", { ascending: false }).limit(1).maybeSingle();
-    if (readError || !latest) throw new Error(readError?.message ?? "no score to override");
-    // The override is recorded on the latest score result; the audit event keeps the before and after.
-    const { error } = await supabaseAdmin.from("score_results").update({ override_band: p.band satisfies Band, override_reason: d.reason }).eq("id", latest.id ?? "");
-    if (error) throw new Error(error.message);
-    return { before: { band: latest.override_band ?? latest.band }, after: { band: p.band, override: true } };
-  }
-  const proposal = toProposal(p);
-  if (!proposal) return { before: null, after: null };
+/** Computes reserve effects without writing; the database commits effects and audit together. */
+async function reserveEffect(db: Db, actor: Actor, d: DecisionRow): Promise<Json | null> {
+  const proposal = toProposal(d.proposal);
+  if (!proposal) return null;
   const snap = await snapshotFor(db, actor, d.merchant_id);
   if (!snap) throw new Error("merchant not found");
   const effect = proposalEffect(snap.view.inputs, snap.view.payout, proposal, snap.portfolio.thresholds);
   const current = snap.view.reserve;
-  const next = {
-    workspace_id: actor.workspaceId,
-    merchant_id: d.merchant_id,
-    type: proposal.kind === "rolling" ? "rolling" : (current?.type ?? "fixed"),
-    percentage: proposal.kind === "rolling" ? proposal.percentage : (current?.percentage ?? 0),
-    days_held: proposal.kind === "rolling" ? proposal.daysHeld : (current?.days_held ?? 0),
-    balance: Math.round(effect.reserveAfter * 100) / 100,
-    payout_delay_days: proposal.kind === "payout_delay" ? proposal.days : (current?.payout_delay_days ?? 0),
-    monthly_sales_limit: proposal.kind === "limit" ? proposal.monthlySalesLimit : (current?.monthly_sales_limit ?? null),
-    updated_at: new Date().toISOString(),
-  };
-  if (proposal.kind === "fixed") next.type = "fixed";
-  const { error } = await supabaseAdmin.from("reserves").upsert(next, { onConflict: "merchant_id" });
-  if (error) throw new Error(error.message);
   return {
-    before: { reserve: current?.balance ?? 0, uncovered: effect.before.uncovered, expected_loss: effect.before.expectedLoss },
-    after: { reserve: next.balance, uncovered: effect.after.uncovered, expected_loss: effect.after.expectedLoss, payout_delay_days: next.payout_delay_days, monthly_sales_limit: next.monthly_sales_limit },
+    type: proposal.kind === "rolling" ? "rolling" : proposal.kind === "fixed" ? "fixed" : current?.type ?? "fixed",
+    percentage: proposal.kind === "rolling" ? proposal.percentage : current?.percentage ?? 0,
+    days_held: proposal.kind === "rolling" ? proposal.daysHeld : current?.days_held ?? 0,
+    balance: Math.round(effect.reserveAfter * 100) / 100,
+    payout_delay_days: proposal.kind === "payout_delay" ? proposal.days : current?.payout_delay_days ?? 0,
+    monthly_sales_limit: proposal.kind === "limit" ? proposal.monthlySalesLimit : current?.monthly_sales_limit ?? null,
   };
 }
 
 export async function reviewDecision(db: Db, actor: Actor, id: string, action: "approve" | "return" | "reject", reason: string): Promise<Result<{ ref: string }>> {
-  const d = await readDecision(db, id);
+  const d = await readDecision(db, id, actor.workspaceId);
   if (!d) return fail("not_found");
   if (!canReview(actor)) return fail("forbidden");
   if (d.status !== "Submitted") return fail("invalid");
@@ -238,25 +227,12 @@ export async function reviewDecision(db: Db, actor: Actor, id: string, action: "
     return fail("blocked", { blocks });
   }
   const status = action === "approve" ? "Approved" : action === "return" ? "Returned" : "Rejected";
-  const { error } = await supabaseAdmin
-    .from("decisions")
-    // Seed rows keep dates relative to the demo clock; once a person acts on one, its dates are fixed.
-    .update({ status, checker_id: actor.id, checker_name: actor.name, review_reason: reason.trim(), decided_at: new Date().toISOString(), rel: false, snapshot_date: d.snapshot_date, created_at: d.created_at, submitted_at: d.submitted_at })
-    .eq("id", id)
-    .eq("workspace_id", actor.workspaceId)
-    .eq("status", "Submitted");
-  if (error) return fail("failed", { detail: error.message });
-  let change: { before: unknown; after: unknown } = { before: null, after: null };
-  if (action === "approve") change = await applyApproved(db, actor, d);
-  await audit(actor, {
-    action: d.kind === "score_override" && action === "approve" ? "score.override_approved" : `decision.${status.toLowerCase()}`,
-    entity: "decision",
-    entityId: d.ref,
-    merchantId: d.merchant_id,
-    before: { status: "Submitted", ...(change.before as object | null) },
-    after: { status, ...(change.after as object | null) },
-    reason: reason.trim(),
+  const reserve = action === "approve" ? await reserveEffect(db, actor, d) : null;
+  const { error } = await supabaseAdmin.rpc("commit_review", {
+    p_actor: actor.id, p_workspace: actor.workspaceId, p_decision: id,
+    p_status: status, p_reason: reason.trim(), ...(reserve ? { p_reserve: reserve } : {}),
   });
+  if (error) return fail("failed", { detail: error.message });
   return ok({ ref: d.ref });
 }
 

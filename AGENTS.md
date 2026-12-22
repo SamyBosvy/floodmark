@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Floodmark architecture
+- Keep every risk formula and decision validation in `src/lib/risk` as pure functions with unit tests; screens and server checks share them.
+- Cloud Auth owns invite-only accounts; roles live in `user_roles`, and only the server `OWNER_EMAIL` secret establishes the owner.
+- The demo uses its own workspace and anonymous RLS reads only; never perform demo writes or treat demo role selection as authenticated authority.
+- Privileged actions live in server-only helpers called by validated server functions; financial decision reviews and access changes commit atomically with their audit entry.
+- Visible interface text belongs in `src/i18n/en.ts` and `fr.ts`; proper names and stored evidence are data, not interface copy.

@@ -73,6 +73,15 @@ export const saveDecisionFn = createServerFn({ method: "POST" })
         disputeId: uuid.optional(),
         aiDraftId: uuid.optional(),
       })
+      .refine((x) => {
+        const p = x.proposal;
+        if (x.kind === "reserve") return "type" in p;
+        if (x.kind === "limit") return "monthlySalesLimit" in p;
+        if (x.kind === "payout_delay") return "days" in p;
+        if (x.kind === "score_override") return "band" in p;
+        if (x.kind === "close_account") return "action" in p && p.action === "close_account";
+        return "action" in p && (p.action === "reply" || p.action === "accept_loss") && Boolean(x.disputeId);
+      }, "Proposal must match the decision kind")
       .parse(d),
   )
   .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).saveDecision(context.supabase, a, data)));

@@ -620,6 +620,7 @@ export type Database = {
           created_at: string
           display_name: string
           id: string
+          locale: string
           workspace_id: string
         }
         ComputedFields: never
@@ -627,12 +628,14 @@ export type Database = {
           created_at?: string
           display_name: string
           id: string
+          locale?: string
           workspace_id: string
         }
         Update: {
           created_at?: string
           display_name?: string
           id?: string
+          locale?: string
           workspace_id?: string
         }
         Relationships: [
@@ -1238,6 +1241,26 @@ export type Database = {
       }
     }
     Functions: {
+      commit_access: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_email: string
+          p_role?: Database["public"]["Enums"]["app_role"]
+        }
+        Returns: undefined
+      }
+      commit_review: {
+        Args: {
+          p_actor: string
+          p_decision: string
+          p_reason: string
+          p_reserve?: Json
+          p_status: string
+          p_workspace: string
+        }
+        Returns: string
+      }
       demo_workspace_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]

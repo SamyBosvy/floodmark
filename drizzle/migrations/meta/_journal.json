@@ -8,6 +8,20 @@
       "when": 1797937082648,
       "tag": "0000_floodmark_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797974563316,
+      "tag": "0001_atomic_approvals_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797974888561,
+      "tag": "0002_profile_language",
+      "breakpoints": true
     }
   ]
 }

@@ -72,34 +72,14 @@ async function readEntry(email: string) {
 
 export async function changeRole(actor: Actor, email: string, role: InvitableRole): Promise<Result<null>> {
   if (actor.role !== "owner") return fail("forbidden");
-  const entry = await readEntry(email);
-  if (!entry || entry.role === "owner") return fail("not_found");
-  const { error } = await supabaseAdmin.from("allowed_emails").update({ role }).eq("email", email);
+  const { error } = await supabaseAdmin.rpc("commit_access", { p_actor: actor.id, p_email: email, p_action: "role", p_role: role });
   if (error) return fail("failed", { detail: error.message });
-  if (entry.user_id && !entry.revoked_at) {
-    const { error: delError } = await supabaseAdmin.from("user_roles").delete().eq("user_id", entry.user_id).neq("role", "owner");
-    if (delError) return fail("failed", { detail: delError.message });
-    const { error: insError } = await supabaseAdmin.from("user_roles").insert({ user_id: entry.user_id, role });
-    if (insError) return fail("failed", { detail: insError.message });
-  }
-  await audit(actor, { action: "access.role_changed", entity: "access", entityId: email, before: { role: entry.role }, after: { role } });
   return ok(null);
 }
 
 export async function setRevoked(actor: Actor, email: string, revoked: boolean): Promise<Result<null>> {
   if (actor.role !== "owner") return fail("forbidden");
-  const entry = await readEntry(email);
-  if (!entry || entry.role === "owner") return fail("not_found");
-  const { error } = await supabaseAdmin.from("allowed_emails").update({ revoked_at: revoked ? new Date().toISOString() : null }).eq("email", email);
+  const { error } = await supabaseAdmin.rpc("commit_access", { p_actor: actor.id, p_email: email, p_action: revoked ? "revoke" : "restore" });
   if (error) return fail("failed", { detail: error.message });
-  if (entry.user_id) {
-    const { error: delError } = await supabaseAdmin.from("user_roles").delete().eq("user_id", entry.user_id).neq("role", "owner");
-    if (delError) return fail("failed", { detail: delError.message });
-    if (!revoked) {
-      const { error: insError } = await supabaseAdmin.from("user_roles").insert({ user_id: entry.user_id, role: entry.role });
-      if (insError) return fail("failed", { detail: insError.message });
-    }
-  }
-  await audit(actor, { action: revoked ? "access.revoked" : "access.role_changed", entity: "access", entityId: email, before: { revoked: !revoked }, after: { revoked, role: entry.role } });
   return ok(null);
 }

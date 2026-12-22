@@ -29,7 +29,7 @@ export function splitSentences(text: string): string[] {
     const trimmed = line.trim();
     if (!trimmed) continue;
     // A sentence ends at . ! or ? (optionally followed by a closing bracket) before a space and a capital or a bracket.
-    const parts = trimmed.split(/(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ"«(])/u);
+    const parts = trimmed.split(/(?<=[.!?])\s+/u);
     for (const p of parts) {
       const s = p.trim();
       if (s) out.push(s);

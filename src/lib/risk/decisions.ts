@@ -27,6 +27,7 @@ export interface DecisionCheckInput {
   reviewReason?: string | null;
   /** Text of the attached AI draft, if any. */
   draftText?: string | null;
+  draftSnapshotDate?: string | null;
   validEvidenceIds?: ReadonlySet<string>;
   validFields?: ReadonlySet<string>;
   /** Evidence IDs listed on the proposal itself. */
@@ -49,7 +50,7 @@ export function snapshotAgeDays(snapshotDate: string, today: string): number {
  */
 export function checkDecision(i: DecisionCheckInput, t: Thresholds = DEFAULT_THRESHOLDS): Block[] {
   const blocks: Block[] = [];
-  const age = snapshotAgeDays(i.snapshotDate, i.today);
+  const age = Math.max(snapshotAgeDays(i.snapshotDate, i.today), i.draftText && i.draftSnapshotDate ? snapshotAgeDays(i.draftSnapshotDate, i.today) : 0);
   if (age > t.snapshotMaxAgeDays) {
     blocks.push({ code: "stale_snapshot", detail: { age, max: t.snapshotMaxAgeDays } });
   }

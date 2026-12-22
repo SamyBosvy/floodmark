@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { en } from "./en";
 import { fr } from "./fr";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 export type Locale = "en" | "fr";
 type Widen<T> = { [K in keyof T]: T[K] extends string ? string : Widen<T[K]> };
@@ -60,8 +62,30 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
+  useEffect(() => {
+    let active = true;
+    const load = async (id: string) => {
+      const { data, error } = await supabase.from("profiles").select("locale").eq("id", id).maybeSingle();
+      if (active && !error && (data?.locale === "en" || data?.locale === "fr")) {
+        setLocaleState(data.locale);
+        try { window.localStorage.setItem(STORAGE_KEY, data.locale); } catch { /* choice still applies */ }
+      }
+    };
+    void supabase.auth.getSession().then(({ data }) => { if (data.session) void load(data.session.user.id); });
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session) queueMicrotask(() => { void load(session.user.id); });
+    });
+    return () => { active = false; data.subscription.unsubscribe(); };
+  }, []);
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);
+    void (async () => {
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!data.session) return; // Anonymous visitors retain a device preference, not a demo write.
+      const { error } = await supabase.from("profiles").update({ locale: l }).eq("id", data.session.user.id).select("id").single();
+      if (error) throw error;
+    })().catch(() => toast.error(translate(l, "settings.languageSaveFailed")));
     try {
       window.localStorage.setItem(STORAGE_KEY, l);
     } catch {

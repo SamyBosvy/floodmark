@@ -127,7 +127,7 @@ export async function generateDraft(db: Db, actor: Actor, input: DraftInput): Pr
       kind: input.kind,
       text,
       cited_evidence_ids: analysis.citedEvidenceIds,
-      snapshot_date: todayUtc(),
+      snapshot_date: view.metrics.last_loaded_at?.slice(0, 10) ?? "1970-01-01",
       snapshot: snapshot as unknown as Json,
       status: "pending",
       source,

@@ -690,6 +690,7 @@ export const fr: Dictionary = {
     },
   },
   settings: {
+    languageSaveFailed: 'La langue a changé pour cette visite, mais n’a pas pu être enregistrée dans votre compte. Réessayez.',
     title: "Réglages",
     lead: "Tous les seuils utilisés par le poste, avec leur source et la date de dernière vérification.",
     preferences: "Préférences",

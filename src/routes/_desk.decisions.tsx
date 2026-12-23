@@ -149,9 +149,9 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
   const draftText = draft && draft.status !== "rejected" ? (draft.edited_text ?? draft.text) : null;
   // The same rules the server applies, run here so the screen can say what would be refused and why.
   const precheck = editable
-    ? checkDecision({ phase: "submit", snapshotDate: d.snapshot_date, today: p.today, makerId: me, isSoleTrader: v?.m.legal_form === "sole_trader", humanReason: d.reason, draftText, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: d.evidence_ids }, p.thresholds)
+    ? checkDecision({ phase: "submit", snapshotDate: d.snapshot_date, today: p.today, makerId: me, isSoleTrader: v?.m.legal_form === "sole_trader", humanReason: d.reason, draftText, draftSnapshotDate: draft?.snapshot_date ?? null, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: d.evidence_ids }, p.thresholds)
     : d.status === "Submitted" && can.review
-      ? checkDecision({ phase: "approve", snapshotDate: d.snapshot_date, today: p.today, makerId: d.maker_id, checkerId: me, isSoleTrader: v?.m.legal_form === "sole_trader", humanReason: d.reason, reviewReason: "pending", draftText, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: d.evidence_ids }, p.thresholds)
+      ? checkDecision({ phase: "approve", snapshotDate: d.snapshot_date, today: p.today, makerId: d.maker_id, checkerId: me, isSoleTrader: v?.m.legal_form === "sole_trader", humanReason: d.reason, reviewReason: "pending", draftText, draftSnapshotDate: draft?.snapshot_date ?? null, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: d.evidence_ids }, p.thresholds)
       : [];
   const proposal = toProposal(d.proposal);
   const effect = v && proposal && d.status !== "Approved" && d.status !== "Rejected" ? proposalEffect(v.inputs, v.payout, proposal, p.thresholds) : null;
@@ -264,7 +264,7 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
 
         {editable && can.propose ? (
           <div className="flex flex-wrap gap-2 border-t pt-4">
-            <Button type="button" className="tap" disabled={busy} onClick={() => run(() => act(() => submit({ data: { id: d.id } }), { success: t("decisions.submittedOk"), onBlocked: setServerBlocks }))}>
+            <Button type="button" className="tap" disabled={busy} onClick={() => run(() => act(() => submit({ data: { id: d.id } }), { success: t("decisions.submittedOk"), onBlocked: setServerBlocks, demoChecks: precheck }))}>
               {t("decisions.submit")}
             </Button>
             <Button asChild variant="outline" className="tap">
@@ -292,7 +292,7 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
                     disabled={busy || reason.trim().length < 3}
                     onClick={() =>
                       run(async () => {
-                        const done = await act(() => review({ data: { id: d.id, action: a, reason } }), { success: t(a === "approve" ? "decisions.approved" : a === "return" ? "decisions.returned" : "decisions.rejected"), onBlocked: setServerBlocks });
+                        const done = await act(() => review({ data: { id: d.id, action: a, reason } }), { success: t(a === "approve" ? "decisions.approved" : a === "return" ? "decisions.returned" : "decisions.rejected"), onBlocked: setServerBlocks, demoChecks: a === "approve" ? precheck : precheck.filter((b) => b.code === "same_person") });
                         if (done) setReason("");
                       })
                     }

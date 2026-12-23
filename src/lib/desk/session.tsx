@@ -67,7 +67,8 @@ export function useBlockText() {
 }
 
 /**
- * Runs a write. In the demo nothing is sent: the visitor is told the demo is read-only.
+ * Runs a write. In the demo nothing is sent. An action that passes `demoChecks` (the blocks the shared rules
+ * found) shows the visitor the refusal a real user would get; otherwise they are told the demo is read-only.
  * A failure always shows a failure message; success is only reported when the server confirms it.
  */
 export function useDeskAction() {
@@ -75,9 +76,13 @@ export function useDeskAction() {
   const { t, td } = useI18n();
   const qc = useQueryClient();
   return useCallback(
-    async <T,>(run: () => Promise<Result<T>>, opts: { success?: string | ((data: T) => string); onBlocked?: (blocks: Block[]) => void } = {}): Promise<T | null> => {
+    async <T,>(run: () => Promise<Result<T>>, opts: { success?: string | ((data: T) => string); onBlocked?: (blocks: Block[]) => void; demoChecks?: Block[] } = {}): Promise<T | null> => {
       if (desk.mode === "demo") {
-        toast.info(t("app.demoReadOnly"));
+        const first = opts.demoChecks?.[0];
+        if (first) {
+          opts.onBlocked?.(opts.demoChecks ?? []);
+          toast.error(t("block.title"), { description: `${td(`block.${first.code}`, first.detail)} ${t("block.demoNotLogged")}` });
+        } else toast.info(t(opts.demoChecks ? "app.demoChecksPassed" : "app.demoReadOnly"));
         return null;
       }
       let result: Result<T>;

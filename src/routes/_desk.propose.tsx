@@ -140,7 +140,7 @@ function ProposeForm() {
   const valid = proposal?.kind === "rolling" ? proposal.daysHeld >= 1 && proposal.percentage > 0 : proposal?.kind === "payout_delay" ? proposal.days >= 1 && proposal.days <= 90 : true;
   // What the server will check on submit, shown before the click. Saving refreshes the snapshot to today.
   const draftText = draft && draft.status !== "rejected" ? (draft.edited_text ?? draft.text) : null;
-  const precheck = checkDecision({ phase: "submit", snapshotDate: p.today, today: p.today, makerId: "me", isSoleTrader: soleTrader, humanReason: reason, draftText, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: picked }, p.thresholds);
+  const precheck = checkDecision({ phase: "submit", snapshotDate: p.today, today: p.today, makerId: "me", isSoleTrader: soleTrader, humanReason: reason, draftText, draftSnapshotDate: draft?.snapshot_date ?? null, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: picked }, p.thresholds);
   const staleExisting = existing ? checkDecision({ phase: "submit", snapshotDate: existing.snapshot_date, today: p.today, makerId: "me", isSoleTrader: false, humanReason: "placeholder reason", validEvidenceIds: refs }, p.thresholds).filter((b) => b.code === "stale_snapshot") : [];
 
   const payload = () => ({ ...(existing ? { id: existing.id } : {}), merchantId: v.m.id, kind, proposal: json, evidenceIds: picked, reason, ...(draftId ? { aiDraftId: draftId } : {}) });
@@ -157,7 +157,7 @@ function ProposeForm() {
     });
   const onSubmit = () =>
     run(async () => {
-      const saved = await act(() => save({ data: payload() }));
+      const saved = await act(() => save({ data: payload() }), { onBlocked: setBlocks, demoChecks: precheck });
       if (!saved) return;
       const done = await act(() => submit({ data: { id: saved.id } }), { success: t("decisions.submittedOk"), onBlocked: setBlocks });
       navigate({ to: "/decisions", search: { id: saved.id, tab: done ? "all" : "mine" } });

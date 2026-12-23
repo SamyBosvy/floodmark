@@ -7,6 +7,7 @@ export const en = {
     simulator: "Training and portfolio simulator. Synthetic data only. It does not connect to Visa, Mastercard, any acquirer, bank or credit bureau, and it never moves money.",
     demoBanner: "Demo · fictional data · read-only · no real card scheme, bank or merchant",
     demoReadOnly: "The demo is read-only.",
+    demoChecksPassed: "Every check passed. The demo is read-only, so nothing was saved.",
     company: "Northwind Payments",
     utcNote: "Dates are in UTC.",
   },
@@ -261,6 +262,7 @@ export const en = {
     unknown_evidence: "These citations do not exist for this merchant: {ids}.",
     review_reason_missing: "Give a reason for your review.",
     logged: "The refused attempt was written to the audit log.",
+    demoNotLogged: "On the real desk, this attempt would be written to the audit log.",
   },
   formula: {
     futureDelivery: "Future-delivery exposure = average daily online sales (last 30 days) × share delivered later × average days to delivery",
@@ -820,7 +822,7 @@ export const en = {
     tourTitle: "A three-minute tour per role",
     tour: {
       risk_analyst: "Open Exposure and read the four numbers.|Open Fjord Getaways: €108,000 exposure against a €12,000 reserve.|Run the drill, move the reserve slider, then turn it into a proposal.|Try to submit the 11-day-old draft: it is refused, with the reason.",
-      risk_lead: "Open Decisions, “To review”.|Read the proposal for Lumen Festival Tickets, its evidence and the before/after.|Approve, return or reject, always with a reason.|Check the audit log: your review is there.",
+      risk_lead: "Open Decisions, “To review”.|Read the proposal for Lumen Festival Tickets, its evidence and the before/after.|Approve, return or reject, always with a reason.|Check the audit log: every past review is there, with its reason.",
       disputes_specialist: "Open Disputes: the queue is sorted by reply deadline.|Pick a dispute due soon and read the evidence checklist.|See why the reply is disabled when a delivery record is missing.|Read the recommendation to accept the loss, and the win rate by reason.",
       auditor: "Open the Audit log and filter on blocked attempts.|Open the SQL library and run “maker equals checker”: zero rows.|Open Settings: every threshold has a source and a date checked.|Export the log as CSV.",
     },

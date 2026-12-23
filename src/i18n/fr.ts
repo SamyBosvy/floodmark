@@ -9,6 +9,7 @@ export const fr: Dictionary = {
     simulator: "Simulateur de formation et de portfolio. Données synthétiques uniquement. Il n'est relié ni à Visa, ni à Mastercard, ni à un acquéreur, une banque ou un bureau de crédit, et il ne déplace jamais d'argent.",
     demoBanner: "Démo · données fictives · lecture seule · aucun réseau de cartes, banque ou marchand réel",
     demoReadOnly: "La démo est en lecture seule.",
+    demoChecksPassed: "Tous les contrôles sont passés. La démo est en lecture seule : rien n'a été enregistré.",
     company: "Northwind Payments",
     utcNote: "Les dates sont en UTC.",
   },
@@ -263,6 +264,7 @@ export const fr: Dictionary = {
     unknown_evidence: "Ces références n'existent pas pour ce marchand : {ids}.",
     review_reason_missing: "Indiquez le motif de votre revue.",
     logged: "La tentative refusée a été inscrite au journal d'audit.",
+    demoNotLogged: "Sur le vrai poste, cette tentative serait inscrite au journal d'audit.",
   },
   formula: {
     futureDelivery: "Exposition aux livraisons futures = ventes en ligne quotidiennes moyennes (30 derniers jours) × part livrée plus tard × délai moyen de livraison en jours",
@@ -822,7 +824,7 @@ export const fr: Dictionary = {
     tourTitle: "Une visite de trois minutes par rôle",
     tour: {
       risk_analyst: "Ouvrez Exposition et lisez les quatre chiffres.|Ouvrez Fjord Getaways : 108 000 € d'exposition pour 12 000 € de réserve.|Lancez l'exercice, déplacez le curseur de réserve, puis faites-en une proposition.|Essayez de soumettre le brouillon vieux de 11 jours : il est refusé, avec le motif.",
-      risk_lead: "Ouvrez Décisions, « À revoir ».|Lisez la proposition pour Lumen Festival Tickets, ses preuves et l'avant/après.|Approuvez, renvoyez ou rejetez, toujours avec un motif.|Consultez le journal d'audit : votre revue y figure.",
+      risk_lead: "Ouvrez Décisions, « À revoir ».|Lisez la proposition pour Lumen Festival Tickets, ses preuves et l'avant/après.|Approuvez, renvoyez ou rejetez, toujours avec un motif.|Consultez le journal d'audit : toutes les revues passées y figurent, avec leur motif.",
       disputes_specialist: "Ouvrez Litiges : la file est triée par échéance de réponse.|Choisissez un litige à échéance proche et lisez la liste des preuves.|Voyez pourquoi la réponse est désactivée quand une preuve de livraison manque.|Lisez la recommandation d'accepter la perte et le taux de succès par motif.",
       auditor: "Ouvrez le Journal d'audit et filtrez sur les tentatives bloquées.|Ouvrez la Bibliothèque SQL et lancez « l'auteur est le vérificateur » : zéro ligne.|Ouvrez Réglages : chaque seuil a une source et une date de vérification.|Exportez le journal en CSV.",
     },

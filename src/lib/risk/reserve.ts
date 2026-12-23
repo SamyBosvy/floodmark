@@ -29,6 +29,11 @@ export interface ProposalEffect {
   daysOfPayoutsHeld: number;
 }
 
+/** Where the calculator starts: the band target, but never less than the reserve already held. */
+export function startingReserve(e: Pick<ExposureResult, "targetReserve" | "reserveHeld">): number {
+  return Math.max(Math.round(e.targetReserve / 100) * 100, e.reserveHeld);
+}
+
 /**
  * Before/after of a reserve or limit proposal.
  * - rolling: holds a percentage of each day's card sales for N days; steady balance = daily card sales x % x days.

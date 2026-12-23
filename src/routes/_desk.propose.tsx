@@ -18,7 +18,7 @@ import { generateDraftFn, saveDecisionFn, submitDecisionFn } from "@/lib/desk/de
 import { decisionsQuery, draftsQuery, evidenceQuery, portfolioQuery } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { DecisionKind, ProposalJson } from "@/lib/desk/types";
-import { SCENARIOS, SOURCE_FIELDS, checkDecision, proposalEffect, type Block, type Proposal, type Scenario } from "@/lib/risk";
+import { SCENARIOS, SOURCE_FIELDS, checkDecision, proposalEffect, startingReserve, type Block, type Proposal, type Scenario } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_desk/propose")({
@@ -35,7 +35,13 @@ const numberOr = (s: string, fallback: number) => {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 };
 
+/** The fields are filled in once, when the form opens. A new key opens a fresh form, so nothing carries over from one merchant to the next. */
 function ProposePage() {
+  const { decision, merchant } = Route.useSearch();
+  return <ProposeForm key={decision ?? merchant ?? "none"} />;
+}
+
+function ProposeForm() {
   const desk = useDesk();
   const can = permissions(desk);
   const { t, td, locale } = useI18n();
@@ -60,7 +66,7 @@ function ProposePage() {
   const target = v ? Math.round(v.exposure.targetReserve / 100) * 100 : 0;
 
   const [option, setOption] = useState<Option>(startOption);
-  const [amount, setAmount] = useState(String(ep && "type" in ep && ep.type === "fixed" ? ep.amount : (search.amount ?? target)));
+  const [amount, setAmount] = useState(String(ep && "type" in ep && ep.type === "fixed" ? ep.amount : (search.amount ?? (v ? startingReserve(v.exposure) : 0))));
   const [percentage, setPercentage] = useState(String(ep && "type" in ep && ep.type === "rolling" ? ep.percentage * 100 : 10));
   const [daysHeld, setDaysHeld] = useState(String(ep && "type" in ep && ep.type === "rolling" ? ep.daysHeld : 90));
   const [delay, setDelay] = useState(String(ep && "days" in ep ? ep.days : 7));

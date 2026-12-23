@@ -21,6 +21,7 @@ import {
   replyAdvice,
   runDrill,
   scorePoints,
+  startingReserve,
   smallestChangeToLowerBand,
   targetReserve,
   thresholdsFromSettings,
@@ -399,4 +400,9 @@ describe("reserve calculator and drill", () => {
 it("a citation on the next sentence cannot cover an uncited first sentence", () => {
  expect(analyseDraft("The merchant is dangerous. [EV-0142] sales fell.",new Set(["EV-0142"]),new Set()).uncited).toBe(1);
  expect(analyseDraft("Delivered [EV-0142]. another claim with no evidence.",new Set(["EV-0142"]),new Set()).uncited).toBe(1);
+});
+
+it("the calculator never starts below the reserve already held", () => {
+  expect(startingReserve({ targetReserve: 128257, reserveHeld: 30000 })).toBe(128300);
+  expect(startingReserve({ targetReserve: 20000, reserveHeld: 30000 })).toBe(30000);
 });

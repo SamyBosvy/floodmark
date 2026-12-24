@@ -95,13 +95,13 @@ function MerchantsPage() {
             <tr>
               <th className="px-3 py-2 font-medium">{t("merchants.col.name")}</th>
               <th className="hidden px-3 py-2 font-medium lg:table-cell">{t("merchants.col.sector")}</th>
-              <th className="hidden px-3 py-2 font-medium xl:table-cell">{t("merchants.col.country")}</th>
+              <th className="hidden px-3 py-2 font-medium 2xl:table-cell">{t("merchants.col.country")}</th>
               <th className="px-3 py-2 font-medium">{t("merchants.col.band")}</th>
               <th className="hidden px-3 py-2 text-right font-medium md:table-cell">{t("merchants.col.exposure")}</th>
               {trends ? <th className="hidden px-3 py-2 font-medium lg:table-cell">{t("trend.column")}</th> : null}
               <th className="hidden px-3 py-2 text-right font-medium md:table-cell">{t("merchants.col.reserve")}</th>
               <th className="px-3 py-2 text-right font-medium">{t("merchants.col.uncovered")}</th>
-              <th className="hidden px-3 py-2 text-right font-medium lg:table-cell">{t("merchants.col.loss")}</th>
+              <th className="hidden px-3 py-2 text-right font-medium xl:table-cell">{t("merchants.col.loss")}</th>
               <th className="hidden px-3 py-2 text-right font-medium xl:table-cell">{t("merchants.col.ratio")}</th>
             </tr>
           </thead>
@@ -120,7 +120,7 @@ function MerchantsPage() {
                   {td(`sector.${v.m.sector}`)}
                   <span className="block text-xs text-muted-foreground">{td(`legalForm.${v.m.legal_form}`)}</span>
                 </td>
-                <td className="hidden px-3 py-2 xl:table-cell">{td(`country.${v.m.country}`)}</td>
+                <td className="hidden px-3 py-2 2xl:table-cell">{td(`country.${v.m.country}`)}</td>
                 <td className="px-3 py-2">
                   <BandTag band={v.band} />
                   {v.m.status !== "active" ? <Tag className="ml-1">{td(`merchantStatus.${v.m.status}`)}</Tag> : null}
@@ -129,7 +129,7 @@ function MerchantsPage() {
                 {trends ? <td className="hidden px-3 py-2 lg:table-cell">{trends.has(v.m.id) ? <Spark values={(trends.get(v.m.id) ?? []).map((x) => x.exposure)} /> : null}</td> : null}
                 <td className="num hidden px-3 py-2 text-right md:table-cell">{f.eur(v.exposure.reserveHeld)}</td>
                 <td className="num px-3 py-2 text-right font-medium">{f.eur(v.exposure.uncovered)}</td>
-                <td className="num hidden px-3 py-2 text-right lg:table-cell">{f.eur(v.exposure.expectedLoss)}</td>
+                <td className="num hidden px-3 py-2 text-right xl:table-cell">{f.eur(v.exposure.expectedLoss)}</td>
                 <td className="num hidden px-3 py-2 text-right xl:table-cell">{f.pct(v.ratio12, 2)}</td>
               </tr>
             ))}

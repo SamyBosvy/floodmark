@@ -143,7 +143,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <ThemeToggle className="hidden sm:inline-flex" />
             </div>
           </div>
-          <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-10 print:max-w-none print:p-0">
+          <main className="mx-auto w-full max-w-[104rem] flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-10 print:max-w-none print:p-0">
             <Suspense fallback={<PageLoading />}>{children}</Suspense>
           </main>
         </div>

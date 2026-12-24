@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Empty, PageHeader, Panel, Tag } from "@/components/desk/bits";
 import { BlockList, DraftCard } from "@/components/desk/parts";
+import { useDesktop } from "@/hooks/use-desktop";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
@@ -54,7 +55,9 @@ function DisputesPage() {
   const toWork = replies.filter((d) => d.status === "open" || d.status === "ready_to_send");
   const rows = (showAll ? [...replies].sort((a, b) => b.reply_deadline.localeCompare(a.reply_deadline)) : toWork).slice(0, LIMIT);
   const total = showAll ? replies.length : toWork.length;
-  const selected = search.d ? replies.find((d) => d.id === search.d) : undefined;
+  // Side by side, the most urgent dispute is open from the start. On a narrow window the queue comes first.
+  const desktop = useDesktop();
+  const selected = search.d ? replies.find((d) => d.id === search.d) : desktop ? rows[0] : undefined;
   const detail = useRef<HTMLDivElement>(null);
   // A newly opened dispute is read from its top. On a phone it takes the queue's place, so the page goes back up too.
   useEffect(() => {
@@ -86,7 +89,7 @@ function DisputesPage() {
           </div>
         }
       />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
+      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-[28rem_minmax(0,1fr)] 2xl:grid-cols-[32rem_minmax(0,1fr)]">
         <div className={cn("min-w-0 space-y-6", selected && "hidden lg:block")}>
           <Panel title={t("desk.queue")} {...(total > rows.length ? { hint: t("common.showing", { n: rows.length, total }) } : {})}>
             {rows.length === 0 ? (
@@ -131,6 +134,16 @@ function DisputesPage() {
               </ul>
             )}
           </Panel>
+        </div>
+        {/* The opened dispute stays beside the queue while the queue scrolls, and scrolls by itself when it is taller than the window. */}
+        <div ref={detail} className={cn("min-w-0 lg:sticky lg:self-start lg:overflow-y-auto", desk.mode === "demo" ? "lg:top-11 lg:max-h-[calc(100dvh-3.75rem)]" : "lg:top-4 lg:max-h-[calc(100dvh-2rem)]")}>
+          {selected ? (
+            <>
+              <Link to="/disputes" search={(prev) => ({ ...prev, d: undefined })} className="mb-3 inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:underline lg:hidden">
+                ← {t("desk.queue")}
+              </Link>
+              <div className="space-y-6">
+              <DisputeDetail key={selected.id} d={selected} merchantName={names.get(selected.merchant_id) ?? ""} evidence={byDispute.get(selected.id) ?? []} winRate={winRates[selected.reason].rate} today={p.today} />
           <Panel title={t("desk.winRateTitle")} hint={t("desk.fraudReportNote")}>
             <table className="w-full text-left text-sm">
               <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
@@ -153,15 +166,7 @@ function DisputesPage() {
               </tbody>
             </table>
           </Panel>
-        </div>
-        {/* The opened dispute stays beside the queue while the queue scrolls, and scrolls by itself when it is taller than the window. */}
-        <div ref={detail} className={cn("min-w-0 lg:sticky lg:self-start lg:overflow-y-auto", desk.mode === "demo" ? "lg:top-11 lg:max-h-[calc(100dvh-3.75rem)]" : "lg:top-4 lg:max-h-[calc(100dvh-2rem)]")}>
-          {selected ? (
-            <>
-              <Link to="/disputes" search={(prev) => ({ ...prev, d: undefined })} className="mb-3 inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:underline lg:hidden">
-                ← {t("desk.queue")}
-              </Link>
-              <DisputeDetail key={selected.id} d={selected} merchantName={names.get(selected.merchant_id) ?? ""} evidence={byDispute.get(selected.id) ?? []} winRate={winRates[selected.reason].rate} today={p.today} />
+              </div>
             </>
           ) : (
             <Panel className="hidden lg:block">

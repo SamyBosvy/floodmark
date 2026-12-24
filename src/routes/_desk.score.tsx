@@ -61,7 +61,7 @@ function ScorePage() {
       </Panel>
 
       <h2 className="mb-3 mt-8 text-base font-semibold">{t("score.tableTitle")}</h2>
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {numeric.map((id) => {
           const { bins, unit: u } = SCORE_BINS[id];
           return (

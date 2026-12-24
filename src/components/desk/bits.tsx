@@ -128,7 +128,7 @@ export function DeskLoading() {
       </div>
       <div className="min-w-0 flex-1">
         <div className="h-14 border-b bg-card" aria-hidden="true" />
-        <div className="mx-auto w-full max-w-7xl px-4 pt-6 md:px-8">
+        <div className="mx-auto w-full max-w-[104rem] px-4 pt-6 md:px-8">
           <PageLoading />
         </div>
       </div>

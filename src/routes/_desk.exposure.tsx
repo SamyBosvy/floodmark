@@ -260,7 +260,7 @@ function ExposurePage() {
           </ol>
         </Panel>
 
-        <Panel title={t("exposure.needsTitle")}>
+        <Panel className="order-first self-start xl:order-none" title={t("exposure.needsTitle")}>
           {needs.length === 0 ? (
             <Empty>{t("exposure.needsNone")}</Empty>
           ) : (

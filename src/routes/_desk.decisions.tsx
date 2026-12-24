@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Empty, PageHeader, Panel, Tag } from "@/components/desk/bits";
 import { AuditTimeline } from "@/components/desk/AuditTimeline";
 import { BlockList, BuildUp, DecisionStatusTag, DraftCard, decisionAgeDays, useProposalText } from "@/components/desk/parts";
+import { useDesktop } from "@/hooks/use-desktop";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
@@ -46,7 +47,8 @@ function DecisionsPage() {
   const names = new Map(p.merchants.map((v) => [v.m.id, v.m.name]));
   const tab: Tab = search.tab === "review" || search.tab === "mine" || search.tab === "all" ? search.tab : can.review ? "review" : "all";
   const rows = decisions.filter((d) => (tab === "review" ? d.status === "Submitted" : tab === "mine" ? d.status === "Draft" || d.status === "Returned" : true));
-  const selected = search.id ? decisions.find((d) => d.id === search.id) : undefined;
+  const desktop = useDesktop();
+  const selected = search.id ? decisions.find((d) => d.id === search.id) : desktop ? rows[0] : undefined;
 
   return (
     <>
@@ -76,7 +78,7 @@ function DecisionsPage() {
           </button>
         ))}
       </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,5fr)]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,5fr)] xl:grid-cols-[28rem_minmax(0,1fr)] 2xl:grid-cols-[32rem_minmax(0,1fr)]">
         <Panel className={cn("min-w-0 self-start", selected && "hidden lg:block")}>
           {rows.length === 0 ? (
             <Empty>{t("decisions.none")}</Empty>

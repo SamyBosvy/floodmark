@@ -12,6 +12,7 @@ import { portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { useDesk } from "@/lib/desk/session";
 import { usePortfolioTrends } from "@/lib/desk/trends";
 import { BANDS } from "@/lib/risk";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_desk/merchants/")({
   validateSearch: z.object({ q: z.string().optional(), band: z.string().optional(), sector: z.string().optional(), status: z.string().optional() }),
@@ -89,9 +90,9 @@ function MerchantsPage() {
           </SelectContent>
         </Select>
       </div>
-      <div className="overflow-x-auto border bg-card">
+      <div className="overflow-x-auto border bg-card lg:overflow-visible">
         <table className="w-full text-left text-sm">
-          <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+          <thead className={cn("border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground lg:sticky lg:z-10", desk.mode === "demo" ? "lg:top-7" : "lg:top-0")}>
             <tr>
               <th className="px-3 py-2 font-medium">{t("merchants.col.name")}</th>
               <th className="hidden px-3 py-2 font-medium lg:table-cell">{t("merchants.col.sector")}</th>
@@ -118,7 +119,7 @@ function MerchantsPage() {
                 </td>
                 <td className="hidden px-3 py-2 lg:table-cell">
                   {td(`sector.${v.m.sector}`)}
-                  <span className="block text-xs text-muted-foreground">{td(`legalForm.${v.m.legal_form}`)}</span>
+                  <span className="block text-xs text-muted-foreground 2xl:ml-2 2xl:inline">{td(`legalForm.${v.m.legal_form}`)}</span>
                 </td>
                 <td className="hidden px-3 py-2 2xl:table-cell">{td(`country.${v.m.country}`)}</td>
                 <td className="px-3 py-2">

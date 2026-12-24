@@ -82,7 +82,7 @@ export function DrillPicture({ exposure, level, reserve, ran, max: given, marks 
   const surface = y(spilled);
   const busy = lines.some((l) => l.y > surface - 38 && l.y < surface + 4) && H - surface > 34;
   return (
-    <svg viewBox={`0 0 ${W} ${H + 28}`} className="h-auto w-full" role="img" aria-label={t("drill.chartLabel", { exposure: f.eur(ran ? exposure : 0), reserve: f.eur(reserve), uncovered: f.eur(ran ? Math.max(0, exposure - reserve) : 0) })}>
+    <svg viewBox={`0 0 ${W} ${H + 28}`} className="mx-auto h-auto max-h-[25rem] w-full" role="img" aria-label={t("drill.chartLabel", { exposure: f.eur(ran ? exposure : 0), reserve: f.eur(reserve), uncovered: f.eur(ran ? Math.max(0, exposure - reserve) : 0) })}>
       <defs>
         <pattern id={id} width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="14" height="14" className="fill-uncovered" />

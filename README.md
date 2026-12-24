@@ -32,7 +32,7 @@ An analyst's draft asks for a €43,200 reserve. It rests on data that is 11 day
 - **Score model:** eight factors in a readable points table, not machine learning.
 - **SQL library:** five read-only queries, each with its question and its live result.
 
-The interface is in English and French, on desktop and phone. A public demo needs no account and can only read.
+The interface is in English and French, and is designed for a laptop or desktop screen. A public demo needs no account and can only read.
 
 ## Controls
 

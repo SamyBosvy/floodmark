@@ -38,3 +38,4 @@ use the editor.
 - Privileged actions live in server-only helpers called by validated server functions; financial decision reviews and access changes commit atomically with their audit entry.
 - Visible interface text belongs in `src/i18n/en.ts` and `fr.ts`; proper names and stored evidence are data, not interface copy.
 - Design for laptop and desktop first (1366 to 1920 px wide). Narrower windows must stay usable, but they never decide the layout.
+- Reviews have no table: a completed review is an append-only `review.completed` audit entry, and `review-plan.ts` derives every next date from the log, the decisions and the band. Intervals and triggers live in `src/lib/risk/review.ts`.

@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Empty, PageHeader, Panel, SisterLink, Tag } from "@/components/desk/bits";
 import { plain } from "@/components/desk/CommandSearch";
+import { Ce3Check } from "@/components/desk/Ce3Check";
 import { CasePath, NextStep, SchemeRules } from "@/components/desk/DisputeCase";
 import { LossGroup } from "@/components/desk/LossGroup";
 import { BlockList, DraftCard } from "@/components/desk/parts";
@@ -24,7 +25,7 @@ import { auditQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, 
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { DisputeRow, EvidenceRow } from "@/lib/desk/types";
 import { diffDays, todayUtc } from "@/lib/format";
-import { EVIDENCE_CHECKLIST, REPLY_COST_EUR, SCHEME_CODES, checkEvidence, replyAdvice, schemeReplyLimit, winRateByReason, type Block, type CaseState, type DisputeReason, type ReplyAdvice } from "@/lib/risk";
+import { EVIDENCE_CHECKLIST, REPLY_COST_EUR, SCHEME_CODES, checkEvidence, replyAdvice, ce3Applies, schemeReplyLimit, winRateByReason, type Block, type CaseState, type DisputeReason, type ReplyAdvice } from "@/lib/risk";
 import { redressDemo } from "@/lib/sister-apps";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -73,7 +74,7 @@ function DisputesPage() {
   const replies = disputes.filter((d) => d.type === "dispute");
   const winRates = winRateByReason(replies);
   const check = (d: DisputeRow) => checkEvidence(d.reason, (byDispute.get(d.id) ?? []).map((e) => ({ type: e.type, date: e.dated_on })), d.payment_date);
-  const advise = (d: DisputeRow) => replyAdvice({ amount: d.amount, check: check(d), winRate: winRates[d.reason].rate, daysLeft: diffDays(schemeReplyLimit(d), p.today) });
+  const advise = (d: DisputeRow) => replyAdvice({ amount: d.amount, check: check(d), winRate: winRates[d.reason].rate, daysLeft: diffDays(schemeReplyLimit(d), p.today), ce3: (byDispute.get(d.id) ?? []).some((e) => e.type === "purchase_history") });
   const { data: audit } = useSuspenseQuery(auditQuery(desk.workspaceId));
   const steps = stepsByDispute(audit);
   const states = new Map(replies.map((d) => [d.id, stateOf(d, steps)]));
@@ -415,10 +416,12 @@ function DisputeDetail({ d, merchantName, evidence, advice, winRate, state, toda
           )}
         </section>
 
+        {open && can.disputes && ce3Applies(d) && !evidence.some((e) => e.type === "purchase_history") ? <Ce3Check key={d.id} d={d} /> : null}
+
         {open ? <section data-tour="advice" className={cn("border-l-2 px-3 py-2 text-sm", advice.action === "reply" ? "border-safe bg-safe-soft" : "border-watch bg-watch-soft")}>
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("desk.advice")}</p>
           <p className="mt-0.5 font-medium">{t(`desk.why.${advice.why}`, { recovery: f.eur(advice.recovery, 2), cost: f.eur(REPLY_COST_EUR) })}</p>
-          {winRate !== null && advice.breakEven !== null ? (
+          {advice.why === "ce3" ? <p className="mt-1 text-xs text-muted-foreground">{t("ce3.ratio")}</p> : winRate !== null && advice.breakEven !== null ? (
             <p className="mt-1 text-xs text-muted-foreground">
               <span className="num">{`${f.eur(d.amount, 2)} × ${f.pct(winRate)} = ${f.eur(advice.recovery, 2)}`}</span>. {t("desk.breakEven", { amount: f.eur(advice.breakEven) })}
             </p>

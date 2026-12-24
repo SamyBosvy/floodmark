@@ -35,6 +35,8 @@ use the editor.
 - The demo uses its own workspace and anonymous RLS reads only; never send a demo write to the server or treat demo role selection as authenticated authority. What a visitor does is kept in memory by `src/lib/desk/sandbox.ts`.
 - Every action goes through `useDeskFn`: the server version and the demo version (`sandbox-actions.ts`) must apply the same rules and write the same log entries. Change both together.
 - Scheme codes, stages and time limits live in `src/lib/risk/scheme.ts` with their sources. `disputes.reply_deadline` is Northwind's own earlier date, not the scheme's limit. Steps after a reply are append-only `dispute.step` audit entries; the dispute row changes only when the case ends.
+- `purchase_history` evidence means Visa's Compelling Evidence 3.0 is met: it can only be filed through `addPurchaseHistory`, which runs `checkCe3` (`src/lib/risk/ce3.ts`). It replaces the 3-D Secure record on the checklist.
+- An early refund removes the dispute from Visa's ratio, never the fraud report (`src/lib/risk/prevention.ts`). Fees there are published list prices the reader can change.
 - Dispute advice compares amount × win rate with the cost of a reply (`REPLY_COST_EUR`, a Northwind assumption). Group actions still create one decision and one log entry per dispute.
 - Privileged actions live in server-only helpers called by validated server functions; financial decision reviews and access changes commit atomically with their audit entry.
 - Visible interface text belongs in `src/i18n/en.ts` and `fr.ts`; proper names and stored evidence are data, not interface copy.

@@ -1,7 +1,7 @@
 import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { addDays, diffDays, todayUtc } from "@/lib/format";
-import { MAX_BULK_LOSSES, SOURCE_FIELDS, checkDecision, type Block, type StepEvent } from "@/lib/risk";
+import { MAX_BULK_LOSSES, SOURCE_FIELDS, ce3Text, checkCe3, checkDecision, type Block, type Ce3Input, type StepEvent } from "@/lib/risk";
 import { audit, canPropose, canReview, canWorkDisputes, type Actor } from "./actor.server";
 import { approvedReserve, figuresOf, reviewEntry } from "./effects";
 import { endsWith, stateOf, stepEntry, stepsByDispute } from "./dispute-steps";
@@ -252,7 +252,22 @@ export async function approveLosses(db: Db, actor: Actor, decisionIds: string[],
   return ok(out);
 }
 
+/** Evidence of any kind but one: a purchase history goes through its own check. */
 export async function addEvidence(db: Db, actor: Actor, input: { disputeId: string; type: string; datedOn: string; text: string }): Promise<Result<{ ref: string }>> {
+  return input.type === "purchase_history" ? fail("invalid") : fileEvidence(db, actor, input);
+}
+
+/** Files a purchase history as evidence, only when it meets Visa's Compelling Evidence 3.0. */
+export async function addPurchaseHistory(db: Db, actor: Actor, input: { disputeId: string } & Ce3Input): Promise<Result<{ ref: string }>> {
+  if (!canWorkDisputes(actor)) return fail("forbidden");
+  const { data, error } = await db.from("v_disputes").select("network, reason, opened_on, status").eq("id", input.disputeId).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (error || !data) return fail("not_found");
+  const d = data as unknown as Pick<DisputeRow, "network" | "reason" | "opened_on" | "status">;
+  if (d.status !== "open" || checkCe3(d, input).length > 0) return fail("invalid");
+  return fileEvidence(db, actor, { disputeId: input.disputeId, type: "purchase_history", datedOn: todayUtc(), text: ce3Text(input) });
+}
+
+async function fileEvidence(db: Db, actor: Actor, input: { disputeId: string; type: string; datedOn: string; text: string }): Promise<Result<{ ref: string }>> {
   if (!canWorkDisputes(actor)) return fail("forbidden");
   const { data: dispute, error: readError } = await db.from("disputes").select("id, merchant_id, ref, workspace_id, rel").eq("id", input.disputeId).maybeSingle();
   if (readError || !dispute || dispute.workspace_id !== actor.workspaceId) return fail("not_found");

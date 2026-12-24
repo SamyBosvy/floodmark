@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { MAX_BULK_LOSSES, STEP_EVENTS } from "@/lib/risk";
+import { CE3_DESCRIPTION_MAX, CE3_MATCHES, MAX_BULK_LOSSES, STEP_EVENTS } from "@/lib/risk";
 import { fail, type Result } from "./result";
 
 const uuid = z.string().uuid();
@@ -122,6 +122,13 @@ export const recordStepFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ disputeId: uuid, step: z.enum(STEP_EVENTS), note: z.string().trim().min(10).max(2000) }).parse(d))
   .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).recordStep(context.supabase, a, data)));
+
+const bought = z.string().trim().min(3).max(CE3_DESCRIPTION_MAX);
+const earlier = z.object({ paidOn: day, bought, reportedAsFraud: z.boolean() });
+export const addPurchaseHistoryFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ disputeId: uuid, payments: z.tuple([earlier, earlier]), matches: z.array(z.enum(CE3_MATCHES)).max(CE3_MATCHES.length), bought }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).addPurchaseHistory(context.supabase, a, data)));
 
 export const addNoteFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

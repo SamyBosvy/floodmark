@@ -92,3 +92,18 @@ it("follows a sent reply to its end, with the costly choices kept for a lead", a
   expect(screen.getByRole("button", { name: "Accept the loss" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Arbitration filed" })).toBeDisabled();
 });
+
+it("checks two earlier payments against Visa's rule and files them", async () => {
+  openScreen(Route, "disputes", { disputes: [dispute({ ref: "DP-0200", reason: "fraud", amount: 80 })] }, {}, "disputes_specialist");
+  fireEvent.click(await screen.findByText("Check it"));
+  expect(screen.getByText("The two earlier payments must date from 1 Dec 2025 to 2 Aug 2026.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "File it as evidence" })).toBeDisabled();
+  fireEvent.click(screen.getByText("Fill in an example"));
+  expect(screen.getByText("This meets the rule.")).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText("Customer account or login"));
+  expect(screen.getByText("One match is not enough.")).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText("IP address"));
+  fireEvent.click(screen.getByRole("button", { name: "File it as evidence" }));
+  expect(await screen.findByText(/the loss should move back to the issuer: up to €80/)).toBeInTheDocument();
+  expect(screen.queryByText("Check it")).toBeNull();
+});

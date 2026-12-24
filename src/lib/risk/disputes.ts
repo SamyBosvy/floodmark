@@ -114,7 +114,8 @@ export type EvidenceType =
   | "terms_accepted"
   | "cancellation_log"
   | "transaction_records"
-  | "refund_record";
+  | "refund_record"
+  | "purchase_history";
 
 export interface ChecklistItem {
   type: EvidenceType;
@@ -123,7 +124,10 @@ export interface ChecklistItem {
   afterPayment?: boolean;
 }
 
-/** What each dispute reason needs before a reply can be sent. */
+/**
+ * What each dispute reason needs before a reply can be sent. A purchase history that meets Visa's Compelling Evidence 3.0
+ * (checked before it can be filed, see ce3.ts) stands in for the 3-D Secure record.
+ */
 export const EVIDENCE_CHECKLIST: Record<DisputeReason, ChecklistItem[]> = {
   fraud: [
     { type: "authentication_record", required: true },
@@ -165,7 +169,9 @@ export function checkEvidence(
   evidence: ReadonlyArray<EvidenceItem>,
   paymentDate: string,
 ): ChecklistResult {
-  const items = EVIDENCE_CHECKLIST[reason].map((item) => {
+  const history = reason === "fraud" && evidence.some((e) => e.type === "purchase_history");
+  const list: ChecklistItem[] = history ? [{ type: "purchase_history", required: true }, ...EVIDENCE_CHECKLIST.fraud.map((x) => ({ ...x, required: false }))] : EVIDENCE_CHECKLIST[reason];
+  const items = list.map((item) => {
     const matches = evidence.filter((e) => e.type === item.type);
     let status: "attached" | "missing" | "dated_before_payment" = "missing";
     if (matches.length > 0) {
@@ -219,7 +225,7 @@ export const MAX_BULK_LOSSES = 25;
 
 export interface ReplyAdvice {
   action: "reply" | "get_evidence" | "accept_loss";
-  why: "worth_it" | "evidence_missing" | "evidence_misdated" | "too_small" | "too_late";
+  why: "worth_it" | "ce3" | "evidence_missing" | "evidence_misdated" | "too_small" | "too_late";
   /** What a reply brings back on average: the amount times the win rate. */
   recovery: number;
   /** The amount above which a reply is worth its cost. Null when no reply of this kind was ever won. */
@@ -230,13 +236,14 @@ export interface ReplyAdvice {
  * Weighs what a reply brings back against what it costs. A dispute worth replying to is only given up when its
  * deadline has passed; when evidence is missing, the advice is to get it.
  */
-export function replyAdvice(i: { amount: number; check: ChecklistResult; winRate: number | null; daysLeft: number }): ReplyAdvice {
-  const rate = i.winRate ?? 0;
+export function replyAdvice(i: { amount: number; check: ChecklistResult; winRate: number | null; daysLeft: number; ce3?: boolean }): ReplyAdvice {
+  // With Compelling Evidence 3.0 met the loss moves back to the issuer, so past win rates say nothing.
+  const rate = i.ce3 ? 1 : (i.winRate ?? 0);
   const recovery = i.amount * rate;
   const base = { recovery, breakEven: rate > 0 ? REPLY_COST_EUR / rate : null };
   if (i.daysLeft < 0) return { ...base, action: "accept_loss", why: "too_late" };
   if (recovery <= REPLY_COST_EUR) return { ...base, action: "accept_loss", why: "too_small" };
-  if (i.check.canReply) return { ...base, action: "reply", why: "worth_it" };
+  if (i.check.canReply) return { ...base, action: "reply", why: i.ce3 ? "ce3" : "worth_it" };
   return { ...base, action: "get_evidence", why: i.check.missing.length > 0 ? "evidence_missing" : "evidence_misdated" };
 }
 

@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { translate, type Locale } from "@/i18n";
 import { addDays, todayUtc } from "@/lib/format";
-import { MAX_BULK_LOSSES, SOURCE_FIELDS, analyseDraft, checkDecision, checkEvidence, type Block, type StepEvent } from "@/lib/risk";
+import { MAX_BULK_LOSSES, SOURCE_FIELDS, analyseDraft, ce3Text, checkCe3, checkDecision, checkEvidence, type Block, type Ce3Input, type StepEvent } from "@/lib/risk";
 import type { SaveDecisionInput } from "./decisions.server";
 import { approvedReserve, figuresOf, reviewEntry } from "./effects";
 import { endsWith, stateOf, stepEntry, stepsByDispute } from "./dispute-steps";
@@ -270,7 +270,7 @@ async function approveLosses(c: DemoContext, input: { ids: string[]; reason: str
   return ok(out);
 }
 
-async function addEvidence(c: DemoContext, input: { disputeId: string; type: string; datedOn: string; text: string }): Promise<Result<{ ref: string }>> {
+async function fileEvidence(c: DemoContext, input: { disputeId: string; type: string; datedOn: string; text: string }): Promise<Result<{ ref: string }>> {
   if (!permissions(c.desk).disputes) return fail("forbidden");
   const { disputes, evidence } = await read(c);
   const d = disputes.find((x) => x.id === input.disputeId);
@@ -279,6 +279,15 @@ async function addEvidence(c: DemoContext, input: { disputeId: string; type: str
   const row: EvidenceRow = { id: crypto.randomUUID(), merchant_id: d.merchant_id, dispute_id: d.id, ref: nextRef("EV", evidence.map((e) => e.ref)), type: input.type, dated_on: input.datedOn, text: input.text.trim() };
   commit(c, { action: "dispute.evidence_added", entity: "dispute", entity_id: d.ref, merchant_id: d.merchant_id, after: { evidence: row.ref, type: row.type, dated_on: row.dated_on } }, (x) => x.evidence.set(row.id, row));
   return ok({ ref: row.ref });
+}
+
+const addEvidence = async (c: DemoContext, input: { disputeId: string; type: string; datedOn: string; text: string }): Promise<Result<{ ref: string }>> => (input.type === "purchase_history" ? fail("invalid") : fileEvidence(c, input));
+async function addPurchaseHistory(c: DemoContext, input: { disputeId: string } & Ce3Input): Promise<Result<{ ref: string }>> {
+  if (!permissions(c.desk).disputes) return fail("forbidden");
+  const d = (await read(c)).disputes.find((x) => x.id === input.disputeId);
+  if (!d) return fail("not_found");
+  if (d.status !== "open" || checkCe3(d, input).length > 0) return fail("invalid");
+  return fileEvidence(c, { disputeId: d.id, type: "purchase_history", datedOn: todayUtc(), text: ce3Text(input) });
 }
 
 async function markSent(c: DemoContext, input: { disputeId: string }): Promise<Result<{ ref: string }>> {
@@ -360,4 +369,4 @@ async function resolveDraft(c: DemoContext, input: { id: string; action: "accept
   return ok(null);
 }
 
-export const DEMO_ACTIONS = { recordReview, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, proposeSetting, reviewSetting, generateDraft, resolveDraft };
+export const DEMO_ACTIONS = { recordReview, addPurchaseHistory, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, proposeSetting, reviewSetting, generateDraft, resolveDraft };

@@ -3,23 +3,47 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Switch } from "@/components/ui/switch";
 import { Empty, FormulaTip, LevelTag, PageHeader, Panel, Tag } from "@/components/desk/bits";
+import { EarlyRefund } from "@/components/desk/EarlyRefund";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
-import { portfolioQuery, startLoading } from "@/lib/desk/queries";
+import { disputesQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { useDesk } from "@/lib/desk/session";
 import type { Level } from "@/lib/risk";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_desk/monitor")({
-  validateSearch: z.object({ all: z.boolean().optional().catch(undefined) }),
+  validateSearch: z.object({ all: z.boolean().optional().catch(undefined), view: z.string().optional(), m: z.string().optional() }),
   head: () => ({ meta: [{ title: `${en.monitor.title} · ${en.app.name}` }, { name: "description", content: en.monitor.lead }] }),
-  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery]),
+  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, disputesQuery]),
   component: MonitorPage,
 });
 
 const RANK: Record<Level, number> = { act: 2, watch: 1, safe: 0 };
 
 function MonitorPage() {
+  const desk = useDesk();
+  const { t } = useI18n();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { data: p } = useSuspenseQuery(portfolioQuery(desk.workspaceId));
+  const early = search.view === "early";
+  return (
+    <>
+      <PageHeader title={t("monitor.title")} lead={t(early ? "early.lead" : "monitor.lead")} />
+      <div role="tablist" className="mb-4 inline-flex border">
+        {([false, true] as const).map((x) => (
+          <button key={String(x)} type="button" role="tab" aria-selected={early === x} onClick={() => navigate({ to: ".", search: x ? { view: "early" } : {}, replace: true })} className={cn("tap px-3 text-sm font-medium", early === x ? "bg-primary text-primary-foreground" : "bg-card hover:bg-accent")}>
+            {t(x ? "early.tab" : "monitor.tab")}
+          </button>
+        ))}
+      </div>
+      {early ? <EarlyRefund p={p} merchant={search.m} onMerchant={(m) => navigate({ to: ".", search: { view: "early", m }, replace: true, resetScroll: false })} /> : <MonthRatios />}
+    </>
+  );
+}
+
+function MonthRatios() {
   const desk = useDesk();
   const { t } = useI18n();
   const f = useFmt();
@@ -39,7 +63,6 @@ function MonitorPage() {
 
   return (
     <>
-      <PageHeader title={t("monitor.title")} lead={t("monitor.lead")} />
       <p className="num mb-4 text-sm text-muted-foreground">{t("monitor.month", { month: f.month(p.month.start), elapsed: p.month.daysElapsed, total: p.month.daysInMonth })}</p>
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title={t("monitor.portfolioTitle")} actions={<LevelTag level={p.visa.level} />}>

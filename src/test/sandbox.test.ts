@@ -111,4 +111,17 @@ describe("the demo works like the desk, in memory", () => {
     expect(await step("risk_lead", "we_answered")).toMatchObject({ error: "invalid" });
     expect(await demo.recordStep(as("risk_lead"), { disputeId: "1", step: "issuer_gave_in", note: "Seen in the scheme portal" })).toMatchObject({ error: "invalid" });
   });
+  it("a purchase history is filed only when it meets Visa's rule, and then allows a reply", async () => {
+    qc.setQueryData(disputesQuery(WS).queryKey, [dispute("9", { reason: "fraud" }), dispute("8", { reason: "fraud", network: "mastercard" })]);
+    const payment = (paidOn: string, bought: string) => ({ paidOn, bought, reportedAsFraud: false });
+    const input = { disputeId: "9", payments: [payment("2026-02-01", "Beginner course"), payment("2026-05-01", "Portrait day")] as [ReturnType<typeof payment>, ReturnType<typeof payment>], matches: ["ip" as const, "account" as const], bought: "Editing course" };
+    expect(await demo.addPurchaseHistory(as("auditor"), input)).toMatchObject({ error: "forbidden" });
+    expect(await demo.addPurchaseHistory(as("disputes_specialist"), { ...input, matches: ["ip"] })).toMatchObject({ error: "invalid" });
+    expect(await demo.addPurchaseHistory(as("disputes_specialist"), { ...input, disputeId: "8" })).toMatchObject({ error: "invalid" });
+    // The open form cannot be used to get round the check.
+    expect(await demo.addEvidence(as("disputes_specialist"), { disputeId: "9", type: "purchase_history", datedOn: "2026-12-01", text: "Trust me" })).toMatchObject({ error: "invalid" });
+    expect(await demo.addPurchaseHistory(as("disputes_specialist"), input)).toMatchObject({ ok: true });
+    const { id } = await saved("disputes_specialist", { merchantId: "fjord", kind: "dispute_reply", proposal: { action: "reply", disputeRef: "DP-9" }, evidenceIds: ["EV-0001"], reason: "The history meets the rule", disputeId: "9" });
+    expect((await demo.submitDecision(as("disputes_specialist"), { id })).ok).toBe(true);
+  });
 });

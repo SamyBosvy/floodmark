@@ -28,6 +28,7 @@ import {
   replyAdvice,
   runDrill,
   runGroupDrill,
+  releaseSchedule,
   preventionOutcome,
   scorePoints,
   startingReserve,
@@ -499,4 +500,19 @@ describe("Drill: each decision's outcome leaves exactly what the list says it le
       });
     }
   }
+});
+
+describe("Reserve release if holding stopped today", () => {
+  it("a rolling reserve is handed back evenly over its holding period", () => {
+    const s = releaseSchedule({ type: "rolling", balance: 30000, daysHeld: 30, payoutDelayDays: 0, dailyPayout: 1000 });
+    expect(s[0]).toEqual({ day: 0, left: 30000 });
+    expect(s[2]).toEqual({ day: 15, left: 15000 });
+    expect(s.at(-1)).toEqual({ day: 30, left: 0 });
+  });
+  it("a fixed amount has no release date, a payout delay does", () => {
+    expect(releaseSchedule({ type: "fixed", balance: 54000, daysHeld: 0, payoutDelayDays: 0, dailyPayout: 1000 })).toEqual([]);
+    expect(releaseSchedule({ type: "fixed", balance: 5000, daysHeld: 0, payoutDelayDays: 5, dailyPayout: 1000 }).at(-1)).toEqual({ day: 5, left: 0 });
+    // 20,000 fixed plus five days of payouts: only the payouts come back.
+    expect(releaseSchedule({ type: "fixed", balance: 25000, daysHeld: 0, payoutDelayDays: 5, dailyPayout: 1000 }).at(-1)).toEqual({ day: 5, left: 20000 });
+  });
 });

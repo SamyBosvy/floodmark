@@ -20,8 +20,8 @@ import type { MerchantView, Portfolio } from "@/lib/desk/portfolio";
 import { auditQuery, dailyQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import { useMerchantTrend } from "@/lib/desk/trends";
-import { addDays } from "@/lib/format";
-import { BANDS, BAND_RANGES, levelCondition, smallestChangeToLowerBand, sortedFactors, trendRatio, type Band, type Block, type Explained } from "@/lib/risk";
+import { addDays, diffDays } from "@/lib/format";
+import { BANDS, BAND_RANGES, buildCheckpoints, levelCondition, releaseSchedule, smallestChangeToLowerBand, sortedFactors, trendRatio, type Band, type Block, type Explained } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 
 const TABS = ["exposure", "disputes", "score", "reserve", "decisions", "log"] as const;
@@ -145,7 +145,7 @@ function MerchantPage() {
           <ScoreTab v={v} p={p} />
         </TabsContent>
         <TabsContent value="reserve" className="mt-4">
-          <ReserveTab v={v} />
+          <ReserveTab v={v} p={p} />
         </TabsContent>
         <TabsContent value="decisions" className="mt-4">
           <DecisionsTab v={v} />
@@ -395,23 +395,88 @@ function ReserveFacts({ v }: { v: MerchantView }) {
   );
 }
 
-function ReserveTab({ v }: { v: MerchantView }) {
+/** Decisions that set the terms now on record. */
+const RESERVE_KINDS = new Set(["reserve", "limit", "payout_delay", "close_account"]);
+
+function ReserveTab({ v, p }: { v: MerchantView; p: Portfolio }) {
+  const desk = useDesk();
   const { t } = useI18n();
   const f = useFmt();
+  const text = useProposalText();
+  const { data: decisions } = useSuspenseQuery(decisionsQuery(desk.workspaceId));
   const e = v.exposure;
+  const r = v.reserve;
   const gap = Math.max(0, e.targetReserve - e.reserveHeld);
+  const history = decisions.filter((d) => d.merchant_id === v.m.id && d.status === "Approved" && RESERVE_KINDS.has(d.kind)).sort((a, b) => (b.decided_at ?? "").localeCompare(a.decided_at ?? ""));
+  const release = r ? releaseSchedule({ type: r.type, balance: r.balance, daysHeld: r.days_held, payoutDelayDays: r.payout_delay_days, dailyPayout: v.drill.avgDailyPayout }) : [];
+  const buildDays = r?.full_on ? diffDays(r.full_on, p.today) : 0;
+  const target = r?.target_balance ?? 0;
+  const steps = r && buildDays > 0 ? buildCheckpoints(buildDays).map((day) => ({ day, left: r.balance + (target - r.balance) * (day / buildDays) })) : [];
+  const table = (rows: Array<{ day: number; left: number }>) => (
+    <table className="w-full text-left text-sm">
+      <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+        <tr>
+          <th className="px-4 py-2 font-medium">{t("common.date")}</th>
+          <th className="px-4 py-2 text-right font-medium">{t("term.reserve")}</th>
+          <th className="px-4 py-2 text-right font-medium">{t("term.uncovered")}</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y">
+        {rows.map((x) => (
+          <tr key={x.day}>
+            <td className="px-4 py-2">{x.day === 0 ? t("common.today") : f.date(addDays(p.today, x.day))}</td>
+            <td className="num px-4 py-2 text-right">{f.eur(x.left)}</td>
+            <td className="num px-4 py-2 text-right">{f.eur(Math.max(0, e.ead - x.left))}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
   return (
-    <Panel title={t("merchant.tabs.reserve")}>
-      <div className="space-y-4 px-4 py-4">
-        {v.reserve ? <ReserveFacts v={v} /> : <p className="text-sm">{t("merchant.reserveNone")}</p>}
-        {v.reserve?.full_on && v.reserve.target_balance ? <p className="text-sm font-medium">{t("merchant.reserveBuilding", { target: f.eur(v.reserve.target_balance), date: f.date(v.reserve.full_on) })}</p> : null}
-        <ExposureBar exposure={e.ead} reserve={e.reserveHeld} max={Math.max(e.ead, e.reserveHeld, 1)} />
-        <p className="text-sm">{gap > 0 ? t("merchant.gapToTarget", { band: v.band, target: f.eur(e.targetReserve), gap: f.eur(gap) }) : t("merchant.atTarget", { band: v.band, target: f.eur(e.targetReserve) })}</p>
-        <p className="text-xs text-muted-foreground">
-          {t("formula.targetReserve")} · {t("common.assumption")}
-        </p>
-      </div>
-    </Panel>
+    <div className="grid items-start gap-6 lg:grid-cols-2">
+      <Panel title={t("merchant.reserveNow")}>
+        <div className="space-y-4 px-4 py-4">
+          {r ? <ReserveFacts v={v} /> : <p className="text-sm">{t("merchant.reserveNone")}</p>}
+          <div className="pb-2">
+            <ExposureBar exposure={e.ead} reserve={e.reserveHeld} max={Math.max(e.ead, e.reserveHeld, e.targetReserve, 1)} target={e.targetReserve} />
+          </div>
+          <p className="text-sm font-medium">{gap > 0 ? t("merchant.gapToTarget", { band: v.band, target: f.eur(e.targetReserve), gap: f.eur(gap) }) : t("merchant.atTarget", { band: v.band, target: f.eur(e.targetReserve) })}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("merchant.targetLine")} {t("formula.targetReserve")} · {t("common.assumption")}
+          </p>
+        </div>
+      </Panel>
+      <Panel title={t("merchant.historyTitle")}>
+        {history.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-muted-foreground">{t(r ? "merchant.historyNone" : "merchant.historyNoReserve")}</p>
+        ) : (
+          <ol className="divide-y">
+            {history.map((d) => (
+              <li key={d.id} className="px-4 py-3 text-sm">
+                <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <Link to="/decisions" search={{ id: d.id, tab: "all" }} className="font-medium underline underline-offset-4">
+                    {text(d.proposal)}
+                  </Link>
+                  <span className="num text-xs text-muted-foreground">{f.date(d.decided_at)}</span>
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{t("merchant.historyBy", { ref: d.ref, maker: d.maker_name, checker: d.checker_name ?? "–" })}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Panel>
+      {steps.length > 0 ? (
+        <Panel title={t("calc.buildTitle")} hint={t("merchant.reserveBuilding", { target: f.eur(target), date: f.date(r?.full_on) })}>
+          {table(steps)}
+        </Panel>
+      ) : null}
+      {r && r.balance > 0 ? (
+        <Panel title={t("merchant.releaseTitle")} {...(release.length > 0 ? { hint: t("merchant.releaseHint") } : {})}>
+          {release.length > 0 ? table(release) : <p className="px-4 py-4 text-sm">{t("merchant.releaseFixed")}</p>}
+          {release.length > 0 ? <p className="border-t px-4 py-3 text-xs text-muted-foreground">{t("merchant.releaseNote")}</p> : null}
+        </Panel>
+      ) : null}
+    </div>
   );
 }
 

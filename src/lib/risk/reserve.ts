@@ -116,3 +116,22 @@ export function proposalEffect(
     buildDays,
   };
 }
+
+export interface ReleaseStep {
+  /** Days from today. */
+  day: number;
+  /** What is still held that day. */
+  left: number;
+}
+/**
+ * How today's reserve would be handed back if holding stopped today.
+ * A rolling reserve returns each day's share once its holding period is over; payments are taken as even over the
+ * period, so the balance falls in a straight line. A payout delay runs out the same way, for the payouts it holds.
+ * A fixed amount has no date: it stays until somebody decides to release it.
+ */
+export function releaseSchedule(r: { type: "rolling" | "fixed"; balance: number; daysHeld: number; payoutDelayDays: number; dailyPayout: number }): ReleaseStep[] {
+  const days = r.type === "rolling" ? r.daysHeld : r.payoutDelayDays;
+  const leaves = r.type === "rolling" ? r.balance : Math.min(r.balance, days * r.dailyPayout);
+  if (days <= 0 || leaves <= 0) return [];
+  return Array.from(new Set([0, 0.25, 0.5, 0.75, 1].map((q) => Math.round(days * q)))).map((day) => ({ day, left: r.balance - leaves * (day / days) }));
+}

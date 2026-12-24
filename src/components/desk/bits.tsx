@@ -190,7 +190,7 @@ export function Stat({ label, value, sub, tip, emphasis }: { label: string; valu
  * The high-water motif on a bar: the bar is the exposure, a thin line runs along it as far as the
  * reserve reaches, and everything past the end of the line is uncovered.
  */
-export function ExposureBar({ exposure, reserve, max }: { exposure: number; reserve: number; max: number }) {
+export function ExposureBar({ exposure, reserve, max, target }: { exposure: number; reserve: number; max: number; target?: number }) {
   const w = max > 0 ? Math.min(100, (exposure / max) * 100) : 0;
   const r = max > 0 ? Math.min(100, (Math.min(reserve, exposure) / max) * 100) : 0;
   return (
@@ -199,6 +199,7 @@ export function ExposureBar({ exposure, reserve, max }: { exposure: number; rese
       <div className="uncovered-fill absolute inset-y-0" style={{ left: `${r}%`, width: `${Math.max(0, w - r)}%` }} />
       <div className="absolute left-0 top-0 h-0.5 bg-foreground" style={{ width: `${r}%` }} />
       {reserve > 0 ? <div className="absolute -top-1 bottom-0 w-0.5 bg-foreground" style={{ left: `calc(${r}% - 1px)` }} /> : null}
+      {target !== undefined && max > 0 ? <div className="absolute -bottom-2 -top-1 border-l-2 border-dashed border-foreground" style={{ left: `calc(${Math.min(100, (target / max) * 100)}% - 1px)` }} /> : null}
     </div>
   );
 }

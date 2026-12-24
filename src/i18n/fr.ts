@@ -305,7 +305,7 @@ export const fr: Dictionary = {
     coverSentence: "Non couvert : {uncovered}. Les réserves couvrent {share} de l'exposition.",
     topTitle: "Les dix marchands les plus exposés hors réserve",
     topHint: "Barre : exposition totale. Trait : là où la réserve s'arrête. Tout ce qui dépasse le trait n'est pas couvert.",
-    legendExposure: "Exposition",
+    legendExposure: "Couvert par la réserve",
     legendReserve: "Limite de la réserve",
     legendUncovered: "Non couvert",
     needsTitle: "Décision à prendre aujourd'hui",

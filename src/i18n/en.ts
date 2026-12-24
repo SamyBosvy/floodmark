@@ -303,7 +303,7 @@ export const en = {
     coverSentence: "Uncovered: {uncovered}. Reserves cover {share} of the exposure.",
     topTitle: "Ten merchants with the most uncovered exposure",
     topHint: "Bar: total exposure. Line: where the reserve stops. Everything past the line is uncovered.",
-    legendExposure: "Exposure",
+    legendExposure: "Covered by the reserve",
     legendReserve: "Reserve line",
     legendUncovered: "Uncovered",
     needsTitle: "Needs a decision today",

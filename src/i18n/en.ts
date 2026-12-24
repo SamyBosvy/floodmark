@@ -648,6 +648,8 @@ export const en = {
     column: "Nine months",
   },
   drill: {
+    marksHint: "The numbered lines show where each decision listed below would have put the wall, or the water.",
+    compare: { title: "Before and after", hint: "What Northwind pays without and with the decision, on one scale.", without: "Without a decision", with: "With it", full_reserve: "Full reserve", band_reserve: "Band target", payout_delay: "Payout delay", limit: "Sales limit" },
     group: {
       tabOne: "One merchant",
       tab: "Many at once",

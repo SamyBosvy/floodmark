@@ -14,7 +14,7 @@ import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk } from "@/lib/desk/session";
-import { SCENARIOS, runDrill, type Prevention, type Scenario } from "@/lib/risk";
+import { SCENARIOS, preventionOutcome, runDrill, type Prevention, type Scenario } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_desk/drill")({
@@ -65,13 +65,15 @@ function MerchantDrill() {
   const ordered = [...p.active].sort((a, b) => (b.m.story ? 1 : 0) - (a.m.story ? 1 : 0) || b.exposure.uncovered - a.exposure.uncovered);
   const v = p.active.find((x) => x.m.id === search.merchant) ?? p.active.find((x) => x.m.story === "fjord") ?? ordered[0];
   const scenario: Scenario = SCENARIOS.includes(search.scenario as Scenario) ? (search.scenario as Scenario) : "fails_today";
-  const { ran, progress, run, reset } = useRise();
+  const { ran, progress, done, run, reset } = useRise();
+  const [shown, setShown] = useState<Prevention["kind"] | null>(null);
   const [reserve, setReserve] = useState<number | null>(null);
 
   // A new merchant or scenario is a new drill.
   useEffect(() => {
     reset();
     setReserve(null);
+    setShown(null);
   }, [v?.m.id, scenario, reset]);
 
   if (!v) {
@@ -93,6 +95,10 @@ function MerchantDrill() {
     : x.kind === "limit" ? t("drill.prevent.limit", { amount: f.eur(x.monthlySalesLimit) })
     : t(`drill.prevent.${x.kind}`, { amount: f.eur(x.amount), band: v.band });
 
+  // The same number names a decision in the list, on the wall and in the comparison.
+  const numbered = [...prevents, ...reduces].map((x, i) => ({ n: i + 1, x, outcome: preventionOutcome(x, e, v.drill.avgDailyPayout) }));
+  const numberOf = (x: Prevention) => numbered.find((y) => y.x === x)?.n;
+  const compared = numbered.find((y) => y.x.kind === shown) ?? numbered.find((y) => y.x === toPropose) ?? numbered[0];
   const level = e.ead * progress;
   const shownUncovered = Math.max(0, level - e.reserveHeld);
   const sliderMax = Math.max(Math.ceil((e.ead * 1.2) / 1000) * 1000, held, 1000);
@@ -142,7 +148,8 @@ function MerchantDrill() {
       <section className="mt-5 border bg-card" aria-label={t("drill.title")}>
         <div className="grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="border-b p-4 lg:border-b-0 lg:border-r">
-            <DrillPicture exposure={e.ead} level={level} reserve={e.reserveHeld} ran={ran} />
+            <DrillPicture exposure={e.ead} level={level} reserve={e.reserveHeld} ran={ran} flowing={ran && !done && shownUncovered > 0} marks={done ? numbered.map((y) => ({ n: y.n, value: y.x.kind === "limit" ? y.outcome.exposure : y.outcome.reserve })) : []} />
+            {done && numbered.length > 0 ? <p className="mt-2 text-xs text-muted-foreground">{t("drill.marksHint")}</p> : null}
             <div className="mt-4 space-y-2">
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="drill-reserve">{t("drill.slider")}</Label>
@@ -189,6 +196,40 @@ function MerchantDrill() {
         </div>
       </section>
 
+      {done && compared ? (
+        <Panel className="mt-6" title={t("drill.compare.title")} hint={t("drill.compare.hint")}>
+          <div role="group" aria-label={t("drill.compare.title")} className="flex flex-wrap gap-2 border-b px-4 py-3">
+            {numbered.map((y) => (
+              <button
+                key={y.x.kind}
+                type="button"
+                aria-pressed={y === compared}
+                onClick={() => setShown(y.x.kind)}
+                className={cn("tap border px-3 text-left text-sm font-medium", y === compared ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent")}
+              >
+                {y.n}. {t(`drill.compare.${y.x.kind}`)}
+              </button>
+            ))}
+          </div>
+          <div className="grid divide-y @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0">
+            {(
+              [
+                ["drill.compare.without", e.ead, e.reserveHeld],
+                ["drill.compare.with", compared.outcome.exposure, compared.outcome.reserve],
+              ] as const
+            ).map(([k, exposure, held2]) => {
+              const left = Math.max(0, exposure - held2);
+              return (
+                <div key={k} className="p-4">
+                  <h3 className="text-sm font-semibold">{k === "drill.compare.with" ? preventionText(compared.x) : t(k)}</h3>
+                  <p className={cn("num mb-3 mt-1 text-2xl font-medium", left > 0 ? "text-act" : "text-safe")}>{f.eur(left)}</p>
+                  <DrillPicture exposure={exposure} level={exposure} reserve={held2} max={Math.max(e.ead, e.reserveHeld, compared.outcome.reserve, 1)} ran />
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+      ) : null}
       {ran ? (
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
           <Panel title={t("drill.waitingTitle")}>
@@ -230,22 +271,22 @@ function MerchantDrill() {
               {r.preventions.length === 0 ? (
                 <p className="text-sm">{t("drill.preventNone")}</p>
               ) : (
-                <ul className="list-disc space-y-1.5 pl-5 text-sm">
+                <ol className="list-decimal space-y-1.5 pl-5 text-sm">
                   {prevents.map((x) => (
-                    <li key={x.kind}>{preventionText(x)}</li>
+                    <li key={x.kind} value={numberOf(x)}>{preventionText(x)}</li>
                   ))}
-                </ul>
+                </ol>
               )}
               {reduces.length > 0 ? (
                 <div className="border-t pt-3">
                   <h3 className="text-sm font-semibold">{t("drill.reduceTitle")}</h3>
-                  <ul className="mt-1.5 list-disc space-y-1.5 pl-5 text-sm">
+                  <ol className="mt-1.5 list-decimal space-y-1.5 pl-5 text-sm">
                     {reduces.map((x) => (
-                      <li key={x.kind}>
+                      <li key={x.kind} value={numberOf(x)}>
                         {preventionText(x)} <span className="font-medium text-act">{t("drill.preventLeaves", { amount: f.eur(x.uncoveredAfter) })}</span>
                       </li>
                     ))}
-                  </ul>
+                  </ol>
                 </div>
               ) : null}
               {can.propose && toPropose && "amount" in toPropose ? (

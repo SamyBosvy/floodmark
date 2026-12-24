@@ -68,6 +68,12 @@ export function drillPreventions(scen: DrillInputs, exposure: ExposureResult): P
   return out;
 }
 
+/** Where the water and the wall would stand with that decision in place. A limit lowers the water; the others raise the wall. */
+export function preventionOutcome(x: Prevention, e: Pick<ExposureResult, "ead" | "reserveHeld">, avgDailyPayout: number): { exposure: number; reserve: number } {
+  if (x.kind === "limit") return { exposure: Math.min(e.ead, e.reserveHeld), reserve: e.reserveHeld };
+  return { exposure: e.ead, reserve: x.kind === "payout_delay" ? e.reserveHeld + x.days * avgDailyPayout : x.amount };
+}
+
 export interface DrillInputs extends ExposureInputs {
   /** Average online order value, to estimate how many customers are waiting. */
   avgOnlineTicket: number;

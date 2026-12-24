@@ -650,6 +650,8 @@ export const fr: Dictionary = {
     column: "Neuf mois",
   },
   drill: {
+    marksHint: "Les lignes numérotées montrent où chaque décision ci-dessous aurait placé le mur, ou l'eau.",
+    compare: { title: "Avant et après", hint: "Ce que paie Northwind sans et avec la décision, à la même échelle.", without: "Sans décision", with: "Avec", full_reserve: "Réserve totale", band_reserve: "Cible de bande", payout_delay: "Délai de versement", limit: "Plafond de ventes" },
     group: {
       tabOne: "Un marchand",
       tab: "Plusieurs à la fois",

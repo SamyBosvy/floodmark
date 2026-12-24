@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,7 @@ export function useRise() {
     frame.current = requestAnimationFrame(tick);
   }, []);
   useEffect(() => stop, []);
-  return { ran, progress: ran ? progress : 0, run, reset };
+  return { ran, progress: ran ? progress : 0, done: ran && progress >= 1, run, reset };
 }
 
 const W = 600;
@@ -42,10 +42,23 @@ const WALL = { x: 372, width: 14 };
  * Water stands on the right only when it comes over the wall, and only as much as the reserve does not cover.
  * Both sides use the same scale, so the heights can be compared.
  */
-export function DrillPicture({ exposure, level, reserve, ran }: { exposure: number; level: number; reserve: number; ran: boolean }) {
+export interface WallMark {
+  /** The number the decision has in the list next to the picture. */
+  n: number;
+  /** How high the wall, or how low the water, would stand. */
+  value: number;
+}
+
+/** Marks closer than this would print on top of each other, so they share one line. */
+const MARK_GAP = 22;
+
+export function DrillPicture({ exposure, level, reserve, ran, max: given, marks = [], flowing = false }: { exposure: number; level: number; reserve: number; ran: boolean; max?: number; marks?: WallMark[]; flowing?: boolean }) {
   const { t } = useI18n();
   const f = useFmt();
-  const max = Math.max(exposure, reserve, 1) * 1.18;
+  const id = useId();
+  const over = `url(#${id})`;
+  // Two pictures side by side share one scale.
+  const max = (given ?? Math.max(exposure, reserve, 1)) * 1.18;
   const y = (value: number) => H - (value / max) * H;
   const spilled = Math.max(0, level - reserve);
   const dry = WALL.x + WALL.width;
@@ -58,12 +71,21 @@ export function DrillPicture({ exposure, level, reserve, ran }: { exposure: numb
       {text}
     </text>
   );
+  const lines: Array<{ y: number; n: number[] }> = [];
+  for (const m of [...marks].sort((a, b) => b.value - a.value)) {
+    const at = Math.max(12, y(m.value));
+    const near = lines.find((l) => Math.abs(l.y - at) < MARK_GAP);
+    if (near) near.n.push(m.n);
+    else lines.push({ y: at, n: [m.n] });
+  }
   return (
     <svg viewBox={`0 0 ${W} ${H + 28}`} className="h-auto w-full" role="img" aria-label={t("drill.chartLabel", { exposure: f.eur(ran ? exposure : 0), reserve: f.eur(reserve), uncovered: f.eur(ran ? Math.max(0, exposure - reserve) : 0) })}>
       <defs>
-        <pattern id="over" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <pattern id={id} width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="14" height="14" className="fill-uncovered" />
           <rect width="3" height="14" className="fill-act" opacity="0.45" />
+          {/* While the water rises, what is not covered runs over the wall. */}
+          {flowing ? <animateTransform attributeName="patternTransform" type="translate" additive="sum" from="0 0" to="14 0" dur="0.5s" repeatCount="indefinite" /> : null}
         </pattern>
       </defs>
       <rect width={WALL.x} height={H} className="fill-muted" />
@@ -71,12 +93,25 @@ export function DrillPicture({ exposure, level, reserve, ran }: { exposure: numb
       <rect y={y(Math.min(level, reserve))} width={WALL.x} height={H - y(Math.min(level, reserve))} className="fill-water" />
       {spilled > 0 ? (
         <>
-          <rect data-part="over" y={y(level)} width={WALL.x} height={y(reserve) - y(level)} fill="url(#over)" />
-          <path data-part="spill" d={`M ${WALL.x} ${y(level)} H ${dry} Q ${dry + 26} ${y(level)} ${dry + 30} ${H} H ${dry} V ${wallTop} H ${WALL.x} Z`} fill="url(#over)" />
-          <rect data-part="pool" x={dry} y={y(spilled)} width={W - dry} height={H - y(spilled)} fill="url(#over)" />
+          <rect data-part="over" y={y(level)} width={WALL.x} height={y(reserve) - y(level)} fill={over} />
+          <path data-part="spill" d={`M ${WALL.x} ${y(level)} H ${dry} Q ${dry + 26} ${y(level)} ${dry + 30} ${H} H ${dry} V ${wallTop} H ${WALL.x} Z`} fill={over} />
+          <rect data-part="pool" x={dry} y={y(spilled)} width={W - dry} height={H - y(spilled)} fill={over} />
         </>
       ) : null}
       <rect data-part="wall" x={WALL.x} y={wallTop} width={WALL.width} height={H - wallTop} className="fill-foreground" />
+      {lines.map((l) => {
+        const text = [...l.n].sort((a, b) => a - b).join(" · ");
+        const w = 14 + text.length * 9;
+        return (
+          <g key={l.y} data-part="mark">
+            <line x1={WALL.x - 26} x2={dry + 8} y1={l.y} y2={l.y} className="stroke-foreground" strokeWidth="2" strokeDasharray="5 3" />
+            <rect x={dry + 8} y={l.y - 11} width={w} height="22" className="fill-foreground" />
+            <text x={dry + 8 + w / 2} y={l.y + 5.5} textAnchor="middle" className="fill-background font-mono text-[15px] font-medium">
+              {text}
+            </text>
+          </g>
+        );
+      })}
       <line x1="0" x2={W} y1={H} y2={H} className="stroke-foreground" strokeWidth="2" />
       {ran ? <line x1="0" x2={WALL.x} y1={y(level)} y2={y(level)} className="stroke-foreground" strokeWidth="2" /> : null}
       {label(WALL.x - 8, reserveText, `${t("drill.reserveWall")} ${f.eur(reserve)}`, "end")}

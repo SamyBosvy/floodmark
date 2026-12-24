@@ -21,8 +21,8 @@ it("the dry side stays dry until the drill runs, then holds exactly what the res
   expect(await screen.findByText("Reserve wall €12,000")).toBeInTheDocument();
   expect(part("pool")).toBeNull();
   fireEvent.click(screen.getByText("Run the drill"));
-  expect(screen.getByText("High-water line €108,000")).toBeInTheDocument();
-  expect(screen.getByText("Uncovered €96,000")).toBeInTheDocument();
+  expect(screen.getAllByText("High-water line €108,000")[0]).toBeInTheDocument();
+  expect(screen.getAllByText("Uncovered €96,000")[0]).toBeInTheDocument();
   // Same scale on both sides: 12,000 of wall and 96,000 of pool make up the 108,000 of water.
   const height = (name: string) => Number(part(name)?.getAttribute("height"));
   expect(height("pool") / height("wall")).toBeCloseTo(8, 5);
@@ -43,6 +43,18 @@ it("the sign-in page runs Fjord's drill by itself, and the slider changes who pa
   expect(screen.getByText("Northwind would pay €96,000.")).toBeInTheDocument();
   fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
   expect(screen.getByText("The reserve covers it. Northwind would pay nothing.")).toBeInTheDocument();
+});
+
+it("numbers each decision on the wall, and compares the picture without and with it", async () => {
+  openScreen(DrillRoute, "drill", {}, { merchant: "fjord" });
+  fireEvent.click(await screen.findByText("Run the drill"));
+  expect(document.querySelectorAll("[data-part=mark]").length).toBeGreaterThanOrEqual(2);
+  // Band D's target, 54,000, is compared first; the full reserve on request.
+  expect(screen.getByText("Without a decision").parentElement).toHaveTextContent("€96,000");
+  expect(screen.getByRole("button", { name: /Band target/ })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getAllByText("Uncovered €54,000")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: /Full reserve/ }));
+  expect(screen.queryByText("Uncovered €54,000")).toBeNull();
 });
 
 it("a whole sector can fail in one run", async () => {

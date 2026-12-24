@@ -28,6 +28,7 @@ import {
   replyAdvice,
   runDrill,
   runGroupDrill,
+  preventionOutcome,
   scorePoints,
   startingReserve,
   smallestChangeToLowerBand,
@@ -485,4 +486,17 @@ describe("Portfolio drill: several merchants fail at once", () => {
   it("an empty group loses nothing", () => {
     expect(runGroupDrill([], "fails_today")).toMatchObject({ ead: 0, uncovered: 0, rows: [] });
   });
+});
+
+describe("Drill: each decision's outcome leaves exactly what the list says it leaves", () => {
+  const payout = 1500;
+  for (const inputs of [{ ...FJORD, avgOnlineTicket: 800, avgDailyPayout: payout }, { ...FJORD, reserveHeld: 60000, disputeValue90: 5000, avgOnlineTicket: 800, avgDailyPayout: payout }]) {
+    const r = runDrill(inputs, "fails_today");
+    for (const x of r.preventions) {
+      it(`${x.kind}, reserve ${inputs.reserveHeld}`, () => {
+        const o = preventionOutcome(x, r.exposure, payout);
+        expect(Math.max(0, o.exposure - o.reserve)).toBeCloseTo(x.uncoveredAfter, 6);
+      });
+    }
+  }
 });

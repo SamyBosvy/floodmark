@@ -120,3 +120,19 @@ export function sumTrends(trends: ReadonlyArray<readonly TrendPoint[]>): TrendPo
   }
   return out;
 }
+
+export interface WeekChange {
+  before: number;
+  change: number;
+  /** The three merchants that moved the total most, up or down. */
+  movers: Array<{ id: string; change: number }>;
+}
+/** Exposure today against the same day last week, both read with the same formula. */
+export function weekChange(trends: ReadonlyMap<string, readonly TrendPoint[]>): WeekChange {
+  const moves = [...trends].map(([id, points]) => ({ id, before: points.at(-2)?.exposure ?? 0, change: (points.at(-1)?.exposure ?? 0) - (points.at(-2)?.exposure ?? 0) }));
+  return {
+    before: moves.reduce((s, m) => s + m.before, 0),
+    change: moves.reduce((s, m) => s + m.change, 0),
+    movers: moves.filter((m) => Math.abs(m.change) >= 0.5).sort((a, b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, 3).map(({ id, change }) => ({ id, change })),
+  };
+}

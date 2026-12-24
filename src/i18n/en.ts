@@ -305,7 +305,14 @@ export const en = {
   exposure: {
     title: "Exposure",
     lead: "If a merchant collapsed or was flooded with chargebacks today, this is what Northwind would lose.",
-    coverSentence: "Uncovered: {uncovered}. Reserves cover {share} of the exposure.",
+    reservesCover: "Cover {share} of the exposure",
+    week: {
+      up: "Exposure is up {amount} ({share}) on last week.",
+      down: "Exposure is down {amount} ({share}) on last week.",
+      same: "Exposure is the same as last week.",
+      movers: "Biggest moves:",
+    },
+    split: { sector: "Uncovered by sector", band: "Uncovered by band" },
     topTitle: "Ten merchants with the most uncovered exposure",
     topHint: "Bar: total exposure. Line: where the reserve stops. Everything past the line is uncovered.",
     legendExposure: "Covered by the reserve",

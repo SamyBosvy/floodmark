@@ -307,7 +307,14 @@ export const fr: Dictionary = {
   exposure: {
     title: "Exposition",
     lead: "Si un marchand faisait faillite ou était submergé de chargebacks aujourd'hui, voici ce que Northwind perdrait.",
-    coverSentence: "Non couvert : {uncovered}. Les réserves couvrent {share} de l'exposition.",
+    reservesCover: "Couvrent {share} de l'exposition",
+    week: {
+      up: "L'exposition a augmenté de {amount} ({share}) en une semaine.",
+      down: "L'exposition a baissé de {amount} ({share}) en une semaine.",
+      same: "L'exposition est la même que la semaine dernière.",
+      movers: "Plus fortes variations :",
+    },
+    split: { sector: "Non couvert par secteur", band: "Non couvert par bande" },
     topTitle: "Les dix marchands les plus exposés hors réserve",
     topHint: "Barre : exposition totale. Trait : là où la réserve s'arrête. Tout ce qui dépasse le trait n'est pas couvert.",
     legendExposure: "Couvert par la réserve",

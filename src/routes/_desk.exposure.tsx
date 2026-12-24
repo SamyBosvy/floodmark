@@ -9,13 +9,87 @@ import { decisionsQuery, disputesQuery, portfolioQuery, startLoading } from "@/l
 import { permissions, useDesk } from "@/lib/desk/session";
 import { usePortfolioTrends } from "@/lib/desk/trends";
 import { diffDays } from "@/lib/format";
-import { snapshotAgeDays, sumTrends, trendRatio } from "@/lib/risk";
+import type { Portfolio } from "@/lib/desk/portfolio";
+import { BANDS, snapshotAgeDays, sumTrends, trendRatio, weekChange, type TrendPoint } from "@/lib/risk";
 
 export const Route = createFileRoute("/_desk/exposure")({
   head: () => ({ meta: [{ title: `${en.exposure.title} · ${en.app.name}` }, { name: "description", content: en.exposure.lead }] }),
   loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, disputesQuery, decisionsQuery]),
   component: ExposurePage,
 });
+
+/** What moved since the same day last week, and which merchants moved it most. */
+function WeekChange({ p, trends }: { p: Portfolio; trends: Map<string, TrendPoint[]> }) {
+  const { t } = useI18n();
+  const f = useFmt();
+  const { change, before, movers } = weekChange(trends);
+  const name = new Map(p.active.map((v) => [v.m.id, v.m.name]));
+  const signed = (v: number) => `${v > 0 ? "+" : "−"}${f.eur(Math.abs(v))}`;
+  if (Math.abs(change) < 0.5) return <p className="mt-3 text-sm">{t("exposure.week.same")}</p>;
+  return (
+    <p className="mt-3 text-sm">
+      <span className="font-medium">{t(change > 0 ? "exposure.week.up" : "exposure.week.down", { amount: f.eur(Math.abs(change)), share: f.pct(before > 0 ? Math.abs(change) / before : 0, 1) })}</span>{" "}
+      {t("exposure.week.movers")}{" "}
+      {movers.map((x, i) => (
+        <span key={x.id}>
+          {i > 0 ? ", " : ""}
+          <Link to="/merchants/$merchantId" params={{ merchantId: x.id }} className="underline underline-offset-4">
+            {name.get(x.id)}
+          </Link>{" "}
+          <span className="num whitespace-nowrap">{signed(x.change)}</span>
+        </span>
+      ))}
+      .
+    </p>
+  );
+}
+
+/** Where the uncovered money sits. Each row opens the merchants behind it. */
+function Split({ p }: { p: Portfolio }) {
+  const { t, td } = useI18n();
+  const f = useFmt();
+  const add = (rows: Portfolio["active"]) => ({
+    n: rows.length,
+    ead: rows.reduce((s, v) => s + v.exposure.ead, 0),
+    covered: rows.reduce((s, v) => s + Math.min(v.exposure.reserveHeld, v.exposure.ead), 0),
+    uncovered: rows.reduce((s, v) => s + v.exposure.uncovered, 0),
+  });
+  const sectors = [...new Set(p.active.map((v) => v.m.sector))].map((k) => ({ key: k, name: td(`sector.${k}`), search: { sector: k }, ...add(p.active.filter((v) => v.m.sector === k)) })).sort((a, b) => b.uncovered - a.uncovered);
+  const bands = BANDS.map((k) => ({ key: k, name: t(`band.${k}`), search: { band: k }, ...add(p.active.filter((v) => v.band === k)) }));
+  return (
+    <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      {(
+        [
+          ["exposure.split.sector", sectors],
+          ["exposure.split.band", bands],
+        ] as const
+      ).map(([title, rows]) => {
+        const max = Math.max(1, ...rows.map((r) => r.ead));
+        return (
+          <Panel key={title} title={t(title)} hint={t("exposure.topHint")}>
+            <ul className="divide-y">
+              {rows.map((r) => (
+                <li key={r.key}>
+                  <Link to="/merchants" search={r.search} className="block px-4 py-2.5 hover:bg-accent">
+                    <span className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="min-w-0">
+                        <span className="font-medium">{r.name}</span> <span className="text-xs text-muted-foreground">{t("merchants.count", { n: r.n })}</span>
+                      </span>
+                      <span className="num shrink-0 font-medium">{f.eur(r.uncovered)}</span>
+                    </span>
+                    <span className="mt-1.5 block">
+                      <ExposureBar exposure={r.ead} reserve={r.covered} max={max} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        );
+      })}
+    </div>
+  );
+}
 
 interface Need {
   key: string;
@@ -141,11 +215,11 @@ function ExposurePage() {
       <PageHeader title={t("exposure.title")} lead={t("exposure.lead")} />
       <section className="grid grid-cols-2 divide-x divide-y border bg-card lg:grid-cols-4 lg:divide-y-0" aria-label={t("exposure.title")}>
         <Stat label={t("term.ead")} value={f.eur(p.totals.ead)} sub={t("exposure.activeCount", { n: p.active.length })} tip={tip("formula.ead", t("term.ead"))} />
-        <Stat label={t("term.reserves")} value={f.eur(p.totals.reserveHeld)} />
+        <Stat label={t("term.reserves")} value={f.eur(p.totals.reserveHeld)} sub={t("exposure.reservesCover", { share: f.pct(coverShare) })} />
         <Stat label={t("term.uncovered")} value={f.eur(p.totals.uncovered)} tip={tip("formula.uncovered", t("term.uncovered"))} emphasis />
         <Stat label={t("term.expectedLoss")} value={f.eur(p.totals.expectedLoss)} sub={t("common.pdNote")} tip={tip("formula.expectedLoss", t("term.expectedLoss"))} />
       </section>
-      <p className="mt-3 text-sm">{t("exposure.coverSentence", { uncovered: f.eur(p.totals.uncovered), share: f.pct(coverShare) })}</p>
+      {trends ? <WeekChange p={p} trends={trends} /> : null}
 
       <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel title={t("exposure.topTitle")} hint={t("exposure.topHint")}>
@@ -204,6 +278,7 @@ function ExposurePage() {
           )}
         </Panel>
       </div>
+      <Split p={p} />
       {total ? (
         <Panel className="mt-6" title={t("trend.title")} hint={`${t("trend.portfolioHint")} ${t("trend.hint")}`}>
           <div className="grid divide-y @2xl:grid-cols-3 @2xl:divide-x @2xl:divide-y-0">

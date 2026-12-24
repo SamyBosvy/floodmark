@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { generate, metricsAt } from "../../scripts/seed/generate";
 import { TrendChart } from "@/components/desk/TrendChart";
 import { I18nProvider } from "@/i18n";
-import { sumTrends, trendDates, trendPoints, trendRatio, windowsFromDays, type TrendDay } from "@/lib/risk";
+import { sumTrends, weekChange, trendDates, trendPoints, trendRatio, windowsFromDays, type TrendDay } from "@/lib/risk";
 import { addDays } from "@/lib/format";
 
 const TODAY = "2026-12-22";
@@ -41,6 +41,10 @@ describe("weekly trend", () => {
     const w = windowsFromDays(seed.daily.filter((r) => r.merchant === m).map((r) => ({ day: addDays(TODAY, r.off), channel: r.channel, payment_count: r.count, sales_eur: r.sales, refunds_eur: r.refunds, share_delivered_later: r.shareLater, avg_days_to_delivery: r.days })), TODAY).at(-1)!;
     expect(w.onlineSales30).toBeCloseTo(now.onlineSales30, 2);
     expect(w.refunds30).toBeCloseTo(now.refunds30, 2);
+  });
+  it("names what moved since last week, the largest move first in either direction", () => {
+    const at = (a: number, b: number) => [a, b].map((exposure, i) => ({ date: trendDates(TODAY, 2)[i]!, sales: 0, exposure, disputes: 0, onlineCount: 0 }));
+    expect(weekChange(new Map([["a", at(100, 130)], ["b", at(500, 420)], ["c", at(50, 50)]]))).toEqual({ before: 650, change: -50, movers: [{ id: "b", change: -80 }, { id: "a", change: 30 }] });
   });
   it("adds merchants up date by date", () => {
     const one = trendPoints(windowsFromDays([day(1)], TODAY), [], fixed);

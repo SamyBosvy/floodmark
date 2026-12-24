@@ -6,7 +6,7 @@ import { resetSandbox } from "@/lib/desk/sandbox-actions";
 import { useSandboxLog } from "@/lib/desk/sandbox";
 import { DEMO_NAMES, DEMO_ROLES, useDesk, writeDemoRole } from "@/lib/desk/session";
 import type { DemoRole } from "@/lib/desk/types";
-import { startTour } from "./tour-state";
+import { setTourStep, startTour } from "./tour-state";
 
 /** The line above the demo: what it is, who the visitor is playing, and how to undo what they did. */
 export function DemoBar() {
@@ -17,6 +17,8 @@ export function DemoBar() {
   const done = useSandboxLog().length;
   const button = "font-semibold underline underline-offset-2 hover:no-underline";
   const play = async (role: DemoRole) => {
+    // The tour belongs to the role that started it.
+    setTourStep(null);
     writeDemoRole(role);
     await router.invalidate();
     toast.info(t("demo.nowPlaying", { name: DEMO_NAMES[role], role: t(`roles.${role}`) }));

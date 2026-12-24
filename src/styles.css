@@ -225,7 +225,10 @@
 
 /* The part of the screen a tour step is about, scrolled to clear the card in the corner. */
 [data-tour] {
-  scroll-margin-bottom: 18rem;
+  scroll-margin-bottom: 26rem;
+}
+body:has([data-tour-on]) main {
+  padding-bottom: 28rem;
 }
 [data-tour-on] {
   outline: 3px solid var(--watch);

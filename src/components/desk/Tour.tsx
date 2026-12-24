@@ -9,7 +9,7 @@ import { useSandboxLog } from "@/lib/desk/sandbox";
 import { useDesk } from "@/lib/desk/session";
 import type { DemoRole } from "@/lib/desk/types";
 import { cn } from "@/lib/utils";
-import { setTourStep, useTourStep } from "./tour-state";
+import { setTourStep, takeMove, useTourStep } from "./tour-state";
 
 export const TOUR_STEPS = 3;
 interface Step {
@@ -61,15 +61,12 @@ function TourCard({ step }: { step: number }) {
   const { data: decisions } = useQuery(decisionsQuery(desk.workspaceId));
   const { data: disputes } = useQuery(disputesQuery(desk.workspaceId));
   const { misdated, ...search } = s.search ?? {};
-  // The delivery record of this dispute is older than its payment, so it proves nothing.
   const wanted = s.decision ? decisions?.find((d) => d.ref === s.decision)?.id : undefined;
   const ready = s.decision ? wanted !== undefined : misdated ? disputes !== undefined : true;
 
-
   // Opening a step goes to its screen, once. Afterwards the visitor is free to look around.
   useEffect(() => {
-    if (!ready) return;
-
+    if (!ready || !takeMove()) return;
     void navigate({ to: s.to, search: { ...search, ...(wanted ? { id: wanted } : {}), ...(misdated ? { evidence: "misdated" } : {}) } } as NavigateOptions);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role, step, ready]);
@@ -82,8 +79,8 @@ function TourCard({ step }: { step: number }) {
       const el = document.querySelector(`[data-tour="${s.target}"]`);
       if (el === seen) return;
       seen?.removeAttribute("data-tour-on");
-      if (el && !seen) el.scrollIntoView({ block: el.clientHeight > window.innerHeight * 0.6 ? "start" : "center" });
       el?.setAttribute("data-tour-on", "");
+      if (el && !seen) el.scrollIntoView({ block: el.clientHeight > window.innerHeight * 0.6 ? "start" : "center" });
       seen = el;
     };
     const timer = window.setInterval(look, 300);

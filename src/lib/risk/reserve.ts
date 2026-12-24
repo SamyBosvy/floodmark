@@ -13,6 +13,8 @@ export interface PayoutInputs {
   avgDailyCardSales30: number;
   /** Average daily refunds, last 30 days. */
   avgDailyRefunds30: number;
+  /** Payout delay already in place, in days. The reserve held includes the money it holds back. */
+  payoutDelayDays?: number;
 }
 
 export interface ProposalEffect {
@@ -38,7 +40,8 @@ export function startingReserve(e: Pick<ExposureResult, "targetReserve" | "reser
  * Before/after of a reserve or limit proposal.
  * - rolling: holds a percentage of each day's card sales for N days; steady balance = daily card sales x % x days.
  * - fixed: holds one amount, taken from the next payouts.
- * - payout delay: payouts arrive N days later, so N days of sales are always held.
+ * - payout delay: payouts arrive N days later, so N days of sales are always held. A new delay replaces the old one:
+ *   only the difference is added, or paid out when the new delay is shorter.
  * - limit: caps monthly online sales, which caps the future-delivery exposure.
  */
 export function proposalEffect(
@@ -64,8 +67,9 @@ export function proposalEffect(
     oneOffHeld = Math.max(0, reserveAfter - inputs.reserveHeld);
     afterInputs = { ...inputs, reserveHeld: reserveAfter };
   } else if (p.kind === "payout_delay") {
-    oneOffHeld = dailyPayoutBefore * Math.max(0, p.days);
-    reserveAfter = inputs.reserveHeld + oneOffHeld;
+    const heldByOldDelay = Math.min(inputs.reserveHeld, dailyPayoutBefore * Math.max(0, payout.payoutDelayDays ?? 0));
+    reserveAfter = inputs.reserveHeld - heldByOldDelay + dailyPayoutBefore * Math.max(0, p.days);
+    oneOffHeld = Math.max(0, reserveAfter - inputs.reserveHeld);
     afterInputs = { ...inputs, reserveHeld: reserveAfter };
   } else {
     const cap = Math.max(0, p.monthlySalesLimit) / 30;

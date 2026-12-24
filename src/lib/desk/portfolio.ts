@@ -123,7 +123,7 @@ export function buildPortfolio(raw: PortfolioRaw): Portfolio {
       reserveHeld: reserve?.balance ?? 0,
       band,
     };
-    const payout: PayoutInputs = { avgDailyCardSales30: metrics.card_sales_30 / 30, avgDailyRefunds30: metrics.card_refunds_30 / 30 };
+    const payout: PayoutInputs = { avgDailyCardSales30: metrics.card_sales_30 / 30, avgDailyRefunds30: metrics.card_refunds_30 / 30, payoutDelayDays: reserve?.payout_delay_days ?? 0 };
     const mon = monitorRow(
       {
         visaFraudReports: metrics.visa_fraud_mtd,

@@ -350,6 +350,16 @@ describe("reserve calculator and drill", () => {
     expect(e.dailyPayoutBefore).toBe(4000);
     expect(e.dailyPayoutAfter).toBeCloseTo(3600, 6);
   });
+  it("a new payout delay replaces the old one instead of adding to it", () => {
+    const first = proposalEffect(FJORD, payout, { kind: "payout_delay", days: 7 });
+    expect(first.reserveAfter).toBeCloseTo(40000, 6);
+    const inPlace = { ...FJORD, reserveHeld: first.reserveAfter };
+    const same = proposalEffect(inPlace, { ...payout, payoutDelayDays: 7 }, { kind: "payout_delay", days: 7 });
+    expect(same.reserveAfter).toBeCloseTo(40000, 6);
+    expect(same.oneOffHeld).toBe(0);
+    expect(proposalEffect(inPlace, { ...payout, payoutDelayDays: 7 }, { kind: "payout_delay", days: 10 }).reserveAfter).toBeCloseTo(52000, 6);
+    expect(proposalEffect(inPlace, { ...payout, payoutDelayDays: 7 }, { kind: "payout_delay", days: 3 }).reserveAfter).toBeCloseTo(24000, 6);
+  });
   it("a monthly limit caps the future-delivery exposure", () => {
     const e = proposalEffect(FJORD, payout, { kind: "limit", monthlySalesLimit: 60000 });
     expect(e.after.futureDelivery).toBeCloseTo(54000, 6);

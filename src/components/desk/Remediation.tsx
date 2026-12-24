@@ -238,7 +238,7 @@ export function PlanForm({ v, p, days, disputes }: { v: MerchantView; p: Portfol
   );
 }
 
-function MonthTable({ progress }: { progress: PlanProgress[] }) {
+function MonthTable({ progress, line }: { progress: PlanProgress[]; line: number }) {
   const { t } = useI18n();
   const f = useFmt();
   return (
@@ -266,7 +266,7 @@ function MonthTable({ progress }: { progress: PlanProgress[] }) {
             ))}
             <td className="space-y-1 px-4 py-2">
               <Tag level={m.verdict === "met" ? "safe" : m.verdict === "missed" ? "act" : "neutral"}>{t(`plan.verdict.${m.verdict}`)}</Tag>
-              {m.clean && m.verdict !== "running" ? <span className="block text-xs text-muted-foreground">{t("plan.cleanMonth")}</span> : null}
+              {m.clean && m.verdict !== "running" ? <span className="block text-xs text-muted-foreground">{t(PLAN_SCHEMES.some((s) => m[s].ratio >= line) ? "plan.tooFew" : "plan.cleanMonth")}</span> : null}
             </td>
           </tr>
         ))}
@@ -324,7 +324,7 @@ export function PlanFile({ plan, v, p, days, disputes, onStay }: { onStay: () =>
           </p>
         ) : null}
         <Charts months={[...before, ...progress.map((m) => ({ ...m, running: m.verdict === "running" }))]} line={p.thresholds.nwWatch} planned={(m, s) => targets.get(m.month)?.[s]} />
-        {progress.length ? <MonthTable progress={progress} /> : null}
+        {progress.length ? <MonthTable progress={progress} line={p.thresholds.nwWatch} /> : null}
       </Panel>
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Panel title={t("plan.agreed")}>

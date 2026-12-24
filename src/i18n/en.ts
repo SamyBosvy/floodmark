@@ -510,6 +510,7 @@ export const en = {
     },
     targetWas: "target {x}, {n} {n|dispute|disputes}",
     verdict: { met: "Target met", missed: "Target missed", running: "So far" },
+    tooFew: "Too few disputes to count against it",
     cleanMonth: "Below Northwind's line",
     agreed: "What the merchant does",
     dueOn: "Due {date}",

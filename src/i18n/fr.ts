@@ -512,6 +512,7 @@ export const fr: Dictionary = {
     },
     targetWas: "objectif {x}, {n} {n|litige|litiges}",
     verdict: { met: "Objectif atteint", missed: "Objectif manqué", running: "À ce jour" },
+    tooFew: "Trop peu de litiges pour compter",
     cleanMonth: "Sous le seuil de Northwind",
     agreed: "Ce que fait le marchand",
     dueOn: "Pour le {date}",

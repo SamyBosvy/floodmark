@@ -8,9 +8,9 @@ import { useFmt } from "@/hooks/use-fmt";
 import { useI18n, type TKey } from "@/i18n";
 import { resolveDraftFn } from "@/lib/desk/desk.functions";
 import { draftSources } from "@/lib/desk/figures";
-import { evidenceQuery, portfolioQuery } from "@/lib/desk/queries";
+import { decisionsQuery, evidenceQuery, portfolioQuery } from "@/lib/desk/queries";
 import { permissions, useBlockText, useDesk, useDeskAction } from "@/lib/desk/session";
-import type { AiDraftRow, AuditRow, DecisionRow, DecisionStatus, ProposalJson } from "@/lib/desk/types";
+import { LOCKING_STATUSES, type AiDraftRow, type AuditRow, type DecisionRow, type DecisionStatus, type ProposalJson } from "@/lib/desk/types";
 import { addDays, diffDays } from "@/lib/format";
 import { SOURCE_FIELDS, analyseDraft, buildCheckpoints, factsFromSnapshot, figuresChanged, reserveOnDay, type Block, type FigureChange, type Level, type ProposalEffect } from "@/lib/risk";
 import { cn } from "@/lib/utils";
@@ -123,7 +123,9 @@ export function DraftCard({ draft, evidenceRefs, proposal, compact }: { draft: A
   const view = portfolio?.merchants.find((x) => x.m.id === draft.merchant_id);
   const changed = sources && view ? figuresChanged(analysis.citedFields, sources.facts, factsFromSnapshot({ ...view.inputs, ...view.exposure }, portfolio?.thresholds)) : [];
   const show = (c: FigureChange, v: number) => (c.kind === "eur" ? f.eur(v) : c.kind === "pct" ? f.pct(v / 100) : f.days(Math.round(v)));
-  const open = draft.status === "pending" || draft.status === "edited";
+  const { data: decisions } = useQuery(decisionsQuery(desk.workspaceId));
+  const lockedBy = decisions?.find((d) => d.ai_draft_id === draft.id && LOCKING_STATUSES.includes(d.status));
+  const open = !lockedBy && (draft.status === "pending" || draft.status === "edited");
   const label: TKey = draft.status === "accepted" ? "ai.accepted" : draft.status === "edited" ? "ai.edited" : draft.status === "rejected" ? "ai.rejected" : draft.source === "template" ? "ai.template" : "ai.label";
   const run = async (action: "accept" | "edit" | "reject") => {
     setBusy(true);
@@ -173,6 +175,7 @@ export function DraftCard({ draft, evidenceRefs, proposal, compact }: { draft: A
           </div>
         ) : null}
       </div>
+      {lockedBy ? <p className="border-t px-4 py-2 text-xs text-muted-foreground">{t("ai.locked", { ref: lockedBy.ref })}</p> : null}
       {open && permissions(desk).draft ? (
         <footer className="flex flex-wrap gap-2 border-t px-4 py-2">
           {editing ? (

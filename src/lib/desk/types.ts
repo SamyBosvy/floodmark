@@ -128,6 +128,8 @@ export interface EvidenceRow {
 }
 export type DecisionKind = "reserve" | "limit" | "payout_delay" | "dispute_reply" | "close_account" | "score_override";
 export type DecisionStatus = "Draft" | "Submitted" | "Approved" | "Returned" | "Rejected";
+/** While a proposal has one of these statuses, the AI draft attached to it cannot be changed. */
+export const LOCKING_STATUSES: DecisionStatus[] = ["Submitted", "Approved", "Rejected"];
 export type ProposalJson =
   | { type: "fixed"; amount: number }
   | { type: "rolling"; percentage: number; daysHeld: number }

@@ -74,3 +74,13 @@ it("a true citation next to a wrong amount is marked and refused", async () => {
   expect(screen.getByText("Total exposure: €100,000 then, €108,000 today")).toBeInTheDocument();
   expect(screen.getByRole("alert")).toHaveTextContent("The AI draft gives figures its cited sources do not hold: €180,000.");
 });
+
+it("an AI memo is locked while its decision is submitted, and open again once returned", async () => {
+  const memo = { id: "m1", merchant_id: "fjord", dispute_id: null, kind: "decision_memo", text: "Total exposure is €108,000 [field:exposure.total].", edited_text: null, cited_evidence_ids: [], snapshot_date: TODAY, snapshot: { ead: 108000 }, status: "pending", source: "ai", created_by_name: "Inès Carvalho", created_at: `${TODAY}T09:00:00Z` } satisfies AiDraftRow;
+  const both = [decision({ ai_draft_id: "m1", status: "Submitted" }), decision({ id: "d2", ref: "DEC-0017", ai_draft_id: "m2", status: "Returned" })];
+  const { go } = openScreen(DecisionsRoute, "decisions", { decisions: both, drafts: [memo, { ...memo, id: "m2" }] }, { id: "d1", tab: "all" });
+  expect(await screen.findByText(/Locked: this memo is part of DEC-0016/)).toBeInTheDocument();
+  expect(screen.queryByText("Accept")).toBeNull();
+  await go({ id: "d2", tab: "all" });
+  expect(await screen.findByText("Accept")).toBeEnabled();
+});

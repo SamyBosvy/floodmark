@@ -8,7 +8,7 @@ import { audit, type Actor } from "./actor.server";
 import { draftSources } from "./figures";
 import { loadPortfolio } from "./load";
 import { fail, ok, type Result } from "./result";
-import type { Db, DraftKind, EvidenceRow, ProposalJson } from "./types";
+import { LOCKING_STATUSES, type Db, type DraftKind, type EvidenceRow, type ProposalJson } from "./types";
 
 const FIELDS = new Set(SOURCE_FIELDS);
 const money = (n: number) => `EUR ${Math.round(n).toLocaleString("en-IE")}`;
@@ -147,6 +147,10 @@ export async function resolveDraft(db: Db, actor: Actor, id: string, action: "ac
   if (actor.role === "viewer") return fail("forbidden");
   const { data: draft, error } = await db.from("ai_drafts").select("id, merchant_id, workspace_id, text, edited_text, status, kind, snapshot").eq("id", id).maybeSingle();
   if (error || !draft || draft.workspace_id !== actor.workspaceId) return fail("not_found");
+  // Once a proposal is with a checker, or decided, its memo is part of the record. A returned proposal opens it again.
+  const { data: using, error: usingError } = await db.from("decisions").select("id").eq("ai_draft_id", id).in("status", LOCKING_STATUSES).limit(1);
+  if (usingError) return fail("failed");
+  if (using?.length) return fail("locked");
   const [{ data: evidence, error: evError }, { data: settings, error: setError }] = await Promise.all([
     db.from("evidence").select("ref, text").eq("merchant_id", draft.merchant_id),
     db.from("v_settings").select("key, value").eq("workspace_id", actor.workspaceId),

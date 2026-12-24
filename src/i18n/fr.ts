@@ -849,6 +849,8 @@ export const fr: Dictionary = {
     none: "Pas encore de brouillon.",
     humanDecides: "L'IA rédige des textes. Une personne prend chaque décision.",
     cannotAccept: "Un brouillon avec une phrase sans source ou un chiffre non étayé ne peut pas être accepté. Modifiez-le ou rejetez-le.",
+    locked: "Verrouillé : cette note fait partie de {ref} et ne peut plus être modifiée. Une proposition renvoyée la rouvre.",
+    lockedError: "Ce brouillon appartient à une décision soumise : il ne peut plus être modifié.",
     tpl: {
       decision_memo: "Manquant : ce que vend le marchand et depuis quand il est client.\nManquant : l'exposition du jour et la réserve détenue, chacune avec sa référence de preuve.\nManquant : la proposition et son effet sur le montant non couvert.\nManquant : ce qui reste inconnu.",
       merchant_notice: "Manquant : la décision prise par Northwind et sa date d'effet.\nManquant : les chiffres qui la fondent, chacun avec sa référence de preuve.\nManquant : ce que le marchand peut envoyer pour la faire réexaminer.",

@@ -101,6 +101,7 @@ export function useDeskAction() {
         else if (result.error === "invalid") toast.error(t("errors.validation"));
         else if (result.error === "duplicate") toast.error(t("access.duplicate"));
         else if (result.error === "uncited") toast.error(t("ai.cannotAccept"));
+        else if (result.error === "locked") toast.error(t("ai.lockedError"));
         else toast.error(t("errors.generic"));
         await qc.invalidateQueries();
         return null;

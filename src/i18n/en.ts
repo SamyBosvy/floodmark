@@ -847,6 +847,8 @@ export const en = {
     none: "No draft yet.",
     humanDecides: "AI drafts text. A person makes every decision.",
     cannotAccept: "A draft with an uncited sentence or an unsupported figure cannot be accepted. Edit or reject it.",
+    locked: "Locked: this memo is part of {ref} and can no longer be changed. A returned proposal opens it again.",
+    lockedError: "This draft belongs to a submitted decision, so it can no longer be changed.",
     tpl: {
       decision_memo: "Missing: what the merchant sells and how long it has been a customer.\nMissing: the exposure today and the reserve held, each with its evidence ID.\nMissing: the proposal and how it changes the uncovered amount.\nMissing: what is still unknown.",
       merchant_notice: "Missing: the decision Northwind has taken and the date it takes effect.\nMissing: the figures behind it, each with its evidence ID.\nMissing: what the merchant can send to have it reviewed.",

@@ -1,15 +1,16 @@
 import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { addDays, diffDays, todayUtc } from "@/lib/format";
-import { MAX_BULK_LOSSES, SOURCE_FIELDS, checkDecision, type Block } from "@/lib/risk";
+import { MAX_BULK_LOSSES, SOURCE_FIELDS, checkDecision, type Block, type StepEvent } from "@/lib/risk";
 import { audit, canPropose, canReview, canWorkDisputes, type Actor } from "./actor.server";
 import { approvedReserve, figuresOf, reviewEntry } from "./effects";
+import { endsWith, stateOf, stepEntry, stepsByDispute } from "./dispute-steps";
 import { draftSources } from "./figures";
 import { loadAudit, loadDecisions, loadPortfolio, loadPortfolioTrend } from "./load";
 import { toProposal } from "./memo";
 import { fail, ok, type Result } from "./result";
 import { planFor } from "./review-plan";
-import type { Db, DecisionKind, DecisionRow, ProposalJson } from "./types";
+import type { Db, DecisionKind, DecisionRow, DisputeRow, ProposalJson } from "./types";
 
 const FIELDS = new Set(SOURCE_FIELDS);
 
@@ -278,6 +279,30 @@ export async function markDisputeSent(db: Db, actor: Actor, disputeId: string): 
   const { error } = await supabaseAdmin.rpc("commit_dispute_sent", { p_actor: actor.id, p_workspace: actor.workspaceId, p_dispute: disputeId });
   if (error) return fail("failed", { detail: error.message });
   return ok({ ref: dispute.ref });
+}
+
+/**
+ * Records what happened after the reply was sent. The log is written first, because the state of the case is read from
+ * it; the row then takes the result. If only the second part fails, recording the same end again completes it.
+ */
+export async function recordStep(db: Db, actor: Actor, input: { disputeId: string; step: StepEvent; note: string }): Promise<Result<{ ref: string }>> {
+  if (!canWorkDisputes(actor)) return fail("forbidden");
+  const [found, log] = await Promise.all([db.from("v_disputes").select("*").eq("id", input.disputeId).eq("workspace_id", actor.workspaceId).maybeSingle(), loadAudit(db, actor.workspaceId)]);
+  if (found.error || !found.data) return fail("not_found");
+  const d = found.data as unknown as DisputeRow;
+  const state = stateOf(d, stepsByDispute(log));
+  const end = endsWith(input.step);
+  const unfinished = d.status === "sent" && state.turn === null && end !== null && end === state.outcome;
+  if (!unfinished) {
+    const entry = stepEntry(d, state, input.step, canReview(actor));
+    if ("refused" in entry) return fail(entry.refused);
+    await audit(actor, { ...entry, reason: input.note.trim() });
+  }
+  if (end) {
+    const { error } = await supabaseAdmin.from("disputes").update({ status: "closed", outcome: end }).eq("id", d.id).eq("workspace_id", actor.workspaceId).eq("status", "sent");
+    if (error) return fail("failed", { detail: error.message });
+  }
+  return ok({ ref: d.ref });
 }
 
 /** Thresholds follow the same four-eyes rule as decisions: this only proposes the change. */

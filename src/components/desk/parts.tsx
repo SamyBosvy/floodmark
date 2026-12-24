@@ -251,6 +251,7 @@ export function useAuditChange() {
       } else if (k === "role") out.push(change(old ? td(`roles.${String(old)}`) : null, td(`roles.${String(v)}`)));
       else if (k === "owner") out.push(`${t("tasks.owner")}: ${change(old ? String(old) : null, String(v))}`);
       else if (k === "due_on") out.push(`${t("tasks.due")}: ${change(old ? f.date(String(old)) : null, f.date(String(v)))}`);
+      else if (k === "step") out.push(td(`desk.step.event.${String(v)}`));
       else if (k === "next_review") out.push(`${t("reviews.next")}: ${f.date(String(v))}`);
       else if (k === "uncovered" && typeof v === "number") out.push(`${t("term.uncovered")}: ${f.eur(v)}`);
       else if (k === "band") out.push(td(`band.${String(v)}`));

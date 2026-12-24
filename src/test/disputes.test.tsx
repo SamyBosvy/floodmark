@@ -66,3 +66,29 @@ it("J and K move through the queue, but not while typing", async () => {
 });
 
 it("search ignores accents and capitals", () => expect(plain("Solène MOREAU")).toBe("solene moreau"));
+
+it("shows the scheme's code and its limit next to Northwind's own date, and finds a dispute by code", async () => {
+  const { go } = openScreen(Route, "disputes", { disputes: all }, {}, "disputes_specialist");
+  // Opened on 1 December: Visa takes a reply for 30 days, Mastercard for 45.
+  expect(await screen.findByText("Visa accepts a reply until 31 Dec 2026")).toBeInTheDocument();
+  await go({ q: "4834" });
+  expect(await queue()).toEqual(["DP-0002"]);
+  expect(await screen.findByText("Mastercard accepts a reply until 15 Jan 2027")).toBeInTheDocument();
+});
+
+it("follows a sent reply to its end, with the costly choices kept for a lead", async () => {
+  const sent = [dispute({ ref: "DP-0100", status: "sent", reason: "fraud", sent_at: "2026-12-10T09:00:00Z" })];
+  openScreen(Route, "disputes", { disputes: sent }, { show: "waiting" }, "disputes_specialist");
+  expect(await screen.findByText(/until 9 Jan 2027/)).toBeInTheDocument();
+  const note = () => screen.getByLabelText(/What happened, in a sentence/);
+  expect(screen.getByRole("button", { name: "Issuer pushed back" })).toBeDisabled();
+  fireEvent.change(note(), { target: { value: "Issuer says the device never matched" } });
+  fireEvent.click(screen.getByRole("button", { name: "Issuer pushed back" }));
+  await vi.waitFor(() => expect(sandbox.get().audit[0]).toMatchObject({ action: "dispute.step", entity_id: "DP-0100", after: { step: "issuer_pushed_back" } }));
+  // Visa fraud leaves one move, arbitration, and it costs money: the specialist cannot take it.
+  fireEvent.click(screen.getByRole("button", { name: "To work" }));
+  expect(await screen.findByText("The issuer pushed back. What does Northwind do?")).toBeInTheDocument();
+  fireEvent.change(note(), { target: { value: "Not worth the scheme's fees" } });
+  expect(screen.getByRole("button", { name: "Accept the loss" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Arbitration filed" })).toBeDisabled();
+});

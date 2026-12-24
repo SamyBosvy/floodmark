@@ -98,4 +98,17 @@ describe("the demo works like the desk, in memory", () => {
     await resetSandbox(qc);
     expect(withSandbox("decisions", WS, [])).toEqual([]);
   });
+  it("a sent dispute moves step by step, and its row takes the result at the end", async () => {
+    const step = (role: DemoRole, name: Parameters<typeof demo.recordStep>[1]["step"]) => demo.recordStep(as(role), { disputeId: "3", step: name, note: "Seen in the scheme portal" });
+    const three = () => get<DisputeRow[]>(disputesQuery(WS)).find((d) => d.id === "3")!;
+    expect(await step("disputes_specialist", "ruled_won")).toMatchObject({ error: "invalid" });
+    expect((await step("disputes_specialist", "issuer_pushed_back")).ok).toBe(true);
+    expect(three().status).toBe("sent");
+    expect(await step("disputes_specialist", "we_gave_in")).toMatchObject({ error: "forbidden" });
+    expect(await step("auditor", "we_answered")).toMatchObject({ error: "forbidden" });
+    expect((await step("risk_lead", "we_gave_in")).ok).toBe(true);
+    expect(three()).toMatchObject({ status: "closed", outcome: "lost" });
+    expect(await step("risk_lead", "we_answered")).toMatchObject({ error: "invalid" });
+    expect(await demo.recordStep(as("risk_lead"), { disputeId: "1", step: "issuer_gave_in", note: "Seen in the scheme portal" })).toMatchObject({ error: "invalid" });
+  });
 });

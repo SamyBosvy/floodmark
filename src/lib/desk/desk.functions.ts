@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { MAX_BULK_LOSSES } from "@/lib/risk";
+import { MAX_BULK_LOSSES, STEP_EVENTS } from "@/lib/risk";
 import { fail, type Result } from "./result";
 
 const uuid = z.string().uuid();
@@ -117,6 +117,11 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const listPeopleFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => withActor(context, async (a) => ({ ok: true as const, data: await (await import("./tasks.server")).listPeople(a) })));
+
+export const recordStepFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ disputeId: uuid, step: z.enum(STEP_EVENTS), note: z.string().trim().min(10).max(2000) }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).recordStep(context.supabase, a, data)));
 
 export const addNoteFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

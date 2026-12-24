@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Ban, CalendarCheck, Check, Download, FilePlus, KeyRound, ListTodo, Paperclip, Pencil, Send, SlidersHorizontal, Sparkles, StickyNote, Undo2, X, type LucideIcon } from "lucide-react";
+import { Ban, CalendarCheck, Check, Download, FilePlus, Gavel, KeyRound, ListTodo, Paperclip, Pencil, Send, SlidersHorizontal, Sparkles, StickyNote, Undo2, X, type LucideIcon } from "lucide-react";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import type { AuditRow } from "@/lib/desk/types";
@@ -33,6 +33,7 @@ const LOOK: Record<string, [LucideIcon, Level | "neutral"]> = {
   "task.changed": [Pencil, "neutral"],
   "task.done": [Check, "safe"],
   "dispute.sent": [Send, "safe"],
+  "dispute.step": [Gavel, "neutral"],
   "dispute.evidence_added": [Paperclip, "neutral"],
   "access.revoked": [KeyRound, "act"],
   "export.run": [Download, "neutral"],

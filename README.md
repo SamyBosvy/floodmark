@@ -30,7 +30,7 @@ An analyst's draft asks for a €43,200 reserve. It rests on data that is 11 day
 - **Notes and tasks:** on each merchant and in one list, with an owner and a due date. They are entries in the audit log, so they stay on record.
 - **Review calendar:** the next review of each merchant by band, brought forward by a sales jump, a refund spike or longer delivery.
 - **Dispute monitor:** Visa and Mastercard ratios against the scheme limits, plus Northwind's own earlier warnings.
-- **Dispute desk:** a searchable queue with an evidence checklist per reason, and advice that weighs what a reply brings back against what it costs. Small losses can be proposed and approved together.
+- **Dispute desk:** a searchable queue with an evidence checklist per reason, and advice that weighs what a reply brings back against what it costs. Small losses can be proposed and approved together. Each dispute carries its Visa or Mastercard reason code and follows that scheme's stages and time limits, from first reply to arbitration.
 - **Decisions:** one person proposes, another approves. Every step and every refusal is logged.
 - **Score model:** eight factors in a readable points table, not machine learning.
 - **SQL library:** five read-only queries, each with its question and its live result.

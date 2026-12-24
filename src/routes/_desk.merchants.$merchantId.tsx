@@ -26,7 +26,7 @@ import { useTasks } from "@/lib/desk/tasks";
 import { healthBand, kycCases, vitalsAccounts } from "@/lib/sister-apps";
 import { useMerchantTrend } from "@/lib/desk/trends";
 import { addDays, diffDays } from "@/lib/format";
-import { BANDS, BAND_RANGES, buildCheckpoints, levelCondition, releaseSchedule, smallestChangeToLowerBand, sortedFactors, trendRatio, type Band, type Block, type Explained } from "@/lib/risk";
+import { BANDS, BAND_RANGES, SCHEME_CODES, buildCheckpoints, levelCondition, releaseSchedule, smallestChangeToLowerBand, sortedFactors, trendRatio, type Band, type Block, type Explained } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 
 const TABS = ["exposure", "disputes", "score", "reserve", "decisions", "notes", "log"] as const;
@@ -549,7 +549,9 @@ function DisputesTab({ v }: { v: MerchantView }) {
                     )}
                   </td>
                   <td className="num px-3 py-2">{f.date(d.opened_on)}</td>
-                  <td className="px-3 py-2">{td(`disputeReason.${d.reason}`)}</td>
+                  <td className="px-3 py-2">
+                    {td(`disputeReason.${d.reason}`)} {d.type === "dispute" ? <span className="num text-xs text-muted-foreground">{SCHEME_CODES[d.network][d.reason]}</span> : null}
+                  </td>
                   <td className="px-3 py-2">
                     {td(`network.${d.network}`)} · {td(`disputeType.${d.type}`)}
                   </td>

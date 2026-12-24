@@ -1,9 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { translate, type Locale } from "@/i18n";
 import { addDays, todayUtc } from "@/lib/format";
-import { MAX_BULK_LOSSES, SOURCE_FIELDS, analyseDraft, checkDecision, checkEvidence, type Block } from "@/lib/risk";
+import { MAX_BULK_LOSSES, SOURCE_FIELDS, analyseDraft, checkDecision, checkEvidence, type Block, type StepEvent } from "@/lib/risk";
 import type { SaveDecisionInput } from "./decisions.server";
 import { approvedReserve, figuresOf, reviewEntry } from "./effects";
+import { endsWith, stateOf, stepEntry, stepsByDispute } from "./dispute-steps";
 import { draftSources } from "./figures";
 import { auditQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, portfolioTrendQuery, settingChangesQuery } from "./queries";
 import { fail, ok, type Result } from "./result";
@@ -288,6 +289,21 @@ async function markSent(c: DemoContext, input: { disputeId: string }): Promise<R
   return ok({ ref: d.ref });
 }
 
+async function recordStep(c: DemoContext, input: { disputeId: string; step: StepEvent; note: string }): Promise<Result<{ ref: string }>> {
+  if (!permissions(c.desk).disputes) return fail("forbidden");
+  const d = (await read(c)).disputes.find((x) => x.id === input.disputeId);
+  if (!d) return fail("not_found");
+  const state = stateOf(d, stepsByDispute(await c.qc.ensureQueryData(auditQuery(c.desk.workspaceId))));
+  const entry = stepEntry(d, state, input.step, permissions(c.desk).review);
+  if ("refused" in entry) return fail(entry.refused);
+  if (input.note.trim().length < 10) return fail("invalid");
+  const end = endsWith(input.step);
+  commit(c, { action: entry.action, entity: entry.entity, entity_id: entry.entityId, merchant_id: entry.merchantId, after: entry.after, reason: input.note.trim() }, (x) => {
+    if (end) x.disputes.set(d.id, { ...d, status: "closed", outcome: end });
+  });
+  return ok({ ref: d.ref });
+}
+
 async function proposeSetting(c: DemoContext, input: { key: string; value: number; reason: string }): Promise<Result<null>> {
   if (!permissions(c.desk).review) return fail("forbidden");
   const { portfolio, settingChanges } = await read(c);
@@ -344,4 +360,4 @@ async function resolveDraft(c: DemoContext, input: { id: string; action: "accept
   return ok(null);
 }
 
-export const DEMO_ACTIONS = { recordReview, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, proposeSetting, reviewSetting, generateDraft, resolveDraft };
+export const DEMO_ACTIONS = { recordReview, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, proposeSetting, reviewSetting, generateDraft, resolveDraft };

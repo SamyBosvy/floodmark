@@ -367,6 +367,7 @@ function ReserveTab({ v }: { v: MerchantView }) {
     <Panel title={t("merchant.tabs.reserve")}>
       <div className="space-y-4 px-4 py-4">
         {v.reserve ? <ReserveFacts v={v} /> : <p className="text-sm">{t("merchant.reserveNone")}</p>}
+        {v.reserve?.full_on && v.reserve.target_balance ? <p className="text-sm font-medium">{t("merchant.reserveBuilding", { target: f.eur(v.reserve.target_balance), date: f.date(v.reserve.full_on) })}</p> : null}
         <ExposureBar exposure={e.ead} reserve={e.reserveHeld} max={Math.max(e.ead, e.reserveHeld, 1)} />
         <p className="text-sm">{gap > 0 ? t("merchant.gapToTarget", { band: v.band, target: f.eur(e.targetReserve), gap: f.eur(gap) }) : t("merchant.atTarget", { band: v.band, target: f.eur(e.targetReserve) })}</p>
         <p className="text-xs text-muted-foreground">

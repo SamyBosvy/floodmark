@@ -114,9 +114,9 @@ describe.skipIf(!psql)("database acceptance tests (local Postgres, real migratio
 
   describe("Acceptance 4: a signed-out visitor cannot write any row or read any row outside the demo workspace", () => {
     const anon = { role: "anon" as const };
-    const tables = ["merchants", "daily_totals", "disputes", "evidence", "reserves", "score_results", "ai_drafts", "decisions", "audit_events", "settings"];
+    const tables = ["merchants", "daily_totals", "disputes", "evidence", "reserves", "score_results", "ai_drafts", "decisions", "audit_events", "settings", "setting_changes"];
     it("reads only demo rows from every data table and view", () => {
-      for (const t of [...tables, "v_merchants", "v_daily_totals", "v_disputes", "v_evidence", "v_score_results", "v_ai_drafts", "v_decisions", "v_audit_events", "v_settings"]) {
+      for (const t of [...tables, "v_merchants", "v_daily_totals", "v_disputes", "v_evidence", "v_score_results", "v_ai_drafts", "v_decisions", "v_audit_events", "v_settings", "v_reserves", "v_setting_changes"]) {
         const r = sql(`select count(*) filter (where workspace_id <> '${DEMO}') from ${t}`, anon);
         expect(r.ok, t).toBe(true);
         expect(r.out, t).toBe("0");
@@ -204,6 +204,110 @@ describe.skipIf(!psql)("database acceptance tests (local Postgres, real migratio
       expect(one(`select count(*) from audit_events where entity_id='DEC-0100' and action='decision.approved'`)).toBe("1");
       expect(sql(`select commit_review('${checker}','${LIVE}','${id}','Approved','Reviewed.','${effect}')`,{role:"service_role"}).err).toMatch(/invalid_status/);
     });
+  });
+
+  describe("every action and its audit entry commit together", () => {
+    const srv = { role: "service_role" as const };
+    const last = () => one(`select action || '|' || actor_name || '|' || coalesce(entity_id, '') from audit_events order by id desc limit 1`);
+    const count = () => one(`select count(*) from audit_events`);
+    const values = (over = "") => `jsonb_build_object('merchant_id','${M_LIVE}','kind','reserve','proposal','{"type":"fixed","amount":2000}'::jsonb,'evidence_ids','[]'::jsonb,'reason','Raise the reserve.','snapshot_date',current_date${over})`;
+    let id = "";
+    it("a draft gets the next reference, and an update by someone else is refused with nothing logged", () => {
+      const made = sql(`select commit_decision('${maker}','${LIVE}',null,${values()})`, srv);
+      expect(made.err).toBe("");
+      const { id: newId, ref } = JSON.parse(made.out) as { id: string; ref: string };
+      id = newId;
+      expect(ref).toBe("DEC-0101");
+      expect(last()).toBe("decision.created|maker|DEC-0101");
+      const before = count();
+      expect(sql(`select commit_decision('${checker}','${LIVE}','${id}',${values()})`, srv).err).toMatch(/forbidden/);
+      expect(count()).toBe(before);
+    });
+    it("a refused submission leaves the draft and the log as they were", () => {
+      const before = count();
+      expect(sql(`select commit_submit('${maker}','${LIVE}','${id}',current_date - 11,now())`, srv).err).toMatch(/stale_snapshot/);
+      expect(one(`select status from decisions where id='${id}'`)).toBe("Draft");
+      expect(count()).toBe(before);
+      expect(sql(`select commit_submit('${maker}','${LIVE}','${id}',current_date,now())`, srv).ok).toBe(true);
+      expect(last()).toBe("decision.submitted|maker|DEC-0101");
+      expect(sql(`select commit_submit('${maker}','${LIVE}','${id}',current_date,now())`, srv).err).toMatch(/invalid_status/);
+    });
+    it("a person without a role changes nothing, even through the server", () => {
+      const before = one(`select count(*) from decisions`);
+      expect(sql(`select commit_decision('${noRole}','${LIVE}',null,${values()})`, srv).err).toMatch(/forbidden/);
+      expect(one(`select count(*) from decisions`)).toBe(before);
+    });
+    it("evidence and sent replies are logged with the change", () => {
+      const dp = "44444444-0000-4000-8000-000000000001";
+      expect(sql(`insert into disputes(id,workspace_id,merchant_id,ref,network,type,reason,amount,payment_date,opened_on,reply_deadline,status) values('${dp}','${LIVE}','${M_LIVE}','DP-0001','visa','dispute','fraud',100,current_date-20,current_date-5,current_date+15,'ready_to_send')`, srv).ok).toBe(true);
+      expect(sql(`select commit_evidence('${maker}','${LIVE}','${dp}','device_match',current_date-20,current_date-20,'Same device.')`, srv).out).toBe("EV-0001");
+      expect(last()).toBe("dispute.evidence_added|maker|DP-0001");
+      expect(sql(`select commit_dispute_sent('${maker}','${LIVE}','${dp}')`, srv).ok).toBe(true);
+      expect(last()).toBe("dispute.sent|maker|DP-0001");
+      expect(sql(`select commit_dispute_sent('${maker}','${LIVE}','${dp}')`, srv).err).toMatch(/invalid_status/);
+    });
+    it("an AI memo is locked while its decision is submitted", () => {
+      const draft = one(`insert into ai_drafts(workspace_id,merchant_id,kind,text,snapshot_date,created_by_name) values('${LIVE}','${M_LIVE}','decision_memo','Text.',current_date,'maker') returning id`);
+      const edit = `update ai_drafts set edited_text='Changed.' where id='${draft}'`;
+      expect(sql(edit, srv).ok).toBe(true);
+      expect(sql(`update decisions set ai_draft_id='${draft}' where id='${id}'`, srv).ok).toBe(true);
+      expect(sql(edit, srv).err).toMatch(/locked/);
+      expect(sql(`update decisions set status='Returned',checker_id='${checker}',checker_name='c',review_reason='Add evidence.' where id='${id}'`, srv).ok).toBe(true);
+      expect(sql(edit, srv).ok).toBe(true);
+    });
+    it("nobody signed in can call these directly", () => {
+      for (const call of [`commit_decision('${maker}','${LIVE}',null,'{}')`, `commit_submit('${maker}','${LIVE}','${id}',current_date,now())`, `propose_setting('${maker}','${LIVE}','lgd_floor',0.2,'Why not')`, `log_event('${maker}','${LIVE}','{owner}','x','x','x',null,null,null,null)`]) {
+        expect(sql(`select ${call}`, { role: "authenticated", sub: maker }).err, call).toMatch(/permission denied/);
+      }
+    });
+  });
+
+  describe("thresholds need two people", () => {
+    const srv = { role: "service_role" as const };
+    let boss = "";
+    beforeAll(() => {
+      boss = noRole;
+      expect(sql(`insert into user_roles(user_id,role) values('${boss}','owner')`, srv).ok).toBe(true);
+      expect(sql(`insert into settings(workspace_id,key,value,unit,kind,source,checked_on) values('${LIVE}','lgd_floor',0.1,'pct','northwind_assumption','Policy',current_date)`, srv).ok).toBe(true);
+    });
+    const value = () => one(`select value from settings where workspace_id='${LIVE}' and key='lgd_floor'`);
+    const open = () => one(`select id from setting_changes where workspace_id='${LIVE}' and status='Submitted'`);
+    it("a proposal changes nothing until a different person approves it", () => {
+      expect(sql(`select propose_setting('${boss}','${LIVE}','lgd_floor',0.2,'Losses were higher this year')`, srv).ok).toBe(true);
+      expect(value()).toBe("0.1");
+      expect(sql(`select propose_setting('${boss}','${LIVE}','lgd_floor',0.3,'Again')`, srv).err).toMatch(/setting_changes_one_open/);
+      expect(sql(`select review_setting('${boss}','${LIVE}','${open()}',true,'Fine by me')`, srv).err).toMatch(/same_person/);
+      expect(value()).toBe("0.1");
+      expect(sql(`select review_setting('${checker}','${LIVE}','${open()}',true,'Checked the losses')`, srv).ok).toBe(true);
+      expect(value()).toBe("0.2");
+      expect(one(`select string_agg(action, ',' order by id) from audit_events where entity_id='lgd_floor'`)).toBe("setting.proposed,setting.approved");
+    });
+    it("an analyst can neither propose nor approve", () => {
+      expect(sql(`select propose_setting('${maker}','${LIVE}','lgd_floor',0.5,'Please')`, srv).err).toMatch(/forbidden/);
+      expect(open()).toBe("");
+    });
+    it("a rejection keeps the value", () => {
+      expect(sql(`select propose_setting('${boss}','${LIVE}','lgd_floor',0.9,'Too careful')`, srv).ok).toBe(true);
+      expect(sql(`select review_setting('${checker}','${LIVE}','${open()}',false,'No evidence for this')`, srv).ok).toBe(true);
+      expect(value()).toBe("0.2");
+    });
+  });
+
+  it("a rolling reserve fills up over its holding period", () => {
+    const srv = { role: "service_role" as const };
+    const at = (days: number) => {
+      expect(sql(`update reserves set balance=30000,target_balance=52500,build_days=30,building_since=current_date-${days} where merchant_id='${M_LIVE}'`, srv).ok).toBe(true);
+      return one(`select balance || '|' || (full_on is not null) from v_reserves where merchant_id='${M_LIVE}'`);
+    };
+    expect(at(0)).toBe("30000.00|true");
+    expect(at(24)).toBe("48000.00|true");
+    expect(at(30)).toBe("52500.00|false");
+  });
+  it("each scheme divides by its own payments, and fraud reports are not expected chargebacks", () => {
+    const srv = { role: "service_role" as const };
+    expect(sql(`insert into daily_totals(workspace_id,merchant_id,day,channel,payment_count,visa_payments,sales_eur,loaded_at) values('${LIVE}','${M_SOLE}',current_date-1,'online',100,58,1000,now()),('${LIVE}','${M_SOLE}',(date_trunc('month',current_date-1)-interval '1 day')::date,'card_reader',50,30,500,now())`, srv).err).toBe("");
+    for (const [n, type] of [["2", "fraud_report"], ["3", "dispute"]]) expect(sql(`insert into disputes(id,workspace_id,merchant_id,ref,network,type,reason,amount,payment_date,opened_on,reply_deadline) values(gen_random_uuid(),'${LIVE}','${M_SOLE}','DP-000${n}','visa','${type}','fraud',${n}00,current_date-20,current_date-1,current_date+15)`, srv).ok).toBe(true);
+    expect(one(`select visa_online_mtd || '|' || mc_payments_last_month || '|' || dispute_value_90 from merchant_metrics('${LIVE}') where merchant_id='${M_SOLE}'`)).toBe("58|20|300.00");
   });
 
   it("language is an owner-only editable profile field, not permission to edit membership", () => {

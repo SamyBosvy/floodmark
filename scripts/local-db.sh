@@ -16,7 +16,7 @@ PSQL="$BIN/psql -h $DIR -p $PORT -U postgres -v ON_ERROR_STOP=1 -q"
 $PSQL -f src/test/db/supabase-stub.sql
 if [ -d "$1" ]; then for f in $(ls "$1"/*.sql | sort); do $PSQL -f "$f"; done; else $PSQL -f "$1"; fi
 if [ -n "${2:-}" ]; then
-  for t in workspaces merchants daily_totals disputes evidence reserves score_results ai_drafts decisions audit_events settings; do
+  for t in workspaces merchants daily_totals disputes evidence reserves score_results ai_drafts decisions audit_events settings setting_changes; do
     cols=$(head -1 "$2/$t.csv")
     $PSQL -c "\\copy public.$t($cols) from '$2/$t.csv' with csv header"
   done

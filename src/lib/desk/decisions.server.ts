@@ -1,7 +1,7 @@
 import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { addDays, diffDays, todayUtc } from "@/lib/format";
-import { SOURCE_FIELDS, checkDecision, proposalEffect, type Band, type Block, type Proposal } from "@/lib/risk";
+import { SOURCE_FIELDS, checkDecision, proposalEffect, reserveOnDay, type Band, type Block, type Proposal } from "@/lib/risk";
 import { audit, canPropose, canReview, canWorkDisputes, type Actor } from "./actor.server";
 import { draftSources } from "./figures";
 import { loadPortfolio } from "./load";
@@ -9,6 +9,8 @@ import { fail, ok, type Result } from "./result";
 import type { Db, DecisionKind, DecisionRow, ProposalJson } from "./types";
 
 const FIELDS = new Set(SOURCE_FIELDS);
+/** Without payouts to hold it from, a reserve has no end date; the desk plans for a year. */
+const MAX_BUILD_DAYS = 365;
 
 export interface SaveDecisionInput {
   id?: string | undefined;
@@ -24,13 +26,6 @@ export interface SaveDecisionInput {
 function mayPropose(actor: Actor, kind: DecisionKind): boolean {
   if (kind === "dispute_reply") return canWorkDisputes(actor);
   return canPropose(actor);
-}
-
-async function nextRef(workspaceId: string): Promise<string> {
-  const { data, error } = await supabaseAdmin.from("decisions").select("ref").eq("workspace_id", workspaceId).order("ref", { ascending: false }).limit(1);
-  if (error) throw new Error(error.message);
-  const last = Number((data?.[0]?.ref ?? "DEC-0000").slice(4));
-  return `DEC-${String(last + 1).padStart(4, "0")}`;
 }
 
 async function readDecision(db: Db, id: string, ws: string): Promise<DecisionRow | null> {
@@ -78,38 +73,29 @@ export async function saveDecision(db: Db, actor: Actor, input: SaveDecisionInpu
     kind: input.kind,
     proposal: input.proposal as unknown as NonNullable<Json>,
     evidence_ids: input.evidenceIds,
+    merchant_id: input.merchantId,
     reason: input.reason.trim() || null,
     snapshot_date: today,
     snapshot: snap.snapshot as unknown as Json,
     dispute_id: input.disputeId ?? null,
     ai_draft_id: input.aiDraftId ?? null,
-    maker_id: actor.id,
-    maker_name: actor.name,
-    rel: false,
   };
   if (input.id) {
     const existing = await readDecision(db, input.id, actor.workspaceId);
     if (!existing || existing.merchant_id !== input.merchantId) return fail("not_found");
     if (existing.maker_id !== actor.id && !existing.rel) return fail("forbidden");
     if (existing.status !== "Draft" && existing.status !== "Returned") return fail("invalid");
-    const { error } = await supabaseAdmin
-      .from("decisions")
-      .update({ ...values, status: "Draft", checker_id: null, checker_name: null, review_reason: null, decided_at: null, submitted_at: null, created_at: existing.created_at })
-      .eq("id", input.id)
-      .eq("workspace_id", actor.workspaceId);
+    // The view has already moved a seed row's dates to today; the database stores them as they are shown.
+    const { error } = await supabaseAdmin.rpc("commit_decision", {
+      p_actor: actor.id, p_workspace: actor.workspaceId, p_id: input.id,
+      p_values: { ...values, created_at: existing.created_at, previous_snapshot_date: existing.snapshot_date },
+    });
     if (error) return fail("failed", { detail: error.message });
-    await audit(actor, { action: "decision.updated", entity: "decision", entityId: existing.ref, merchantId: input.merchantId, before: { proposal: existing.proposal, snapshot_date: existing.snapshot_date, status: existing.status }, after: { proposal: input.proposal, snapshot_date: today, status: "Draft" }, reason: values.reason });
     return ok({ id: input.id, ref: existing.ref });
   }
-  const ref = await nextRef(actor.workspaceId);
-  const { data, error } = await supabaseAdmin
-    .from("decisions")
-    .insert({ ...values, workspace_id: actor.workspaceId, merchant_id: input.merchantId, ref, status: "Draft" })
-    .select("id")
-    .single();
+  const { data, error } = await supabaseAdmin.rpc("commit_decision", { p_actor: actor.id, p_workspace: actor.workspaceId, p_id: null as unknown as string, p_values: values });
   if (error || !data) return fail("failed", error ? { detail: error.message } : {});
-  await audit(actor, { action: "decision.created", entity: "decision", entityId: ref, merchantId: input.merchantId, after: { status: "Draft", kind: input.kind, proposal: input.proposal }, reason: values.reason });
-  return ok({ id: data.id, ref });
+  return ok(data as { id: string; ref: string });
 }
 
 async function blocksFor(db: Db, actor: Actor, d: DecisionRow, phase: "submit" | "approve", reviewReason?: string): Promise<Block[] | null> {
@@ -180,13 +166,8 @@ export async function submitDecision(db: Db, actor: Actor, id: string): Promise<
     await logBlocked(actor, d, "submit", blocks);
     return fail("blocked", { blocks });
   }
-  const { error } = await supabaseAdmin
-    .from("decisions")
-    .update({ status: "Submitted", maker_id: actor.id, maker_name: actor.name, rel: false, snapshot_date: d.snapshot_date, created_at: d.created_at, submitted_at: new Date().toISOString(), checker_id: null, checker_name: null, review_reason: null, decided_at: null })
-    .eq("id", id)
-    .eq("workspace_id", actor.workspaceId);
+  const { error } = await supabaseAdmin.rpc("commit_submit", { p_actor: actor.id, p_workspace: actor.workspaceId, p_decision: id, p_snapshot_date: d.snapshot_date, p_created_at: d.created_at });
   if (error) return fail("failed", { detail: error.message });
-  await audit(actor, { action: "decision.submitted", entity: "decision", entityId: d.ref, merchantId: d.merchant_id, before: { status: d.status }, after: { status: "Submitted", evidence: d.evidence_ids }, reason: d.reason });
   return ok({ ref: d.ref });
 }
 
@@ -205,11 +186,18 @@ async function reserveEffect(db: Db, actor: Actor, d: DecisionRow): Promise<Json
   if (!snap) throw new Error("merchant not found");
   const effect = proposalEffect(snap.view.inputs, snap.view.payout, proposal, snap.portfolio.thresholds);
   const current = snap.view.reserve;
+  // A reserve still filling up keeps doing so when the new decision only adds a delay or a sales limit.
+  const pending = proposal.kind === "limit" || proposal.kind === "payout_delay" ? Math.max(0, (current?.target_balance ?? 0) - (current?.balance ?? 0)) : 0;
+  const pendingDays = pending > 0 && current?.full_on ? diffDays(current.full_on, todayUtc()) : 0;
+  const cents = (n: number) => Math.round(n * 100) / 100;
   return {
     type: proposal.kind === "rolling" ? "rolling" : proposal.kind === "fixed" ? "fixed" : current?.type ?? "fixed",
     percentage: proposal.kind === "rolling" ? proposal.percentage : current?.percentage ?? 0,
     days_held: proposal.kind === "rolling" ? proposal.daysHeld : current?.days_held ?? 0,
-    balance: Math.round(effect.reserveAfter * 100) / 100,
+    // Approval holds nothing by itself: the balance starts from what is held today and fills up from payouts.
+    balance: cents(reserveOnDay(effect, 0)),
+    target_balance: cents(effect.reserveAfter + pending),
+    build_days: Math.max(pendingDays, Math.min(MAX_BUILD_DAYS, effect.buildDays)),
     payout_delay_days: proposal.kind === "payout_delay" ? proposal.days : current?.payout_delay_days ?? 0,
     monthly_sales_limit: proposal.kind === "limit" ? proposal.monthlySalesLimit : current?.monthly_sales_limit ?? null,
   };
@@ -250,22 +238,10 @@ export async function addEvidence(db: Db, actor: Actor, input: { disputeId: stri
     storedDate = addDays(input.datedOn, -diffDays(todayUtc(), ws.anchor_date));
   }
   if (input.datedOn > addDays(todayUtc(), 1)) return fail("invalid");
-  const { data: last, error: lastError } = await supabaseAdmin.from("evidence").select("ref").eq("workspace_id", actor.workspaceId).order("ref", { ascending: false }).limit(1);
-  if (lastError) return fail("failed", { detail: lastError.message });
-  const ref = `EV-${String(Number((last?.[0]?.ref ?? "EV-0000").slice(3)) + 1).padStart(4, "0")}`;
-  const { error } = await supabaseAdmin.from("evidence").insert({
-    id: crypto.randomUUID(),
-    workspace_id: actor.workspaceId,
-    merchant_id: dispute.merchant_id,
-    dispute_id: dispute.id,
-    ref,
-    type: input.type,
-    dated_on: storedDate,
-    rel: dispute.rel,
-    text: input.text.trim(),
+  const { data: ref, error } = await supabaseAdmin.rpc("commit_evidence", {
+    p_actor: actor.id, p_workspace: actor.workspaceId, p_dispute: dispute.id, p_type: input.type, p_stored_date: storedDate, p_shown_date: input.datedOn, p_text: input.text.trim(),
   });
-  if (error) return fail("failed", { detail: error.message });
-  await audit(actor, { action: "dispute.evidence_added", entity: "dispute", entityId: dispute.ref, merchantId: dispute.merchant_id, after: { evidence: ref, type: input.type, dated_on: input.datedOn } });
+  if (error || !ref) return fail("failed", error ? { detail: error.message } : {});
   return ok({ ref });
 }
 
@@ -274,18 +250,23 @@ export async function markDisputeSent(db: Db, actor: Actor, disputeId: string): 
   const { data: dispute, error: readError } = await db.from("disputes").select("id, merchant_id, ref, status, workspace_id").eq("id", disputeId).maybeSingle();
   if (readError || !dispute || dispute.workspace_id !== actor.workspaceId) return fail("not_found");
   if (dispute.status !== "ready_to_send") return fail("invalid");
-  const { error } = await supabaseAdmin.from("disputes").update({ status: "sent", sent_at: new Date().toISOString(), sent_by_name: actor.name }).eq("id", disputeId);
+  const { error } = await supabaseAdmin.rpc("commit_dispute_sent", { p_actor: actor.id, p_workspace: actor.workspaceId, p_dispute: disputeId });
   if (error) return fail("failed", { detail: error.message });
-  await audit(actor, { action: "dispute.sent", entity: "dispute", entityId: dispute.ref, merchantId: dispute.merchant_id, before: { status: "ready_to_send" }, after: { status: "sent" } });
   return ok({ ref: dispute.ref });
 }
 
-export async function updateSetting(db: Db, actor: Actor, key: string, value: number, reason: string): Promise<Result<null>> {
-  if (actor.role !== "owner") return fail("forbidden");
-  const { data: current, error: readError } = await db.from("settings").select("value").eq("workspace_id", actor.workspaceId).eq("key", key).maybeSingle();
-  if (readError || !current) return fail("not_found");
-  const { error } = await supabaseAdmin.from("settings").update({ value, checked_on: todayUtc(), rel: false }).eq("workspace_id", actor.workspaceId).eq("key", key);
-  if (error) return fail("failed", { detail: error.message });
-  await audit(actor, { action: "setting.changed", entity: "setting", entityId: key, before: { value: Number(current.value) }, after: { value }, reason });
+/** Thresholds follow the same four-eyes rule as decisions: this only proposes the change. */
+export async function proposeSetting(actor: Actor, key: string, value: number, reason: string): Promise<Result<null>> {
+  if (!canReview(actor)) return fail("forbidden");
+  const { error } = await supabaseAdmin.rpc("propose_setting", { p_actor: actor.id, p_workspace: actor.workspaceId, p_key: key, p_value: value, p_reason: reason.trim() });
+  if (error) return fail(error.code === "23505" ? "pending" : error.message.includes("unchanged") ? "invalid" : "failed", { detail: error.message });
+  return ok(null);
+}
+
+export async function reviewSetting(actor: Actor, id: string, approve: boolean, reason: string): Promise<Result<null>> {
+  if (!canReview(actor)) return fail("forbidden");
+  const { error } = await supabaseAdmin.rpc("review_setting", { p_actor: actor.id, p_workspace: actor.workspaceId, p_change: id, p_approve: approve, p_reason: reason.trim() });
+  if (error?.message.includes("same_person")) return fail("blocked", { blocks: [{ code: "same_person", detail: {} }] });
+  if (error) return fail(error.message.includes("changed_since") ? "invalid" : "failed", { detail: error.message });
   return ok(null);
 }

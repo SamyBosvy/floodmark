@@ -66,7 +66,7 @@ limit 60`,
 ),
 disp as (
   select merchant_id,
-    sum(amount) filter (where opened_on >= current_date - 90) as dispute_value_90,
+    sum(amount) filter (where type = 'dispute' and opened_on >= current_date - 90) as dispute_value_90,
     count(*) filter (where outcome = 'won') as won,
     count(*) filter (where outcome = 'lost') as lost
   from v_disputes
@@ -79,7 +79,7 @@ portfolio as (
 exposure as (
   select m.name,
     coalesce(s.avg_daily_online * s.share_later * s.days_to_delivery, 0)
-      + coalesce(d.dispute_value_90, 0) * (1 - coalesce(d.won::numeric / nullif(d.won + d.lost, 0), p.win_rate, 0))
+      + coalesce(d.dispute_value_90, 0) * (1 - coalesce(case when d.won + d.lost >= 10 then d.won::numeric / (d.won + d.lost) end, p.win_rate, 0))
       + coalesce(s.refunds_30, 0)
       + m.negative_balance as ead,
     coalesce(r.balance, 0) as reserve
@@ -87,7 +87,7 @@ exposure as (
   cross join portfolio p
   left join sales s on s.merchant_id = m.id
   left join disp d on d.merchant_id = m.id
-  left join reserves r on r.merchant_id = m.id
+  left join v_reserves r on r.merchant_id = m.id
   where m.workspace_id = :workspace and m.status = 'active'
 )
 select name as merchant, round(ead) as exposure_eur, round(reserve) as reserve_eur,

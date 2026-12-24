@@ -12,6 +12,7 @@ import type {
   MetricsRow,
   ReserveRow,
   ScoreRow,
+  SettingChangeRow,
   SettingRow,
 } from "./types";
 
@@ -37,7 +38,7 @@ export async function loadPortfolio(db: Db, workspaceId: string): Promise<Portfo
   const [merchants, metrics, reserves, scores, settings] = await Promise.all([
     db.from("v_merchants").select("*").eq("workspace_id", workspaceId).order("name"),
     db.rpc("merchant_metrics", { p_ws: workspaceId }),
-    db.from("reserves").select("*").eq("workspace_id", workspaceId),
+    db.from("v_reserves").select("*").eq("workspace_id", workspaceId),
     db.from("v_score_results").select("*").eq("workspace_id", workspaceId).order("id"),
     db.from("v_settings").select("*").eq("workspace_id", workspaceId),
   ]);
@@ -74,6 +75,10 @@ export function loadAudit(db: Db, workspaceId: string): Promise<AuditRow[]> {
   return fetchAll<AuditRow>((from, to) =>
     db.from("v_audit_events").select("*").eq("workspace_id", workspaceId).order("at", { ascending: false }).order("id", { ascending: false }).range(from, to),
   );
+}
+/** Threshold changes waiting for a second person. */
+export async function loadSettingChanges(db: Db, workspaceId: string): Promise<SettingChangeRow[]> {
+  return unwrap<SettingChangeRow[]>(await db.from("v_setting_changes").select("*").eq("workspace_id", workspaceId).eq("status", "Submitted").order("created_at"));
 }
 export function loadDaily(db: Db, merchantId: string, fromDay: string): Promise<DailyRow[]> {
   return fetchAll<DailyRow>((from, to) =>

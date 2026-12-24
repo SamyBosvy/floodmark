@@ -117,9 +117,9 @@ describe("Acceptance 7: small merchant, 40 events at 2%", () => {
     const row = monitorRow({
       visaFraudReports: 10,
       visaDisputes: 30,
-      onlinePaymentsThisMonth: 2000,
+      visaPaymentsThisMonth: 2000,
       mcChargebacksThisMonth: 0,
-      cardTransactionsLastMonth: 2500,
+      mcTransactionsLastMonth: 2500,
       daysElapsed: 20,
       daysInMonth: 30,
     });

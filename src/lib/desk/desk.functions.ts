@@ -106,10 +106,15 @@ export const markDisputeSentFn = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ disputeId: uuid }).parse(d))
   .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).markDisputeSent(context.supabase, a, data.disputeId)));
 
-export const updateSettingFn = createServerFn({ method: "POST" })
+export const proposeSettingFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ key: z.string().regex(/^[a-z0-9_]+$/).max(60), value: z.number().min(0).max(1_000_000), reason: z.string().min(3).max(500) }).parse(d))
-  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).updateSetting(context.supabase, a, data.key, data.value, data.reason)));
+  .inputValidator((d) => z.object({ key: z.string().regex(/^[a-z0-9_]+$/).max(60), value: z.number().min(0).max(1_000_000), reason: z.string().trim().min(3).max(500) }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).proposeSetting(a, data.key, data.value, data.reason)));
+
+export const reviewSettingFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: uuid, approve: z.boolean(), reason: z.string().trim().min(3).max(500) }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).reviewSetting(a, data.id, data.approve, data.reason)));
 
 export const generateDraftFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

@@ -5,6 +5,7 @@ import {
   monitorRow,
   portfolioLevel,
   portfolioTotals,
+  MIN_DECIDED_FOR_OWN_WIN_RATE,
   thresholdsFromSettings,
   visaRatio,
   type Band,
@@ -65,7 +66,7 @@ const EMPTY_METRICS: Omit<MetricsRow, "merchant_id"> = {
   sales_30: 0, refunds_30: 0, sales_14: 0, sales_prior_30: 0, online_count_prior_60: 0, online_count_mtd: 0, online_sales_mtd: 0,
   card_count_last_month: 0, online_count_12m: 0, failed_peak: 0, failed_peak_day: null, failed_avg_30: 0, dispute_value_90: 0,
   disputes_won: 0, disputes_lost: 0, disputes_30: 0, disputes_prior_60: 0, visa_fraud_mtd: 0, visa_disputes_mtd: 0, mc_chargebacks_mtd: 0,
-  fraud_value_mtd: 0, disputes_12m: 0, open_disputes: 0, last_day: null, last_loaded_at: null,
+  fraud_value_mtd: 0, disputes_12m: 0, open_disputes: 0, visa_online_mtd: 0, mc_payments_last_month: 0, last_day: null, last_loaded_at: null,
 };
 
 /** The month the monitor reads: the month of the latest data day (yesterday). */
@@ -108,7 +109,7 @@ export function buildPortfolio(raw: PortfolioRaw): Portfolio {
     const score = scoreHistory[0] ?? null;
     const band: Band = score?.override_band ?? score?.band ?? "C";
     const decided = metrics.disputes_won + metrics.disputes_lost;
-    const winRateOwn = decided > 0;
+    const winRateOwn = decided >= MIN_DECIDED_FOR_OWN_WIN_RATE;
     const winRate = winRateOwn ? metrics.disputes_won / decided : winRatePortfolio;
     const inputs: ExposureInputs = {
       avgDailyOnlineSales30: metrics.online_sales_30 / 30,
@@ -128,9 +129,9 @@ export function buildPortfolio(raw: PortfolioRaw): Portfolio {
       {
         visaFraudReports: metrics.visa_fraud_mtd,
         visaDisputes: metrics.visa_disputes_mtd,
-        onlinePaymentsThisMonth: metrics.online_count_mtd,
+        visaPaymentsThisMonth: metrics.visa_online_mtd,
         mcChargebacksThisMonth: metrics.mc_chargebacks_mtd,
-        cardTransactionsLastMonth: metrics.card_count_last_month,
+        mcTransactionsLastMonth: metrics.mc_payments_last_month,
         daysElapsed: month.daysElapsed,
         daysInMonth: month.daysInMonth,
       },
@@ -167,7 +168,7 @@ export function buildPortfolio(raw: PortfolioRaw): Portfolio {
   });
   const active = merchants.filter((v) => v.m.status === "active");
   const events = active.reduce((s, v) => s + v.monitor.visaEvents, 0);
-  const payments = active.reduce((s, v) => s + v.metrics.online_count_mtd, 0);
+  const payments = active.reduce((s, v) => s + v.metrics.visa_online_mtd, 0);
   const ratio = visaRatio(events, 0, payments);
   let lastLoadedAt: string | null = null;
   for (const v of active) {

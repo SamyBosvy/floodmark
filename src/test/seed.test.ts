@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { generate, metricsAt } from "../../scripts/seed/generate";
-import { computeExposure } from "@/lib/risk";
+import { draftSources } from "@/lib/desk/figures";
+import { DEFAULT_THRESHOLDS, SOURCE_FIELDS, analyseDraft, computeExposure } from "@/lib/risk";
 
 const seed = generate("2026-12-22");
 const fjordIndex = seed.merchants.findIndex((m) => m.key === "fjord");
@@ -80,6 +81,47 @@ describe("seed data", () => {
     expect(new Set(past.map((d) => d.status))).toEqual(new Set(["Approved", "Returned", "Rejected"]));
     expect(past.every((d) => d.checker && d.checker.key !== d.maker.key && d.reviewReason)).toBe(true);
     for (const d of past) expect(seed.audit.filter((a) => a.entityRef === `DEC-${String(d.n).padStart(4, "0")}`).length).toBeGreaterThanOrEqual(3);
+  });
+  it("what was approved is what is in force today", () => {
+    const approved = seed.decisions.filter((d) => d.status === "Approved");
+    expect(approved).toHaveLength(9);
+    for (const d of approved) {
+      const p = d.proposal as { type?: string; amount?: number; percentage?: number; daysHeld?: number; days?: number };
+      const now = seed.reserves.find((r) => r.merchant === d.merchant);
+      if (d.kind === "close_account") expect(seed.merchants[d.merchant]?.status).toBe("closed");
+      else if (p.type === "fixed") expect(now).toMatchObject({ type: "fixed", balance: p.amount });
+      else if (p.type === "rolling") expect(now).toMatchObject({ type: "rolling", percentage: p.percentage, daysHeld: p.daysHeld });
+      else expect(now?.payoutDelayDays).toBe(p.days);
+    }
+  });
+  it("every refused attempt is the maker's own, and falls between the draft and the approval", () => {
+    const blocked = seed.audit.filter((a) => a.action === "decision.blocked");
+    expect(blocked).toHaveLength(2);
+    for (const b of blocked) {
+      const d = seed.decisions.find((x) => `DEC-${String(x.n).padStart(4, "0")}` === b.entityRef);
+      expect(b.actor.key).toBe(d?.maker.key);
+      expect(b.off).toBeGreaterThanOrEqual(d?.createdOff ?? 0);
+      expect(b.off).toBeLessThan(d?.decidedOff ?? 0);
+    }
+    for (const d of seed.decisions) {
+      const trail = seed.audit.filter((a) => a.entityRef === `DEC-${String(d.n).padStart(4, "0")}`);
+      expect(trail[0]?.action).toBe("decision.created");
+    }
+  });
+  it("splits card payments between Visa and Mastercard in the same share as disputes", () => {
+    const cards = seed.daily.filter((d) => d.channel !== "invoice");
+    const share = cards.reduce((s, d) => s + d.visa, 0) / cards.reduce((s, d) => s + d.count, 0);
+    expect(share).toBeCloseTo(0.58, 2);
+    expect(seed.daily.every((d) => d.visa >= 0 && d.visa <= d.count && (d.channel !== "invoice" || d.visa === 0))).toBe(true);
+  });
+  it("every figure in the Fjord memo is in the source it cites, and no scheme rule cites a brief", () => {
+    const memo = seed.drafts[0]!;
+    const ref = (n: number) => `EV-${String(n).padStart(4, "0")}`;
+    const evidence = seed.evidence.filter((e) => e.merchant === memo.merchant).map((e) => ({ ref: ref(e.n), text: e.text }));
+    const a = analyseDraft(memo.text, new Set(evidence.map((e) => e.ref)), new Set(SOURCE_FIELDS), draftSources(memo, evidence, DEFAULT_THRESHOLDS));
+    expect(a.wrongFigures).toEqual([]);
+    expect(a.ok).toBe(true);
+    for (const s of seed.settings) expect(s.source).toMatch(s.kind === "scheme_rule" ? /https:\/\/\S+$/ : /Northwind/);
   });
   it("the six story merchants are present", () => {
     const names = seed.merchants.filter((m) => m.story).map((m) => m.name);

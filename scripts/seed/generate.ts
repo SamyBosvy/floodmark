@@ -20,8 +20,8 @@ import {
 } from "../../src/lib/risk";
 
 export const SEED = 20260412;
-export const DEMO_WS = "00000000-0000-4000-8000-0000000000d0";
-export const LIVE_WS = "00000000-0000-4000-8000-0000000000a1";
+export const DEMO_WS = "00000000-0000-4000-8000-0000000000d1";
+export const LIVE_WS = "00000000-0000-4000-8000-0000000000a2";
 
 // ---------------------------------------------------------------- random numbers
 function mulberry32(a: number) {
@@ -110,6 +110,8 @@ export interface DailyRow {
   sales: number;
   refunds: number;
   failed: number;
+  /** Payments on Visa cards; the rest are Mastercard. Invoices are paid by bank transfer, so zero. */
+  visa: number;
   shareLater: number;
   days: number;
 }
@@ -147,6 +149,7 @@ export interface ReserveRow {
   percentage: number;
   daysHeld: number;
   balance: number;
+  payoutDelayDays?: number;
 }
 export interface DecisionRow {
   n: number;
@@ -162,6 +165,8 @@ export interface DecisionRow {
   status: "Draft" | "Submitted" | "Approved" | "Returned" | "Rejected";
   reviewReason: string | null;
   createdOff: number;
+  /** Only when it was submitted on a later day than it was drafted. */
+  submittedOff?: number;
   decidedOff: number | null;
   draft: number | null;
 }
@@ -491,6 +496,14 @@ function weekday(iso: string): number {
   return (new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7;
 }
 
+/** The share of disputes on Visa cards is 58% (see makeDisputes), so payments are split the same way. */
+export function visaPayments(day: string, channel: string, count: number): number {
+  if (channel === "invoice") return 0;
+  const n = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.UTC(2000, 0, 1)) / 86400000);
+  // Spreads the rounding evenly, so small merchants are not all rounded the same way.
+  return Math.min(count, Math.floor((count * 58 + ((n * 37 + count * 17 + (channel === "online" ? 50 : 0)) % 100)) / 100));
+}
+
 function makeDaily(specs: MerchantSpec[], anchor: string): DailyRow[] {
   const rows: DailyRow[] = [];
   specs.forEach((m, mi) => {
@@ -535,7 +548,7 @@ function makeDaily(specs: MerchantSpec[], anchor: string): DailyRow[] {
           }
         }
         if (count === 0 && failed === 0) continue;
-        rows.push({ merchant: mi, off, channel, count, sales, refunds, failed, shareLater, days });
+        rows.push({ merchant: mi, off, channel, count, visa: visaPayments(iso, channel, count), sales, refunds, failed, shareLater, days });
       }
     }
   });
@@ -640,14 +653,16 @@ export interface SeedMetrics {
   disputes30: number;
   disputesPrior60: number;
   disputes12m: number;
+  /** Disputes only: a fraud report is a notice, not a chargeback. */
   disputeValue90: number;
+  reportedValue90: number;
   won: number;
   lost: number;
 }
 export function metricsAt(mi: number, daily: DailyRow[], disputes: DisputeRow[], asOf = 0): SeedMetrics {
   const m: SeedMetrics = {
     onlineSales30: 0, shareLater: 0, daysToDelivery: 0, cardSales90: 0, sales30: 0, refunds30: 0, sales14: 0, salesPrior30: 0,
-    onlineCount30: 0, onlineCountPrior60: 0, onlineCount12m: 0, disputes30: 0, disputesPrior60: 0, disputes12m: 0, disputeValue90: 0, won: 0, lost: 0,
+    onlineCount30: 0, onlineCountPrior60: 0, onlineCount12m: 0, disputes30: 0, disputesPrior60: 0, disputes12m: 0, disputeValue90: 0, reportedValue90: 0, won: 0, lost: 0,
   };
   let wShare = 0;
   let wDays = 0;
@@ -683,7 +698,8 @@ export function metricsAt(mi: number, daily: DailyRow[], disputes: DisputeRow[],
     }
     if (age <= 30) m.disputes30 += 1;
     else if (age <= 90) m.disputesPrior60 += 1;
-    if (age <= 90) m.disputeValue90 += d.amount;
+    if (age <= 90) m.reportedValue90 += d.amount;
+    if (age <= 90 && d.type === "dispute") m.disputeValue90 += d.amount;
   }
   return m;
 }
@@ -713,16 +729,21 @@ export interface SeedData {
   decisions: DecisionRow[];
   drafts: DraftRow[];
   audit: AuditRow[];
-  settings: Array<{ key: string; value: number; unit: string; kind: string; source: string; checkedOff: number }>;
+  settings: Array<{ key: string; value: number; unit: string; kind: string; source: string; checkedOff: number; checkedOn: string | null }>;
+  settingChanges: Array<{ key: string; oldValue: number; newValue: number; reason: string; maker: Person; createdOff: number }>;
 }
 
+/** Read on SOURCES_CHECKED. A source ends with the address of the page, which the Settings screen turns into a link. */
+const VAMP = "https://corporate.visa.com/content/dam/VCOM/corporate/visa-perspectives/security-and-trust/documents/visa-acquirer-monitoring-program-fact-sheet-2025.pdf";
+const ECP = "https://www.jpmorgan.com/directdoc/mastercard-excessive-chargeback-program-guide.pdf";
+export const SOURCES_CHECKED = "2026-12-24";
 const SETTING_META: Record<string, { unit: string; kind: "scheme_rule" | "northwind_assumption"; source: string }> = {
-  visa_merchant_ratio: { unit: "pct", kind: "scheme_rule", source: "Visa Acquirer Monitoring Program, merchant ratio threshold (public summary, as given in the project brief)" },
-  visa_min_events: { unit: "num", kind: "scheme_rule", source: "Visa Acquirer Monitoring Program, minimum monthly fraud reports and disputes (public summary, as given in the project brief)" },
-  visa_portfolio_line_1: { unit: "pct", kind: "scheme_rule", source: "Visa Acquirer Monitoring Program, acquirer portfolio line 'above standard' (as given in the project brief)" },
-  visa_portfolio_line_2: { unit: "pct", kind: "scheme_rule", source: "Visa Acquirer Monitoring Program, acquirer portfolio line 'excessive' (as given in the project brief)" },
-  mc_ratio: { unit: "pct", kind: "scheme_rule", source: "Mastercard Excessive Chargeback Program, chargeback-to-transaction ratio (as given in the project brief)" },
-  mc_min_chargebacks: { unit: "num", kind: "scheme_rule", source: "Mastercard Excessive Chargeback Program, minimum monthly chargebacks (as given in the project brief)" },
+  visa_merchant_ratio: { unit: "pct", kind: "scheme_rule", source: `Visa Acquirer Monitoring Program fact sheet: "excessive" merchants in the EU from 1 April 2026. ${VAMP}` },
+  visa_min_events: { unit: "num", kind: "scheme_rule", source: `Visa Acquirer Monitoring Program fact sheet: minimum fraud reports and disputes in a month, for merchants and for acquirers. ${VAMP}` },
+  visa_portfolio_line_1: { unit: "pct", kind: "scheme_rule", source: `Visa Acquirer Monitoring Program fact sheet: acquirer portfolio "above standard". ${VAMP}` },
+  visa_portfolio_line_2: { unit: "pct", kind: "scheme_rule", source: `Visa Acquirer Monitoring Program fact sheet: acquirer portfolio "excessive". ${VAMP}` },
+  mc_ratio: { unit: "pct", kind: "scheme_rule", source: `Mastercard Excessive Chargeback Program, first tier, as published by J.P. Morgan for its merchants. ${ECP}` },
+  mc_min_chargebacks: { unit: "num", kind: "scheme_rule", source: `Mastercard Excessive Chargeback Program, first tier, as published by J.P. Morgan for its merchants. ${ECP}` },
 };
 function makeSettings() {
   const keys = Object.keys(SETTING_KEYS);
@@ -746,10 +767,15 @@ function makeSettings() {
       unit,
       kind: meta?.kind ?? "northwind_assumption",
       source: meta?.source ?? "Northwind Payments risk policy (fictional)",
-      checkedOff: meta ? -19 : -47,
+      checkedOff: -47,
+      checkedOn: meta ? SOURCES_CHECKED : null,
     };
   });
 }
+
+/** Past decisions with a refused attempt in their trail. */
+const STALE_ATTEMPT = 7;
+const SELF_APPROVAL = 11;
 
 export function generate(anchor: string): SeedData {
   const merchants = makeCatalogue();
@@ -785,7 +811,7 @@ export function generate(anchor: string): SeedData {
   const reserves: ReserveRow[] = [];
   const eadOf = (mi: number) => {
     const x = metricsAt(mi, daily, disputes, 0);
-    return (x.onlineSales30 / 30) * x.shareLater * x.daysToDelivery + x.disputeValue90 * 0.6 + x.refunds30 + (merchants[mi]?.negativeBalance ?? 0);
+    return (x.onlineSales30 / 30) * x.shareLater * x.daysToDelivery + x.reportedValue90 * 0.6 + x.refunds30 + (merchants[mi]?.negativeBalance ?? 0);
   };
   merchants.forEach((m, mi) => {
     if (m.status !== "active" || m.story) return;
@@ -824,16 +850,32 @@ export function generate(anchor: string): SeedData {
   };
   const reviewReasons: Record<string, string[]> = {
     Approved: ["Figures checked against the sales feed; the reserve matches the band target.", "Agreed. The exposure calculation is current and the reason is specific."],
-    Returned: ["The snapshot predates the merchant's largest sales week. Refresh the figures and resubmit.", "Evidence EV reference missing for the delivery times; add it and resubmit."],
+    Returned: ["The snapshot predates the merchant's largest sales week. Refresh the figures and resubmit.", "The evidence ID for the delivery times is missing. Add it and resubmit."],
     Rejected: ["The exposure is already covered by the reserve held. No change needed.", "The merchant shipped the backlog last week; the case no longer stands."],
+  };
+  // What was approved is what is in force today.
+  const applyTerms = (mi: number, p: Record<string, unknown>, since: number) => {
+    const at = reserves.findIndex((x) => x.merchant === mi);
+    const now: ReserveRow = reserves[at] ?? { merchant: mi, type: "fixed", percentage: 0, daysHeld: 0, balance: 0 };
+    const last30 = daily.filter((x) => x.merchant === mi && x.channel !== "invoice" && x.off >= -30);
+    const sales = last30.reduce((s, x) => s + x.sales, 0) / 30;
+    const payout = Math.max(0, sales - last30.reduce((s, x) => s + x.refunds, 0) / 30);
+    const next: ReserveRow | null =
+      p["type"] === "fixed" ? { ...now, type: "fixed", percentage: 0, daysHeld: 0, balance: p["amount"] as number }
+      : p["type"] === "rolling" ? { ...now, type: "rolling", percentage: p["percentage"] as number, daysHeld: p["daysHeld"] as number, balance: round2(sales * (p["percentage"] as number) * Math.min(-since, p["daysHeld"] as number)) }
+      : typeof p["days"] === "number" ? { ...now, balance: round2(now.balance + payout * p["days"]), payoutDelayDays: p["days"] }
+      : null;
+    if (!next) return;
+    if (at >= 0) reserves[at] = next;
+    else reserves.push(next);
   };
   outcomes.forEach((status, k) => {
     const n = k + 1;
-    const target = riskier[(k * 7) % riskier.length];
-    if (!target) throw new Error("no merchant for decision");
-    const mi = target.i;
     const kind = kinds[k % kinds.length] as string;
     const createdOff = -150 + k * 9 + intBetween(d, 0, 3);
+    // An approved closure is about a merchant that did stop trading within days of it.
+    const mi = kind === "close_account" ? merchants.findIndex((m) => m.status === "closed" && m.endOffset > createdOff && m.endOffset <= createdOff + 10) : (riskier[(k * 7) % riskier.length]?.i ?? -1);
+    if (mi < 0) throw new Error("no merchant for decision");
     const ead = Math.max(2000, eadOf(mi));
     const amount = Math.round((ead * DEFAULT_THRESHOLDS.coverage[bandNow[mi] as Band]) / 100) * 100 || 1500;
     const proposal: Record<string, unknown> =
@@ -842,28 +884,35 @@ export function generate(anchor: string): SeedData {
       : kind === "payout_delay" ? { days: pick(d, [3, 5, 7]) }
       : { action: "close_account" };
     const ev = addEvidence(mi, "sales_feed_snapshot", createdOff - 1, `Sales feed snapshot used for ${ref(n)}: 30-day online sales, share delivered later and days to delivery.`);
-    const maker = k % 4 === 3 ? PEOPLE.analyst2 : PEOPLE.analyst;
-    const checker = k % 5 === 4 ? PEOPLE.owner : PEOPLE.lead;
+    const maker = n === SELF_APPROVAL ? PEOPLE.lead : k % 4 === 3 ? PEOPLE.analyst2 : PEOPLE.analyst;
+    const checker = k % 5 === 4 || n === SELF_APPROVAL ? PEOPLE.owner : PEOPLE.lead;
     const reason = pick(d, makerReasons[kind] ?? [""]);
     const reviewReason = pick(d, reviewReasons[status] ?? [""]);
-    decisions.push({ n, merchant: mi, kind, proposal, evidence: [ev], snapshotOff: createdOff - 1, snapshot: null, reason, maker, checker, status, reviewReason, createdOff, decidedOff: createdOff + 1, draft: null });
+    // One draft waited eight days, was refused for its old data, then refreshed and submitted.
+    const draftedOff = n === STALE_ATTEMPT ? createdOff - 8 : createdOff;
+    decisions.push({ n, merchant: mi, kind, proposal, evidence: [ev], snapshotOff: createdOff - 1, snapshot: null, reason, maker, checker, status, reviewReason, createdOff: draftedOff, submittedOff: createdOff, decidedOff: createdOff + 1, draft: null });
     audit.push(
-      { off: createdOff, time: "09:12", actor: maker, action: "decision.created", entity: "decision", entityRef: ref(n), merchant: mi, before: null, after: { status: "Draft", kind, proposal }, reason },
+      { off: draftedOff, time: "09:12", actor: maker, action: "decision.created", entity: "decision", entityRef: ref(n), merchant: mi, before: null, after: { status: "Draft", kind, proposal }, reason },
       { off: createdOff, time: "09:40", actor: maker, action: "decision.submitted", entity: "decision", entityRef: ref(n), merchant: mi, before: { status: "Draft" }, after: { status: "Submitted", evidence: [evRef(ev)] }, reason },
       { off: createdOff + 1, time: "14:05", actor: checker, action: `decision.${status.toLowerCase()}`, entity: "decision", entityRef: ref(n), merchant: mi, before: { status: "Submitted" }, after: { status }, reason: reviewReason },
     );
-    if (status === "Approved" && kind === "reserve" && !reserves.some((x) => x.merchant === mi)) {
-      reserves.push({ merchant: mi, type: "fixed", percentage: 0, daysHeld: 0, balance: amount });
+    if (n === STALE_ATTEMPT) {
+      audit.push(
+        { off: createdOff, time: "09:21", actor: maker, action: "decision.blocked", entity: "decision", entityRef: ref(n), merchant: mi, before: { status: "Draft" }, after: { attempted: "submit", blocks: ["stale_snapshot"], detail: [{ age: 9, max: DEFAULT_THRESHOLDS.snapshotMaxAgeDays }] }, reason: "Submission refused: the data snapshot was 9 days old." },
+        { off: createdOff, time: "09:33", actor: maker, action: "decision.updated", entity: "decision", entityRef: ref(n), merchant: mi, before: { status: "Draft", snapshot_age_days: 9 }, after: { status: "Draft", snapshot_age_days: 1, proposal }, reason },
+      );
     }
+    if (n === SELF_APPROVAL) {
+      audit.push({ off: createdOff, time: "11:20", actor: maker, action: "decision.blocked", entity: "decision", entityRef: ref(n), merchant: mi, before: { status: "Submitted" }, after: { attempted: "approve", blocks: ["same_person"], detail: [{}] }, reason: "Approval refused: maker and checker were the same person." });
+    }
+    if (status === "Approved") applyTerms(mi, proposal, createdOff + 1);
   });
-  // Blocked attempts and other trail entries from the past.
-  const blockTarget = riskier[3]?.i ?? 0;
+  // Threshold changes need two people: one already in force, one waiting for a second person.
+  const settingChanges: SeedData["settingChanges"] = [{ key: "nw_min_events", oldValue: 3, newValue: 5, reason: "At three events, one bad week flags a merchant with no pattern behind it. Five keeps the early warning and cuts the noise.", maker: PEOPLE.owner, createdOff: -1 }];
   audit.push(
-    { off: -96, time: "16:48", actor: PEOPLE.analyst2, action: "decision.blocked", entity: "decision", entityRef: ref(7), merchant: decisions[6]?.merchant ?? null, before: { status: "Draft" }, after: { blocks: ["stale_snapshot"], age: 9 }, reason: "Submission refused: the data snapshot was 9 days old." },
-    { off: -61, time: "11:20", actor: PEOPLE.lead, action: "decision.blocked", entity: "decision", entityRef: ref(11), merchant: decisions[10]?.merchant ?? null, before: { status: "Submitted" }, after: { blocks: ["same_person"] }, reason: "Approval refused: maker and checker were the same person." },
-    { off: -40, time: "10:02", actor: PEOPLE.owner, action: "setting.changed", entity: "setting", entityRef: "nw_act", merchant: null, before: { value: 0.01 }, after: { value: 0.009 }, reason: "Act earlier: two merchants crossed 1% before a reserve was agreed." },
-    { off: -33, time: "15:31", actor: PEOPLE.analyst, action: "score.override_proposed", entity: "score", entityRef: merchants[blockTarget]?.name ?? "", merchant: blockTarget, before: { band: bandNow[blockTarget] }, after: { band: "D" }, reason: "Supplier insolvency notice received; the points table does not see it yet." },
-    { off: -32, time: "09:15", actor: PEOPLE.lead, action: "score.override_approved", entity: "score", entityRef: merchants[blockTarget]?.name ?? "", merchant: blockTarget, before: { band: bandNow[blockTarget] }, after: { band: "D" }, reason: "Notice verified against the public register." },
+    { off: -41, time: "16:30", actor: PEOPLE.owner, action: "setting.proposed", entity: "setting", entityRef: "nw_act", merchant: null, before: { value: 0.01 }, after: { value: 0.009 }, reason: "Act earlier: two merchants crossed 1% before a reserve was agreed." },
+    { off: -40, time: "10:02", actor: PEOPLE.lead, action: "setting.approved", entity: "setting", entityRef: "nw_act", merchant: null, before: { value: 0.01 }, after: { value: 0.009 }, reason: "Checked against the last six months: it would have warned us three weeks earlier." },
+    ...settingChanges.map((c) => ({ off: c.createdOff, time: "17:10", actor: c.maker, action: "setting.proposed", entity: "setting", entityRef: c.key, merchant: null, before: { value: c.oldValue }, after: { value: c.newValue }, reason: c.reason })),
   );
 
   // Fjord Getaways: the stale AI draft and the draft decision built on it.
@@ -912,5 +961,5 @@ export function generate(anchor: string): SeedData {
   addEvidence(idx("kinoa"), "support_export", -3, "Support inbox export: 31 messages this month containing the words \"I cancelled\".");
   audit.sort((a, b) => a.off - b.off || a.time.localeCompare(b.time));
 
-  return { anchor, merchants, daily, disputes, evidence, scores, reserves, decisions, drafts, audit, settings: makeSettings() };
+  return { anchor, merchants, daily, disputes, evidence, scores, reserves, decisions, drafts, audit, settings: makeSettings(), settingChanges };
 }

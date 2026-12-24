@@ -941,6 +941,44 @@ export type Database = {
           },
         ]
       }
+      v_reserves: {
+        Row: {
+          balance: number | null
+          days_held: number | null
+          full_on: string | null
+          id: string | null
+          merchant_id: string | null
+          monthly_sales_limit: number | null
+          payout_delay_days: number | null
+          percentage: number | null
+          target_balance: number | null
+          type: string | null
+          updated_at: string | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      v_setting_changes: {
+        Row: {
+          checker_id: string | null
+          checker_name: string | null
+          created_at: string | null
+          decided_at: string | null
+          id: string | null
+          key: string | null
+          maker_id: string | null
+          maker_name: string | null
+          new_value: number | null
+          old_value: number | null
+          reason: string | null
+          review_reason: string | null
+          status: string | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       v_daily_totals: {
         Row: {
           avg_days_to_delivery: number | null
@@ -1250,6 +1288,26 @@ export type Database = {
         }
         Returns: undefined
       }
+      commit_decision: {
+        Args: { p_actor: string; p_id: string; p_values: Json; p_workspace: string }
+        Returns: Json
+      }
+      commit_dispute_sent: {
+        Args: { p_actor: string; p_dispute: string; p_workspace: string }
+        Returns: string
+      }
+      commit_evidence: {
+        Args: {
+          p_actor: string
+          p_dispute: string
+          p_shown_date: string
+          p_stored_date: string
+          p_text: string
+          p_type: string
+          p_workspace: string
+        }
+        Returns: string
+      }
       commit_review: {
         Args: {
           p_actor: string
@@ -1260,6 +1318,36 @@ export type Database = {
           p_workspace: string
         }
         Returns: string
+      }
+      commit_submit: {
+        Args: {
+          p_actor: string
+          p_created_at: string
+          p_decision: string
+          p_snapshot_date: string
+          p_workspace: string
+        }
+        Returns: string
+      }
+      propose_setting: {
+        Args: {
+          p_actor: string
+          p_key: string
+          p_reason: string
+          p_value: number
+          p_workspace: string
+        }
+        Returns: undefined
+      }
+      review_setting: {
+        Args: {
+          p_actor: string
+          p_approve: boolean
+          p_change: string
+          p_reason: string
+          p_workspace: string
+        }
+        Returns: undefined
       }
       demo_workspace_ids: {
         Args: Record<PropertyKey, never>
@@ -1294,6 +1382,7 @@ export type Database = {
           last_day: string
           last_loaded_at: string
           mc_chargebacks_mtd: number
+          mc_payments_last_month: number
           merchant_id: string
           online_count_12m: number
           online_count_30: number
@@ -1309,6 +1398,7 @@ export type Database = {
           share_later: number
           visa_disputes_mtd: number
           visa_fraud_mtd: number
+          visa_online_mtd: number
         }[]
       }
       q_band_vs_failed: {

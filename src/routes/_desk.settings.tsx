@@ -17,11 +17,11 @@ import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { supabase } from "@/integrations/supabase/client";
-import { logExportFn, updateSettingFn } from "@/lib/desk/desk.functions";
+import { logExportFn, proposeSettingFn, reviewSettingFn } from "@/lib/desk/desk.functions";
 import { fetchAll } from "@/lib/desk/load";
-import { portfolioQuery } from "@/lib/desk/queries";
+import { portfolioQuery, settingChangesQuery } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
-import type { SettingRow } from "@/lib/desk/types";
+import type { SettingChangeRow, SettingRow } from "@/lib/desk/types";
 import { downloadBlob, toCsv } from "@/lib/download";
 
 export const Route = createFileRoute("/_desk/settings")({
@@ -47,11 +47,28 @@ const EXPORT_TABLES = [
   { name: "decisions", scope: "workspace_id", order: "id" },
   { name: "ai_drafts", scope: "workspace_id", order: "id" },
   { name: "audit_events", scope: "workspace_id", order: "id" },
+  { name: "setting_changes", scope: "workspace_id", order: "id" },
   { name: "settings", scope: "workspace_id", order: "key" },
   { name: "profiles", scope: "workspace_id", order: "id" },
   { name: "allowed_emails", scope: null, order: "email" },
   { name: "user_roles", scope: null, order: "id" },
 ] as const;
+
+/** A source may end with the address of the page it was read on. */
+function Source({ text }: { text: string }) {
+  const { t } = useI18n();
+  const [words, url] = text.split(/ (?=https:\/\/\S+$)/);
+  return (
+    <>
+      {words}{" "}
+      {url ? (
+        <a href={url} target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-4">
+          {t("settings.openSource")}
+        </a>
+      ) : null}
+    </>
+  );
+}
 
 function SettingsPage() {
   const desk = useDesk();
@@ -59,16 +76,25 @@ function SettingsPage() {
   const { t, td } = useI18n();
   const f = useFmt();
   const act = useDeskAction();
-  const update = useServerFn(updateSettingFn);
+  const propose = useServerFn(proposeSettingFn);
+  const review = useServerFn(reviewSettingFn);
   const logExport = useServerFn(logExportFn);
   const { data: p } = useSuspenseQuery(portfolioQuery(desk.workspaceId));
+  const { data: changes } = useSuspenseQuery(settingChangesQuery(desk.workspaceId));
   const [editing, setEditing] = useState<SettingRow | null>(null);
   const [value, setValue] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [reviewReason, setReviewReason] = useState<Record<string, string>>({});
   const [exporting, setExporting] = useState<string | null>(null);
 
-  const show = (s: SettingRow) => (s.unit === "pct" ? f.pct(s.value, s.value < 0.1 ? 2 : 0) : s.unit === "days" ? f.days(s.value) : s.unit === "x" ? `${f.num(s.value, 1)}×` : f.num(s.value));
+  const show = (s: SettingRow, value = s.value) => (s.unit === "pct" ? f.pct(value, value < 0.1 ? 2 : 0) : s.unit === "days" ? f.days(value) : s.unit === "x" ? `${f.num(value, 1)}×` : f.num(value));
+  const decide = async (c: SettingChangeRow, approve: boolean) => {
+    setBusy(true);
+    const own = c.maker_id === desk.userId;
+    await act(() => review({ data: { id: c.id, approve, reason: reviewReason[c.id] ?? "" } }), { success: t(approve ? "settings.changeApproved" : "settings.changeRejected"), demoChecks: own ? [{ code: "same_person", detail: {} }] : [] });
+    setBusy(false);
+  };
   const taken = new Set<string>();
   const grouped = GROUPS.map((g) => {
     const rows = p.settings.filter((s) => !taken.has(s.key) && g.match(s)).sort((a, b) => a.key.localeCompare(b.key));
@@ -81,7 +107,7 @@ function SettingsPage() {
     const n = Number(value.replace(",", "."));
     if (!Number.isFinite(n) || n < 0) return void toast.error(t("errors.validation"));
     setBusy(true);
-    const done = await act(() => update({ data: { key: editing.key, value: editing.unit === "pct" ? n / 100 : n, reason } }), { success: t("settings.saved") });
+    const done = await act(() => propose({ data: { key: editing.key, value: editing.unit === "pct" ? n / 100 : n, reason } }), { success: t("settings.saved") });
     setBusy(false);
     if (done !== null) setEditing(null);
   };
@@ -172,7 +198,42 @@ function SettingsPage() {
       </div>
 
       <h2 className="mb-1 mt-8 text-base font-semibold">{t("settings.thresholds")}</h2>
-      {!can.owner ? <p className="mb-3 text-sm text-muted-foreground">{t("settings.ownerOnly")}</p> : null}
+      {!can.review ? <p className="mb-3 text-sm text-muted-foreground">{t("settings.ownerOnly")}</p> : null}
+      {changes.length ? (
+        <Panel className="mb-6" title={t("settings.pendingTitle")} hint={t("settings.pendingHint")}>
+          <ul className="divide-y">
+            {changes.map((c) => {
+              const s = p.settings.find((x) => x.key === c.key);
+              const own = c.maker_id === desk.userId;
+              return (
+                <li key={c.id} className="space-y-2 px-4 py-3 text-sm">
+                  <p className="font-medium">
+                    {td(`settings.key.${c.key}`)}: <span className="num">{s ? `${show(s, c.old_value)} → ${show(s, c.new_value)}` : `${c.old_value} → ${c.new_value}`}</span>
+                  </p>
+                  <p>{c.reason}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {c.maker_name} · {f.dateTime(c.created_at)}
+                  </p>
+                  {own ? <p className="text-xs">{t("block.same_person")}</p> : null}
+                  {can.review && !own ? (
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <Input aria-label={t("decisions.reviewReason")} placeholder={t("decisions.reviewReasonPlaceholder")} value={reviewReason[c.id] ?? ""} onChange={(e) => setReviewReason((r) => ({ ...r, [c.id]: e.target.value }))} maxLength={500} className="tap sm:max-w-md" />
+                      <div className="flex gap-2">
+                        <Button type="button" className="tap" disabled={busy || (reviewReason[c.id] ?? "").trim().length < 3} onClick={() => decide(c, true)}>
+                          {t("decisions.approve")}
+                        </Button>
+                        <Button type="button" variant="outline" className="tap" disabled={busy || (reviewReason[c.id] ?? "").trim().length < 3} onClick={() => decide(c, false)}>
+                          {t("decisions.reject")}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
+      ) : null}
       <div className="space-y-6">
         {grouped
           .filter((g) => g.rows.length > 0)
@@ -187,7 +248,7 @@ function SettingsPage() {
                       <th className="px-4 py-2 font-medium">{t("settings.col.kind")}</th>
                       <th className="px-4 py-2 font-medium">{t("settings.col.source")}</th>
                       <th className="px-4 py-2 font-medium">{t("settings.col.checked")}</th>
-                      {can.owner ? <th className="px-4 py-2" /> : null}
+                      {can.review ? <th className="px-4 py-2" /> : null}
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -199,17 +260,18 @@ function SettingsPage() {
                           <Tag level={s.kind === "scheme_rule" ? "neutral" : "watch"}>{t(s.kind === "scheme_rule" ? "common.schemeRule" : "common.assumption")}</Tag>
                         </td>
                         <td className="max-w-72 px-4 py-2 text-xs text-muted-foreground">
-                          {s.source}
+                          <Source text={s.source} />
                           {s.key.startsWith("pd_") ? <span className="block font-medium text-foreground">{t("common.pdNote")}</span> : null}
                         </td>
                         <td className="num whitespace-nowrap px-4 py-2 text-xs">{f.date(s.checked_on)}</td>
-                        {can.owner ? (
+                        {can.review ? (
                           <td className="px-4 py-1 text-right">
                             <Button
                               type="button"
                               variant="outline"
                               size="sm"
                               className="tap"
+                              disabled={changes.some((c) => c.key === s.key)}
                               onClick={() => {
                                 setEditing(s);
                                 setValue(String(s.unit === "pct" ? Math.round(s.value * 10000) / 100 : s.value));
@@ -253,7 +315,7 @@ function SettingsPage() {
               {t("common.cancel")}
             </Button>
             <Button type="button" className="h-12" disabled={busy || reason.trim().length < 3} onClick={saveSetting}>
-              {t("common.save")}
+              {t("settings.propose")}
             </Button>
           </DialogFooter>
         </DialogContent>

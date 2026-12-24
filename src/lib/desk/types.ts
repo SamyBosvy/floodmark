@@ -5,7 +5,7 @@ import type { Band, DisputeReason, KycTier, LegalForm, Points, Sector } from "@/
 export type Db = SupabaseClient<Database>;
 export type AppRole = "owner" | "risk_analyst" | "risk_lead" | "disputes_specialist" | "viewer";
 export type DemoRole = "risk_analyst" | "risk_lead" | "disputes_specialist" | "auditor";
-export const DEMO_WORKSPACE_ID = "00000000-0000-4000-8000-0000000000d0";
+export const DEMO_WORKSPACE_ID = "00000000-0000-4000-8000-0000000000d1";
 
 export interface MerchantRow {
   id: string;
@@ -56,6 +56,9 @@ export interface MetricsRow {
   fraud_value_mtd: number;
   disputes_12m: number;
   open_disputes: number;
+  /** Visa online payments this month, and Mastercard payments last month: what each scheme divides by. */
+  visa_online_mtd: number;
+  mc_payments_last_month: number;
   last_day: string | null;
   last_loaded_at: string | null;
 }
@@ -69,6 +72,9 @@ export interface ReserveRow {
   payout_delay_days: number;
   monthly_sales_limit: number | null;
   updated_at: string;
+  /** Where the balance is heading, and the day it gets there. Null once it is full. */
+  target_balance?: number | null;
+  full_on?: string | null;
 }
 export interface ScoreRow {
   id: string;
@@ -87,6 +93,17 @@ export interface SettingRow {
   kind: "scheme_rule" | "northwind_assumption";
   source: string;
   checked_on: string;
+}
+export interface SettingChangeRow {
+  id: string;
+  key: string;
+  old_value: number;
+  new_value: number;
+  reason: string;
+  maker_id: string;
+  maker_name: string;
+  status: "Submitted" | "Approved" | "Rejected";
+  created_at: string;
 }
 export interface DailyRow {
   id: number;

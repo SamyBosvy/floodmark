@@ -140,7 +140,7 @@ function MonitorPage() {
                       </Link>
                     </td>
                     <td className="num px-3 py-2 text-right">
-                      {m.visaEvents} <span className="text-muted-foreground">/ {f.num(v.metrics.online_count_mtd)}</span>
+                      {m.visaEvents} <span className="text-muted-foreground">/ {f.num(v.metrics.visa_online_mtd)}</span>
                     </td>
                     <td className="num px-3 py-2 text-right font-medium">{f.pct(m.visaRatio, 2)}</td>
                     <td className="px-3 py-2">

@@ -4,10 +4,10 @@ import type { DisputeReason, Thresholds } from "./types";
 
 export type Level = "safe" | "watch" | "act";
 
-/** Visa ratio = (fraud reports + disputes) / settled online card payments in the month. */
-export function visaRatio(fraudReports: number, disputes: number, settledOnlinePayments: number): number {
-  if (settledOnlinePayments <= 0) return 0;
-  return (fraudReports + disputes) / settledOnlinePayments;
+/** Visa ratio = (fraud reports + disputes) / settled Visa online payments in the month. Mastercard payments never count. */
+export function visaRatio(fraudReports: number, disputes: number, settledVisaPayments: number): number {
+  if (settledVisaPayments <= 0) return 0;
+  return (fraudReports + disputes) / settledVisaPayments;
 }
 
 /** Over Visa's merchant limit only with at least 1,500 counted events AND a ratio of 1.5% or more. */
@@ -15,7 +15,7 @@ export function overVisaMerchantLimit(events: number, ratio: number, t: Threshol
   return events >= t.visaMinEvents && ratio >= t.visaMerchantRatio;
 }
 
-/** Mastercard ratio = this month's chargebacks / last month's transactions. */
+/** Mastercard ratio = this month's Mastercard chargebacks / last month's Mastercard transactions. */
 export function mastercardRatio(chargebacksThisMonth: number, transactionsLastMonth: number): number {
   if (transactionsLastMonth <= 0) return 0;
   return chargebacksThisMonth / transactionsLastMonth;
@@ -52,9 +52,9 @@ export function cardTestingAlert(failedToday: number, avgFailed30: number, t: Th
 export interface MonitorInputs {
   visaFraudReports: number;
   visaDisputes: number;
-  onlinePaymentsThisMonth: number;
+  visaPaymentsThisMonth: number;
   mcChargebacksThisMonth: number;
-  cardTransactionsLastMonth: number;
+  mcTransactionsLastMonth: number;
   daysElapsed: number;
   daysInMonth: number;
 }
@@ -81,11 +81,11 @@ function worstLevel(a: Level, b: Level): Level {
 
 export function monitorRow(i: MonitorInputs, t: Thresholds = DEFAULT_THRESHOLDS): MonitorRow {
   const visaEvents = i.visaFraudReports + i.visaDisputes;
-  const vRatio = visaRatio(i.visaFraudReports, i.visaDisputes, i.onlinePaymentsThisMonth);
+  const vRatio = visaRatio(i.visaFraudReports, i.visaDisputes, i.visaPaymentsThisMonth);
   const projEvents = monthEndProjection(visaEvents, i.daysElapsed, i.daysInMonth);
-  const mRatio = mastercardRatio(i.mcChargebacksThisMonth, i.cardTransactionsLastMonth);
+  const mRatio = mastercardRatio(i.mcChargebacksThisMonth, i.mcTransactionsLastMonth);
   const projCb = monthEndProjection(i.mcChargebacksThisMonth, i.daysElapsed, i.daysInMonth);
-  const projMcRatio = projCb === null ? null : mastercardRatio(projCb, i.cardTransactionsLastMonth);
+  const projMcRatio = projCb === null ? null : mastercardRatio(projCb, i.mcTransactionsLastMonth);
   return {
     visaEvents,
     visaRatio: vRatio,
@@ -180,6 +180,9 @@ export function checkEvidence(
     .map((i) => i.type);
   return { items, missing, datedBeforePayment, canReply: missing.length === 0 && datedBeforePayment.length === 0 };
 }
+
+/** Below this many decided disputes a merchant's own win rate says nothing, so the portfolio rate is used. A Northwind assumption, also used in the SQL library. */
+export const MIN_DECIDED_FOR_OWN_WIN_RATE = 10;
 
 export interface WinRate {
   won: number;

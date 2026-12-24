@@ -1329,6 +1329,18 @@ export type Database = {
         }
         Returns: string
       }
+      portfolio_trend: {
+        Args: { p_ws: string }
+        Returns: {
+          late_days_30: number[]
+          late_sales_30: number[]
+          merchant_id: string
+          online_count_30: number[]
+          online_sales_30: number[]
+          refunds_30: number[]
+          sales_30: number[]
+        }[]
+      }
       propose_setting: {
         Args: {
           p_actor: string

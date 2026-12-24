@@ -29,6 +29,13 @@
       "when": 1798088400000,
       "tag": "0003_networks_reserves_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798101600000,
+      "tag": "0004_portfolio_trend",
+      "breakpoints": true
     }
   ]
 }

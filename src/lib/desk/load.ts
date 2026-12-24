@@ -88,7 +88,7 @@ export function loadDaily(db: Db, merchantId: string, fromDay: string): Promise<
 }
 /** Null when the database does not have the function yet: the trends are then left out. */
 export async function loadPortfolioTrend(db: Db, workspaceId: string): Promise<TrendRow[] | null> {
-  const { data, error } = await db.rpc("portfolio_trend" as "merchant_metrics", { p_ws: workspaceId });
+  const { data, error } = await db.rpc("portfolio_trend", { p_ws: workspaceId });
   if (error?.code === "PGRST202") return null;
   return unwrap<TrendRow[]>({ data, error });
 }

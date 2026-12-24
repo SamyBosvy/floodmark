@@ -52,11 +52,12 @@ function MonitorPage() {
             <p className="text-sm text-muted-foreground">
               {t("monitor.portfolioLines", { line1: f.pct(th.visaPortfolioLine1, 1), line2: f.pct(th.visaPortfolioLine2, 1) })} {t(p.visa.level === "safe" ? "monitor.portfolioBelow" : p.visa.level === "watch" ? "monitor.portfolioBetween" : "monitor.portfolioAbove")} · {t("common.schemeRule")}
             </p>
+            {p.visa.events < th.visaMinEvents ? <p className="text-sm">{t("monitor.portfolioMinimum", { min: f.num(th.visaMinEvents), events: f.num(p.visa.events) })}</p> : null}
           </div>
         </Panel>
         <Panel title={t("monitor.whyTitle")}>
           <p className="px-4 py-4 text-sm leading-relaxed">
-            {t("monitor.why", { minEvents: f.num(th.visaMinEvents), line1: f.pct(th.visaPortfolioLine1, 1), line2: f.pct(th.visaPortfolioLine2, 1), watch: f.pct(th.nwWatch, 2), act: f.pct(th.nwAct, 1), nwMin: th.nwMinEvents })}
+            {t("monitor.why", { events: f.num(p.visa.events), minEvents: f.num(th.visaMinEvents), line1: f.pct(th.visaPortfolioLine1, 1), line2: f.pct(th.visaPortfolioLine2, 1), watch: f.pct(th.nwWatch, 2), act: f.pct(th.nwAct, 1), nwMin: th.nwMinEvents })}
           </p>
         </Panel>
       </div>

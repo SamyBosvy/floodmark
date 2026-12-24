@@ -380,7 +380,8 @@ export const en = {
     portfolioBetween: "Above the first line, below the second.",
     portfolioAbove: "Above both lines.",
     whyTitle: "Why a small merchant matters",
-    why: "Visa only counts a merchant against its 1.5% limit once it has at least {minEvents} fraud reports and disputes in a month. Almost every Northwind merchant is far smaller than that, so none of them will ever trip the merchant limit alone. But every one of their disputes still lands in Northwind's own ratio, which is measured across all merchants together against the {line1} and {line2} lines. Forty disputes on two thousand payments is nothing to Visa at merchant level and a real dent in Northwind's portfolio. That is why Northwind warns earlier, at {watch} and {act}, from only {nwMin} events.",
+    why: "Visa applies its 1.5% merchant limit only from {minEvents} fraud reports and disputes in a month, so almost no Northwind merchant can trip it alone. The {line1} and {line2} lines for Northwind as a whole carry the same {minEvents}-event minimum, and Northwind has {events} this month: today it is too small for either rule to apply. The ratio still matters, because every merchant's events add up. If Northwind grew past the minimum at the same ratio, it would be judged on it, and payment providers report that merchants from 0.5% with only a handful of events are then charged per event. That is why Northwind warns earlier, at {watch} and {act}, from only {nwMin} events.",
+    portfolioMinimum: "Visa applies these lines from {min} events a month. Northwind has {events}, so this is an early reading, not a breach.",
     col: {
       merchant: "Merchant",
       visaEvents: "Visa events",

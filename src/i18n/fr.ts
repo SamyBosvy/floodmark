@@ -382,7 +382,8 @@ export const fr: Dictionary = {
     portfolioBetween: "Au-dessus du premier seuil, sous le second.",
     portfolioAbove: "Au-dessus des deux seuils.",
     whyTitle: "Pourquoi un petit marchand compte",
-    why: "Visa ne compare un marchand à son seuil de 1,5 % qu'à partir de {minEvents} signalements de fraude et litiges dans le mois. Presque tous les marchands de Northwind sont bien plus petits : aucun ne franchira jamais seul le seuil marchand. Mais chacun de leurs litiges entre dans le taux de Northwind, mesuré sur l'ensemble des marchands face aux seuils de {line1} et {line2}. Quarante litiges pour deux mille paiements, ce n'est rien pour Visa au niveau du marchand, et c'est une vraie entaille dans le portefeuille de Northwind. C'est pourquoi Northwind alerte plus tôt, à {watch} et {act}, dès {nwMin} événements.",
+    why: "Visa n'applique son seuil marchand de 1,5 % qu'à partir de {minEvents} signalements de fraude et litiges dans le mois : presque aucun marchand de Northwind ne peut le franchir seul. Les seuils de {line1} et {line2}, pour Northwind dans son ensemble, exigent le même minimum de {minEvents} événements, et Northwind en compte {events} ce mois-ci : elle est aujourd'hui trop petite pour que l'une ou l'autre règle s'applique. Le taux compte quand même, car les événements de tous les marchands s'additionnent. Si Northwind dépassait ce minimum au même taux, elle serait jugée dessus, et des prestataires de paiement indiquent que les marchands à partir de 0,5 %, avec seulement quelques événements, sont alors facturés par événement. C'est pourquoi Northwind alerte plus tôt, à {watch} et {act}, dès {nwMin} événements.",
+    portfolioMinimum: "Visa applique ces seuils à partir de {min} événements par mois. Northwind en compte {events} : c'est une lecture anticipée, pas un dépassement.",
     col: {
       merchant: "Marchand",
       visaEvents: "Événements Visa",

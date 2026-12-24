@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as DeskAccessRouteImport } from './routes/_desk.access'
+import { Route as DeskAttackRouteImport } from './routes/_desk.attack'
 import { Route as DeskAuditRouteImport } from './routes/_desk.audit'
 import { Route as DeskClosuresRouteImport } from './routes/_desk.closures'
 import { Route as DeskCompareRouteImport } from './routes/_desk.compare'
@@ -72,6 +73,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const DeskAccessRoute = DeskAccessRouteImport.update({
   id: '/access',
   path: '/access',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskAttackRoute = DeskAttackRouteImport.update({
+  id: '/attack',
+  path: '/attack',
   getParentRoute: () => DeskRoute,
 } as any)
 const DeskAuditRoute = DeskAuditRouteImport.update({
@@ -198,6 +204,7 @@ export interface FileRoutesByFullPath {
   '/demo': typeof DemoRoute
   '/reset-password': typeof ResetPasswordRoute
   '/access': typeof DeskAccessRoute
+  '/attack': typeof DeskAttackRoute
   '/audit': typeof DeskAuditRoute
   '/closures': typeof DeskClosuresRoute
   '/compare': typeof DeskCompareRoute
@@ -229,6 +236,7 @@ export interface FileRoutesByTo {
   '/demo': typeof DemoRoute
   '/reset-password': typeof ResetPasswordRoute
   '/access': typeof DeskAccessRoute
+  '/attack': typeof DeskAttackRoute
   '/audit': typeof DeskAuditRoute
   '/closures': typeof DeskClosuresRoute
   '/compare': typeof DeskCompareRoute
@@ -262,6 +270,7 @@ export interface FileRoutesById {
   '/demo': typeof DemoRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_desk/access': typeof DeskAccessRoute
+  '/_desk/attack': typeof DeskAttackRoute
   '/_desk/audit': typeof DeskAuditRoute
   '/_desk/closures': typeof DeskClosuresRoute
   '/_desk/compare': typeof DeskCompareRoute
@@ -295,6 +304,7 @@ export interface FileRouteTypes {
     | '/demo'
     | '/reset-password'
     | '/access'
+    | '/attack'
     | '/audit'
     | '/closures'
     | '/compare'
@@ -326,6 +336,7 @@ export interface FileRouteTypes {
     | '/demo'
     | '/reset-password'
     | '/access'
+    | '/attack'
     | '/audit'
     | '/closures'
     | '/compare'
@@ -358,6 +369,7 @@ export interface FileRouteTypes {
     | '/demo'
     | '/reset-password'
     | '/_desk/access'
+    | '/_desk/attack'
     | '/_desk/audit'
     | '/_desk/closures'
     | '/_desk/compare'
@@ -441,6 +453,13 @@ declare module '@tanstack/react-router' {
       path: '/access'
       fullPath: '/access'
       preLoaderRoute: typeof DeskAccessRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/attack': {
+      id: '/_desk/attack'
+      path: '/attack'
+      fullPath: '/attack'
+      preLoaderRoute: typeof DeskAttackRouteImport
       parentRoute: typeof DeskRoute
     }
     '/_desk/audit': {
@@ -609,6 +628,7 @@ declare module '@tanstack/react-router' {
 
 interface DeskRouteChildren {
   DeskAccessRoute: typeof DeskAccessRoute
+  DeskAttackRoute: typeof DeskAttackRoute
   DeskAuditRoute: typeof DeskAuditRoute
   DeskClosuresRoute: typeof DeskClosuresRoute
   DeskCompareRoute: typeof DeskCompareRoute
@@ -636,6 +656,7 @@ interface DeskRouteChildren {
 
 const DeskRouteChildren: DeskRouteChildren = {
   DeskAccessRoute: DeskAccessRoute,
+  DeskAttackRoute: DeskAttackRoute,
   DeskAuditRoute: DeskAuditRoute,
   DeskClosuresRoute: DeskClosuresRoute,
   DeskCompareRoute: DeskCompareRoute,

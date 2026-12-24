@@ -23,6 +23,7 @@ export const PAGES = [
   { to: "/credit", label: "nav.credit", key: "i" },
   { to: "/closures", label: "nav.closures", key: "l" },
   { to: "/monitor", label: "nav.monitor", key: "o" },
+  { to: "/attack", label: "nav.attack", key: "b" },
   { to: "/plans", label: "nav.plans", key: "p" },
   { to: "/quality", label: "nav.quality", key: "u" },
   { to: "/score", label: "nav.score", key: "s" },

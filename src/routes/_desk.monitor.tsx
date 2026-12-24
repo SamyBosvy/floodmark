@@ -101,6 +101,10 @@ function MonthRatios() {
                   {t("monitor.cardTestingRow", { name: v.m.name, failed: f.num(v.cardTesting.failed), day: f.date(v.cardTesting.day), avg: f.num(v.cardTesting.avg, 1), multiple: f.num(v.cardTesting.multiple) })}{" "}
                   <Link to="/drill" search={{ merchant: v.m.id, scenario: "card_testing" }} className="font-medium text-primary underline underline-offset-4">
                     {t("exposure.action.drill")}
+                  </Link>{" "}
+                  ·{" "}
+                  <Link to="/attack" search={{ m: v.m.id }} className="font-medium text-primary underline underline-offset-4">
+                    {t("attack.replay")}
                   </Link>
                 </span>
               </li>

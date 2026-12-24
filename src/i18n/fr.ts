@@ -790,6 +790,8 @@ export const fr: Dictionary = {
     group: { decision: "Décisions", block: "Blocages", ai: "Brouillons IA", setting: "Réglages", access: "Accès", dispute: "Litiges", score: "Dérogations" },
   },
   sql: {
+    copy: "Copier le SQL",
+    highest: "{n} plus élevés",
     title: "Bibliothèque SQL",
     lead: "Cinq requêtes enregistrées, en lecture seule. Chacune montre la question, le SQL et le résultat sur les données du jour.",
     question: "Question",

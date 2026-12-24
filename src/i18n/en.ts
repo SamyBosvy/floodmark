@@ -788,6 +788,8 @@ export const en = {
     group: { decision: "Decisions", block: "Blocks", ai: "AI drafts", setting: "Settings", access: "Access", dispute: "Disputes", score: "Overrides" },
   },
   sql: {
+    copy: "Copy the SQL",
+    highest: "{n} highest",
     title: "SQL library",
     lead: "Five saved read-only queries. Each shows the question, the SQL and the result on today's data.",
     question: "Question",

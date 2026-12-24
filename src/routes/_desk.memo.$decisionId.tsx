@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Printer } from "lucide-react";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, ExposureBar, Logo, Panel } from "@/components/desk/bits";
 import { decisionAgeDays, useProposalText } from "@/components/desk/parts";
 import { useFmt } from "@/hooks/use-fmt";
+import { usePrintAs } from "@/hooks/use-print-as";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { memoFigures } from "@/lib/desk/memo";
@@ -25,37 +26,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <div className="mt-2">{children}</div>
     </section>
   );
-}
-
-/**
- * While the page prints, however that was started: light colours, and the reference as the page title,
- * because the browser names the PDF after it.
- */
-function usePrintAs(name: string) {
-  useEffect(() => {
-    const root = document.documentElement;
-    let undo: (() => void) | null = null;
-    const before = () => {
-      if (undo) return;
-      const title = document.title;
-      const dark = root.classList.contains("dark");
-      document.title = name;
-      root.classList.remove("dark");
-      undo = () => {
-        document.title = title;
-        if (dark) root.classList.add("dark");
-        undo = null;
-      };
-    };
-    const after = () => undo?.();
-    window.addEventListener("beforeprint", before);
-    window.addEventListener("afterprint", after);
-    return () => {
-      after();
-      window.removeEventListener("beforeprint", before);
-      window.removeEventListener("afterprint", after);
-    };
-  }, [name]);
 }
 
 /** One decision on one A4 page: what, why, on which evidence, with what effect, and who proposed and reviewed it. */

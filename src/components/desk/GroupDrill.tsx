@@ -6,10 +6,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import type { Portfolio } from "@/lib/desk/portfolio";
-import { SCENARIOS, runGroupDrill, type Band, type Scenario } from "@/lib/risk";
+import { runGroupDrill, type Band } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 import { BandTag, ExposureBar, Panel } from "./bits";
 import { DrillPicture, useRise } from "./DrillPicture";
+import { Shareable, fileName } from "./ShareDrill";
+import { FIRST_CUSTOM, ScenarioSelect, ShockEditor, shockFor, useCustomShock, useScenarioText, type Choice } from "./Shock";
 
 const BANDS: Band[] = ["A", "B", "C", "D", "E"];
 const SHOWN = 10;
@@ -25,13 +27,15 @@ function useGroups(p: Portfolio) {
 }
 
 /** "What if every travel merchant failed at once?": one run over a sector, a band or the whole portfolio. */
-export function GroupDrill({ p, group, scenario, onChange }: { p: Portfolio; group: string; scenario: Scenario; onChange: (patch: { group?: string; scenario?: string }) => void }) {
+export function GroupDrill({ p, group, scenario, own, onChange }: { p: Portfolio; group: string; scenario: Choice; own: string | undefined; onChange: (patch: { group?: string; scenario?: string; with?: string }) => void }) {
   const { t } = useI18n();
   const f = useFmt();
   const groups = useGroups(p);
   const g = groups.find((x) => x.key === group) ?? groups.find((x) => x.key === "sector:travel") ?? groups[0];
   const { ran, progress, run, reset } = useRise();
   const [all, setAll] = useState(false);
+  const custom = useCustomShock(own, (x) => onChange({ with: x }));
+  const say = useScenarioText(p.thresholds);
   useEffect(() => {
     reset();
     setAll(false);
@@ -40,15 +44,31 @@ export function GroupDrill({ p, group, scenario, onChange }: { p: Portfolio; gro
 
   const [kind, value] = g.key.split(":");
   const members = p.active.filter((v) => (kind === "sector" ? v.m.sector === value : kind === "band" ? v.band === value : true));
-  const r = runGroupDrill(members.map((v) => ({ id: v.m.id, inputs: v.drill })), scenario, p.thresholds);
+  const r = runGroupDrill(members.map((v) => ({ id: v.m.id, inputs: v.drill })), shockFor(scenario, custom.shock, p.thresholds), p.thresholds);
   const view = new Map(members.map((v) => [v.m.id, v]));
   const level = r.ead * progress;
   const three = r.rows.slice(0, 3).reduce((s, x) => s + x.uncovered, 0);
   const noReserve = r.rows.filter((x) => x.reserveHeld <= 0 && x.uncovered > 0).length;
   const max = Math.max(...r.rows.map((x) => x.ead), 1);
 
+  const scenarioName = t(scenario === "fails_today" ? "drill.group.failsToday" : `drill.scenarios.${scenario}`);
+  const report = {
+    file: fileName("Floodmark-drill", g.name, scenario.replaceAll("_", "-")),
+    title: t("drill.share.manyTitle", { name: t("drill.group.option", { name: g.name, n: g.n }) }),
+    lines: [`${scenarioName}. ${say(scenario, custom.shock)}`, t("drill.group.notPooled")],
+    pictures: [{ caption: scenarioName, exposure: r.ead, reserve: r.covered }],
+    figures: [
+      { label: t("drill.uncoveredLoss"), value: f.eur(r.uncovered), strong: r.uncovered > 0 },
+      { label: t("drill.exposure"), value: f.eur(r.ead) },
+      { label: t("drill.group.usable"), value: f.eur(r.covered) },
+      { label: t("drill.group.atTarget"), value: f.eur(r.uncoveredAtTarget) },
+    ],
+    table: { head: [t("common.merchant"), t("term.ead"), t("term.reserve"), t("term.uncovered")], rows: r.rows.slice(0, SHOWN).map((x) => [view.get(x.id)?.m.name ?? "", f.eur(x.ead), f.eur(x.reserveHeld), f.eur(x.uncovered)]) },
+    foot: `${r.rows.length > SHOWN ? `${t("common.showing", { n: SHOWN, total: r.rows.length })}. ` : ""}${t("drill.share.foot", { date: f.date(p.today) })}`,
+  };
+
   return (
-    <>
+    <Shareable report={report} ready={ran && progress >= 1}>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
         <div className="space-y-1.5">
           <Label htmlFor="drill-group">{t("drill.group.who")}</Label>
@@ -65,27 +85,14 @@ export function GroupDrill({ p, group, scenario, onChange }: { p: Portfolio; gro
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="drill-group-scenario">{t("drill.scenario")}</Label>
-          <Select value={scenario} onValueChange={(s) => onChange({ scenario: s })}>
-            <SelectTrigger id="drill-group-scenario" className="tap bg-card">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SCENARIOS.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {t(s === "fails_today" ? "drill.group.failsToday" : `drill.scenarios.${s}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <ScenarioSelect id="drill-group-scenario" label={t("drill.scenario")} value={scenario} failsLabel={t("drill.group.failsToday")} onChange={(c) => onChange({ scenario: c, ...(c === "custom" && !own ? { with: FIRST_CUSTOM } : {}) })} />
         <Button type="button" onClick={run} className="h-12 px-6 text-base">
           {t(ran ? "drill.rerun" : "drill.run")}
         </Button>
       </div>
+      {scenario === "custom" ? <ShockEditor shock={custom.shock} onMove={custom.move} onCommit={custom.commit} /> : null}
       <p className="mt-2 text-sm text-muted-foreground">
-        {t(`drill.scenarioHelp.${scenario}`, { days: p.thresholds.drillDeliveryStopDays, share: f.pct(p.thresholds.drillCardTestingShare), pct: f.pct(p.thresholds.drillHolidayMultiplier - 1) })} {t("drill.group.notPooled")}
+        {say(scenario, custom.shock)} {t("drill.group.notPooled")}
       </p>
 
       <section className="mt-5 border bg-card" aria-label={t("drill.title")}>
@@ -141,7 +148,7 @@ export function GroupDrill({ p, group, scenario, onChange }: { p: Portfolio; gro
                 <li key={x.id} className="px-4 py-3 text-sm">
                   <div className="flex items-center justify-between gap-3">
                     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                      <Link to="/drill" search={{ merchant: x.id, scenario }} className="font-medium underline-offset-4 hover:underline">
+                      <Link to="/drill" search={{ merchant: x.id, scenario, with: own }} className="font-medium underline-offset-4 hover:underline">
                         {v.m.name}
                       </Link>
                       <BandTag band={v.band} />
@@ -166,6 +173,6 @@ export function GroupDrill({ p, group, scenario, onChange }: { p: Portfolio; gro
           <p className="border-t px-4 py-3 text-xs text-muted-foreground">{t("drill.inMemory")}</p>
         </Panel>
       ) : null}
-    </>
+    </Shareable>
   );
 }

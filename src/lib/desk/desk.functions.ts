@@ -113,6 +113,31 @@ export const recordReviewFn = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ merchantId: uuid, note: z.string().trim().min(10).max(2000), nextOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(d))
   .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).recordReview(context.supabase, a, data)));
 
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const listPeopleFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => withActor(context, async (a) => ({ ok: true as const, data: await (await import("./tasks.server")).listPeople(a) })));
+
+export const addNoteFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ merchantId: uuid, note: z.string().trim().min(3).max(2000) }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./tasks.server")).addNote(context.supabase, a, data)));
+
+export const addTaskFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ merchantId: uuid, title: z.string().trim().min(3).max(160), ownerId: uuid, dueOn: day }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./tasks.server")).addTask(context.supabase, a, data)));
+
+export const changeTaskFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ taskId: uuid, ownerId: uuid, dueOn: day }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./tasks.server")).changeTask(context.supabase, a, data)));
+
+export const finishTaskFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ taskId: uuid }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./tasks.server")).finishTask(context.supabase, a, data)));
+
 export const addEvidenceFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ disputeId: uuid, type: z.string().min(2).max(40).regex(/^[a-z_]+$/), datedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), text: z.string().min(3).max(400) }).parse(d))

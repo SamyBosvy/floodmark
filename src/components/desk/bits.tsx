@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Info } from "lucide-react";
+import { ExternalLink, Info } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n, type TKey } from "@/i18n";
@@ -201,5 +201,16 @@ export function ExposureBar({ exposure, reserve, max, target }: { exposure: numb
       {reserve > 0 ? <div className="absolute -top-1 bottom-0 w-0.5 bg-foreground" style={{ left: `calc(${r}% - 1px)` }} /> : null}
       {target !== undefined && max > 0 ? <div className="absolute -bottom-2 -top-1 border-l-2 border-dashed border-foreground" style={{ left: `calc(${Math.min(100, (target / max) * 100)}% - 1px)` }} /> : null}
     </div>
+  );
+}
+
+/** Opens another of Northwind's desks in a new tab. The tooltip says what will be there. */
+export function SisterLink({ href, label, children, className }: { href: string; label: string; children: ReactNode; className?: string }) {
+  return (
+    <a href={href} target="_blank" rel="noopener" title={label} className={cn("inline-flex items-center gap-1 text-xs font-normal text-primary underline underline-offset-4", className)}>
+      {children}
+      <ExternalLink className="size-3" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+    </a>
   );
 }

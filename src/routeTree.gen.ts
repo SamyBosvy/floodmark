@@ -28,6 +28,7 @@ import { Route as DeskReviewsRouteImport } from './routes/_desk.reviews'
 import { Route as DeskScoreRouteImport } from './routes/_desk.score'
 import { Route as DeskSettingsRouteImport } from './routes/_desk.settings'
 import { Route as DeskSqlRouteImport } from './routes/_desk.sql'
+import { Route as DeskTasksRouteImport } from './routes/_desk.tasks'
 import { Route as DeskMemoDecisionIdRouteImport } from './routes/_desk.memo.$decisionId'
 import { Route as DeskMerchantsIndexRouteImport } from './routes/_desk.merchants.index'
 import { Route as DeskMerchantsMerchantIdRouteImport } from './routes/_desk.merchants.$merchantId'
@@ -126,6 +127,11 @@ const DeskSqlRoute = DeskSqlRouteImport.update({
   path: '/sql',
   getParentRoute: () => DeskRoute,
 } as any)
+const DeskTasksRoute = DeskTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
+  getParentRoute: () => DeskRoute,
+} as any)
 const DeskMemoDecisionIdRoute = DeskMemoDecisionIdRouteImport.update({
   id: '/memo/$decisionId',
   path: '/memo/$decisionId',
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/score': typeof DeskScoreRoute
   '/settings': typeof DeskSettingsRoute
   '/sql': typeof DeskSqlRoute
+  '/tasks': typeof DeskTasksRoute
   '/memo/$decisionId': typeof DeskMemoDecisionIdRoute
   '/merchants/$merchantId': typeof DeskMerchantsMerchantIdRoute
   '/merchants/': typeof DeskMerchantsIndexRoute
@@ -184,6 +191,7 @@ export interface FileRoutesByTo {
   '/score': typeof DeskScoreRoute
   '/settings': typeof DeskSettingsRoute
   '/sql': typeof DeskSqlRoute
+  '/tasks': typeof DeskTasksRoute
   '/memo/$decisionId': typeof DeskMemoDecisionIdRoute
   '/merchants/$merchantId': typeof DeskMerchantsMerchantIdRoute
   '/merchants': typeof DeskMerchantsIndexRoute
@@ -209,6 +217,7 @@ export interface FileRoutesById {
   '/_desk/score': typeof DeskScoreRoute
   '/_desk/settings': typeof DeskSettingsRoute
   '/_desk/sql': typeof DeskSqlRoute
+  '/_desk/tasks': typeof DeskTasksRoute
   '/_desk/memo/$decisionId': typeof DeskMemoDecisionIdRoute
   '/_desk/merchants/$merchantId': typeof DeskMerchantsMerchantIdRoute
   '/_desk/merchants/': typeof DeskMerchantsIndexRoute
@@ -234,6 +243,7 @@ export interface FileRouteTypes {
     | '/score'
     | '/settings'
     | '/sql'
+    | '/tasks'
     | '/memo/$decisionId'
     | '/merchants/$merchantId'
     | '/merchants/'
@@ -257,6 +267,7 @@ export interface FileRouteTypes {
     | '/score'
     | '/settings'
     | '/sql'
+    | '/tasks'
     | '/memo/$decisionId'
     | '/merchants/$merchantId'
     | '/merchants'
@@ -281,6 +292,7 @@ export interface FileRouteTypes {
     | '/_desk/score'
     | '/_desk/settings'
     | '/_desk/sql'
+    | '/_desk/tasks'
     | '/_desk/memo/$decisionId'
     | '/_desk/merchants/$merchantId'
     | '/_desk/merchants/'
@@ -430,6 +442,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskSqlRouteImport
       parentRoute: typeof DeskRoute
     }
+    '/_desk/tasks': {
+      id: '/_desk/tasks'
+      path: '/tasks'
+      fullPath: '/tasks'
+      preLoaderRoute: typeof DeskTasksRouteImport
+      parentRoute: typeof DeskRoute
+    }
     '/_desk/memo/$decisionId': {
       id: '/_desk/memo/$decisionId'
       path: '/memo/$decisionId'
@@ -468,6 +487,7 @@ interface DeskRouteChildren {
   DeskScoreRoute: typeof DeskScoreRoute
   DeskSettingsRoute: typeof DeskSettingsRoute
   DeskSqlRoute: typeof DeskSqlRoute
+  DeskTasksRoute: typeof DeskTasksRoute
   DeskMemoDecisionIdRoute: typeof DeskMemoDecisionIdRoute
   DeskMerchantsMerchantIdRoute: typeof DeskMerchantsMerchantIdRoute
   DeskMerchantsIndexRoute: typeof DeskMerchantsIndexRoute
@@ -487,6 +507,7 @@ const DeskRouteChildren: DeskRouteChildren = {
   DeskScoreRoute: DeskScoreRoute,
   DeskSettingsRoute: DeskSettingsRoute,
   DeskSqlRoute: DeskSqlRoute,
+  DeskTasksRoute: DeskTasksRoute,
   DeskMemoDecisionIdRoute: DeskMemoDecisionIdRoute,
   DeskMerchantsMerchantIdRoute: DeskMerchantsMerchantIdRoute,
   DeskMerchantsIndexRoute: DeskMerchantsIndexRoute,

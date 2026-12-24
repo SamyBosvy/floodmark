@@ -5,6 +5,43 @@ import type { Thresholds } from "./types";
 export type Scenario = "fails_today" | "deliveries_stop" | "card_testing" | "holiday_spike";
 export const SCENARIOS: readonly Scenario[] = ["fails_today", "deliveries_stop", "card_testing", "holiday_spike"];
 
+/** What a scenario does to a merchant. The named scenarios are fixed shocks; a custom one is set by hand. */
+export interface Shock {
+  /** Change in online sales: 0.2 is 20% more. */
+  sales: number;
+  /** Change in refunds. */
+  refunds: number;
+  /** Days by which deliveries slip. */
+  slipDays: number;
+  /** Fraud chargebacks that arrive, as a share of 30-day online sales. None is won. */
+  fraud: number;
+}
+export const NO_SHOCK: Shock = { sales: 0, refunds: 0, slipDays: 0, fraud: 0 };
+/** How far each part can be moved, as whole percentages or days. */
+export const SHOCK_LIMITS = {
+  sales: { min: -80, max: 200, step: 5 },
+  refunds: { min: -80, max: 400, step: 10 },
+  slipDays: { min: 0, max: 90, step: 1 },
+  fraud: { min: 0, max: 50, step: 1 },
+} as const satisfies Record<keyof Shock, { min: number; max: number; step: number }>;
+const SHOCK_KEYS = ["sales", "refunds", "slipDays", "fraud"] as const;
+
+/** A shock as it stands in a link, such as "20_50_15_5". */
+export const shockToText = (s: Shock): string => SHOCK_KEYS.map((k) => Math.round(k === "slipDays" ? s[k] : s[k] * 100)).join("_");
+/** Reads it back. Anything that is not a number counts as no change, and nothing goes past the limits. */
+export function shockFromText(text: string | undefined): Shock {
+  const parts = (text ?? "").split("_");
+  const out = { ...NO_SHOCK };
+  SHOCK_KEYS.forEach((k, i) => {
+    const n = parts[i]?.trim() ? Number(parts[i]) : 0;
+    const { min, max } = SHOCK_LIMITS[k];
+    const whole = Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : 0;
+    out[k] = k === "slipDays" ? whole : whole / 100;
+  });
+  return out;
+}
+export const isShocked = (s: Shock): boolean => SHOCK_KEYS.some((k) => s[k] !== 0);
+
 export interface DeliveryBucket {
   /** Deliveries due from this day ahead (inclusive). */
   fromDay: number;
@@ -14,7 +51,6 @@ export interface DeliveryBucket {
 }
 
 export interface DrillResult {
-  scenario: Scenario;
   exposure: ExposureResult;
   /** Value of orders customers have paid for and not yet received, by week of delivery. */
   waiting: DeliveryBucket[];
@@ -82,35 +118,37 @@ export interface DrillInputs extends ExposureInputs {
 }
 
 /**
- * Applies a scenario to the merchant's numbers. Nothing is saved.
+ * What each named scenario does. Nothing is saved.
  * - fails_today: the exposure as it stands.
  * - deliveries_stop: deliveries slip by 30 days while sales continue.
  * - card_testing: fraud chargebacks equal to 10% of 30-day online sales are added (Northwind assumption).
  * - holiday_spike: online sales and refunds rise by 80% (Northwind assumption).
  */
-export function scenarioInputs(i: DrillInputs, s: Scenario, t: Thresholds = DEFAULT_THRESHOLDS): DrillInputs {
-  if (s === "deliveries_stop") {
-    return { ...i, avgDaysToDelivery: i.avgDaysToDelivery + t.drillDeliveryStopDays, shareDeliveredLater: i.shareDeliveredLater > 0 ? i.shareDeliveredLater : 0 };
-  }
-  if (s === "card_testing") {
-    const extra = i.avgDailyOnlineSales30 * 30 * t.drillCardTestingShare;
-    return { ...i, disputeValue90: i.disputeValue90 + extra, winRate: 0 };
-  }
-  if (s === "holiday_spike") {
-    const m = t.drillHolidayMultiplier;
-    return {
-      ...i,
-      avgDailyOnlineSales30: i.avgDailyOnlineSales30 * m,
-      sales30: i.sales30 * m,
-      refunds30: i.refunds30 * m,
-    };
-  }
-  return i;
+export function shockOf(s: Scenario, t: Thresholds = DEFAULT_THRESHOLDS): Shock {
+  if (s === "deliveries_stop") return { ...NO_SHOCK, slipDays: t.drillDeliveryStopDays };
+  if (s === "card_testing") return { ...NO_SHOCK, fraud: t.drillCardTestingShare };
+  if (s === "holiday_spike") return { ...NO_SHOCK, sales: t.drillHolidayMultiplier - 1, refunds: t.drillHolidayMultiplier - 1 };
+  return NO_SHOCK;
+}
+
+/** The merchant's numbers after a shock. Fraud is counted on the online sales the shock leaves. */
+export function scenarioInputs(i: DrillInputs, s: Scenario | Shock, t: Thresholds = DEFAULT_THRESHOLDS): DrillInputs {
+  const x = typeof s === "string" ? shockOf(s, t) : s;
+  const online = i.avgDailyOnlineSales30 * (1 + x.sales);
+  return {
+    ...i,
+    avgDailyOnlineSales30: online,
+    sales30: i.sales30 * (1 + x.sales),
+    refunds30: i.refunds30 * (1 + x.refunds),
+    avgDaysToDelivery: i.avgDaysToDelivery + x.slipDays,
+    disputeValue90: i.disputeValue90 + online * 30 * x.fraud,
+    winRate: x.fraud > 0 ? 0 : i.winRate,
+  };
 }
 
 export function runDrill(
   inputs: DrillInputs,
-  scenario: Scenario,
+  scenario: Scenario | Shock,
   reserveOverride?: number,
   t: Thresholds = DEFAULT_THRESHOLDS,
 ): DrillResult {
@@ -133,7 +171,6 @@ export function runDrill(
   }
 
   return {
-    scenario,
     exposure,
     waiting,
     waitingCustomers: waiting.reduce((s, b) => s + b.customers, 0),
@@ -169,7 +206,7 @@ export interface GroupDrillResult {
  * Several merchants fail at once. Reserves are never pooled: each one covers its own merchant only,
  * so the loss is the sum of the merchants' uncovered amounts, not total exposure minus total reserves.
  */
-export function runGroupDrill(merchants: ReadonlyArray<{ id: string; inputs: DrillInputs }>, scenario: Scenario, t: Thresholds = DEFAULT_THRESHOLDS): GroupDrillResult {
+export function runGroupDrill(merchants: ReadonlyArray<{ id: string; inputs: DrillInputs }>, scenario: Scenario | Shock, t: Thresholds = DEFAULT_THRESHOLDS): GroupDrillResult {
   const rows = merchants.map(({ id, inputs }): GroupDrillRow => {
     const r = runDrill(inputs, scenario, undefined, t);
     const { ead, reserveHeld, uncovered, targetReserve } = r.exposure;

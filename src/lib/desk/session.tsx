@@ -23,6 +23,8 @@ export const DEMO_NAMES: Record<DemoRole, string> = {
   disputes_specialist: "Aoife Brennan",
   auditor: "Auditor",
 };
+/** Who a task can be given to in the demo: the people a visitor can play. */
+export const DEMO_PEOPLE = DEMO_ROLES.filter((r) => r !== "auditor").map((r) => ({ id: `demo:${r}`, name: DEMO_NAMES[r] }));
 
 export function readDemoRole(): DemoRole | null {
   try {

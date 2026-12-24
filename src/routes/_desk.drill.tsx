@@ -4,25 +4,39 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { BandTag, Empty, PageHeader, Panel } from "@/components/desk/bits";
 import { DrillPicture, useRise } from "@/components/desk/DrillPicture";
 import { GroupDrill } from "@/components/desk/GroupDrill";
+import { MerchantSelect } from "@/components/desk/MerchantSelect";
+import { ScenarioCompare } from "@/components/desk/ScenarioCompare";
+import { Shareable, fileName } from "@/components/desk/ShareDrill";
+import { FIRST_CUSTOM, ScenarioSelect, ShockEditor, readChoice, shockFor, useCustomShock, useScenarioText } from "@/components/desk/Shock";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
+import type { Portfolio } from "@/lib/desk/portfolio";
 import { portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk } from "@/lib/desk/session";
-import { SCENARIOS, preventionOutcome, runDrill, type Prevention, type Scenario } from "@/lib/risk";
+import { preventionOutcome, runDrill, type Prevention } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_desk/drill")({
-  validateSearch: z.object({ merchant: z.string().optional(), scenario: z.string().optional(), group: z.string().optional() }),
+  validateSearch: z.object({ merchant: z.string().optional(), scenario: z.string().optional(), group: z.string().optional(), compare: z.string().optional(), with: z.string().optional() }),
   head: () => ({ meta: [{ title: `${en.drill.title} · ${en.app.name}` }, { name: "description", content: en.drill.lead }] }),
   loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery]),
   component: DrillPage,
 });
+
+const MODES = ["one", "many", "side"] as const;
+const TAB = { one: "drill.group.tabOne", many: "drill.group.tab", side: "drill.side.tab" } as const;
+const LEAD = { one: "drill.lead", many: "drill.group.lead", side: "drill.side.lead" } as const;
+
+/** The merchants in the order the drill offers them, and the one it is on. */
+function pickMerchant(p: Portfolio, id: string | undefined) {
+  const ordered = [...p.active].sort((a, b) => (b.m.story ? 1 : 0) - (a.m.story ? 1 : 0) || b.exposure.uncovered - a.exposure.uncovered);
+  return { ordered, v: p.active.find((x) => x.m.id === id) ?? p.active.find((x) => x.m.story === "fjord") ?? ordered[0] };
+}
 
 function DrillPage() {
   const desk = useDesk();
@@ -30,26 +44,36 @@ function DrillPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: p } = useSuspenseQuery(portfolioQuery(desk.workspaceId));
-  const scenario: Scenario = SCENARIOS.includes(search.scenario as Scenario) ? (search.scenario as Scenario) : "fails_today";
-  const grouped = search.group !== undefined;
+  const mode = search.compare !== undefined ? "side" : search.group !== undefined ? "many" : "one";
+  const { ordered, v } = pickMerchant(p, search.merchant);
+  const [left, right] = (search.compare ?? "").split(".");
+  const set = (patch: Partial<typeof search>) => navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }), replace: true, resetScroll: false });
   return (
     <>
-      <PageHeader title={t("drill.title")} lead={t(grouped ? "drill.group.lead" : "drill.lead")} />
-      <div role="tablist" className="mb-4 inline-flex border">
-        {([false, true] as const).map((g) => (
-          <button
-            key={String(g)}
-            type="button"
-            role="tab"
-            aria-selected={grouped === g}
-            onClick={() => navigate({ to: ".", search: { scenario: search.scenario, ...(g ? { group: "sector:travel" } : {}) }, replace: true })}
-            className={cn("tap px-3 text-sm font-medium", grouped === g ? "bg-primary text-primary-foreground" : "bg-card hover:bg-accent")}
-          >
-            {t(g ? "drill.group.tab" : "drill.group.tabOne")}
-          </button>
-        ))}
+      <div className="print:hidden">
+        <PageHeader title={t("drill.title")} lead={t(LEAD[mode])} />
+        <div role="tablist" className="mb-4 inline-flex border">
+          {MODES.map((x) => (
+            <button
+              key={x}
+              type="button"
+              role="tab"
+              aria-selected={mode === x}
+              onClick={() => navigate({ to: ".", search: { merchant: search.merchant, scenario: search.scenario, with: search.with, ...(x === "many" ? { group: "sector:travel" } : x === "side" ? { compare: `fails_today.${search.scenario && search.scenario !== "fails_today" ? readChoice(search.scenario) : "custom"}` } : {}) }, replace: true })}
+              className={cn("tap px-3 text-sm font-medium", mode === x ? "bg-primary text-primary-foreground" : "bg-card hover:bg-accent")}
+            >
+              {t(TAB[x])}
+            </button>
+          ))}
+        </div>
       </div>
-      {search.group !== undefined ? <GroupDrill p={p} group={search.group} scenario={scenario} onChange={(patch) => navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }), replace: true })} /> : <MerchantDrill />}
+      {mode === "many" ? (
+        <GroupDrill p={p} group={search.group ?? ""} scenario={readChoice(search.scenario)} own={search.with} onChange={set} />
+      ) : mode === "side" && v ? (
+        <ScenarioCompare p={p} v={v} merchants={ordered} left={readChoice(left)} right={readChoice(right, "custom")} own={search.with} onChange={set} />
+      ) : (
+        <MerchantDrill />
+      )}
     </>
   );
 }
@@ -62,9 +86,11 @@ function MerchantDrill() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: p } = useSuspenseQuery(portfolioQuery(desk.workspaceId));
-  const ordered = [...p.active].sort((a, b) => (b.m.story ? 1 : 0) - (a.m.story ? 1 : 0) || b.exposure.uncovered - a.exposure.uncovered);
-  const v = p.active.find((x) => x.m.id === search.merchant) ?? p.active.find((x) => x.m.story === "fjord") ?? ordered[0];
-  const scenario: Scenario = SCENARIOS.includes(search.scenario as Scenario) ? (search.scenario as Scenario) : "fails_today";
+  const { ordered, v } = pickMerchant(p, search.merchant);
+  const scenario = readChoice(search.scenario);
+  const set = (patch: Partial<typeof search>) => navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }), replace: true, resetScroll: false });
+  const custom = useCustomShock(search.with, (x) => set({ with: x }));
+  const say = useScenarioText(p.thresholds);
   const { ran, progress, done, run, reset } = useRise();
   const [shown, setShown] = useState<Prevention["kind"] | null>(null);
   const [reserve, setReserve] = useState<number | null>(null);
@@ -84,7 +110,7 @@ function MerchantDrill() {
     );
   }
   const held = v.exposure.reserveHeld;
-  const r = runDrill(v.drill, scenario, reserve ?? undefined, p.thresholds);
+  const r = runDrill(v.drill, shockFor(scenario, custom.shock, p.thresholds), reserve ?? undefined, p.thresholds);
   const e = r.exposure;
   const prevents = r.preventions.filter((x) => x.uncoveredAfter <= 0);
   const reduces = r.preventions.filter((x) => x.uncoveredAfter > 0);
@@ -102,48 +128,33 @@ function MerchantDrill() {
   const level = e.ead * progress;
   const shownUncovered = Math.max(0, level - e.reserveHeld);
   const sliderMax = Math.max(Math.ceil((e.ead * 1.2) / 1000) * 1000, held, 1000);
-  const set = (patch: { merchant?: string; scenario?: string }) => navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }), replace: true });
+  const report = {
+    file: fileName("Floodmark-drill", v.m.name, scenario.replaceAll("_", "-")),
+    title: t("drill.share.oneTitle", { name: v.m.name }),
+    lines: [`${t(`drill.scenarios.${scenario}`)}. ${say(scenario, custom.shock)}`, `${t(`band.${v.band}`)}${e.reserveHeld !== held ? ` · ${t("drill.share.moved", { held: f.eur(held) })}` : ""}`],
+    pictures: [{ caption: t(`drill.scenarios.${scenario}`), exposure: e.ead, reserve: e.reserveHeld }],
+    figures: [
+      { label: t("drill.uncoveredLoss"), value: f.eur(e.uncovered), strong: e.uncovered > 0 },
+      { label: t("drill.exposure"), value: f.eur(e.ead) },
+      { label: t("term.reserve"), value: `${f.eur(e.reserveHeld)} (${f.pct(e.coveredShare)})` },
+      { label: t("term.expectedLoss"), value: f.eur(e.expectedLoss) },
+    ],
+    listTitle: t("drill.share.decisions"),
+    list: [...prevents, ...reduces].map((x) => `${preventionText(x)}${x.uncoveredAfter > 0 ? ` ${t("drill.preventLeaves", { amount: f.eur(x.uncoveredAfter) })}` : ""}`),
+    foot: t("drill.share.foot", { date: f.date(p.today) }),
+  };
 
   return (
-    <>
+    <Shareable report={report} ready={done}>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
-        <div className="space-y-1.5">
-          <Label htmlFor="drill-merchant">{t("drill.merchant")}</Label>
-          <Select value={v.m.id} onValueChange={(id) => set({ merchant: id })}>
-            <SelectTrigger id="drill-merchant" className="tap bg-card">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ordered.map((x) => (
-                <SelectItem key={x.m.id} value={x.m.id}>
-                  {x.m.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="drill-scenario">{t("drill.scenario")}</Label>
-          <Select value={scenario} onValueChange={(s) => set({ scenario: s })}>
-            <SelectTrigger id="drill-scenario" className="tap bg-card">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SCENARIOS.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {t(`drill.scenarios.${s}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <MerchantSelect merchants={ordered} value={v.m.id} onChange={(id) => set({ merchant: id })} />
+        <ScenarioSelect id="drill-scenario" label={t("drill.scenario")} value={scenario} onChange={(c) => set({ scenario: c, ...(c === "custom" && !search.with ? { with: FIRST_CUSTOM } : {}) })} />
         <Button type="button" data-tour="run-drill" onClick={run} className="h-12 px-6 text-base">
           {t(ran ? "drill.rerun" : "drill.run")}
         </Button>
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">
-        {t(`drill.scenarioHelp.${scenario}`, { days: p.thresholds.drillDeliveryStopDays, share: f.pct(p.thresholds.drillCardTestingShare), pct: f.pct(p.thresholds.drillHolidayMultiplier - 1) })}
-      </p>
+      {scenario === "custom" ? <ShockEditor shock={custom.shock} onMove={custom.move} onCommit={custom.commit} /> : null}
+      <p className="mt-2 text-sm text-muted-foreground">{say(scenario, custom.shock)}</p>
 
       <section className="mt-5 border bg-card" aria-label={t("drill.title")}>
         <div className="grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -301,6 +312,6 @@ function MerchantDrill() {
           </Panel>
         </div>
       ) : null}
-    </>
+    </Shareable>
   );
 }

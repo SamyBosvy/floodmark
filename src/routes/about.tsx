@@ -6,6 +6,7 @@ import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { LINKS } from "@/lib/links";
+import { SISTER_APPS } from "@/lib/sister-apps";
 import { cn } from "@/lib/utils";
 import disputesImage from "@/assets/about-disputes.webp";
 import drillImage from "@/assets/about-drill.webp";
@@ -187,6 +188,22 @@ function AboutPage() {
           </Section>
 
           <Section title={t("about.builtTitle")}>{list(t("about.built"))}</Section>
+
+          <Section title={t("sister.aboutTitle")}>
+            <p className={text}>{t("sister.about")}</p>
+            <dl className="mt-4 divide-y border bg-card">
+              {SISTER_APPS.map((x) => (
+                <div key={x.key} className="grid gap-1 px-4 py-3 sm:grid-cols-[14rem_minmax(0,1fr)]">
+                  <dt className="text-sm font-semibold">
+                    <a href={x.url} target="_blank" rel="noopener" className="underline underline-offset-4">
+                      {x.name}
+                    </a>
+                  </dt>
+                  <dd className="text-sm">{t(`sister.what.${x.key}`)}</dd>
+                </div>
+              ))}
+            </dl>
+          </Section>
 
           <Section title={t("about.limitsTitle")}>{list(t("about.limits"))}</Section>
         </div>

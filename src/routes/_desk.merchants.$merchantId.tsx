@@ -8,8 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { BandBadge, BandTag, Empty, ExposureBar, FormulaTip, PageLoading, Panel, Tag, useTerm } from "@/components/desk/bits";
+import { BandBadge, BandTag, Empty, ExposureBar, FormulaTip, PageLoading, Panel, SisterLink, Tag, useTerm } from "@/components/desk/bits";
 import { useTriggerText } from "@/components/desk/ReviewText";
+import { NotesTab } from "@/components/desk/Tasks";
 import { AuditTimeline } from "@/components/desk/AuditTimeline";
 import { BlockList, DecisionStatusTag, DraftCard, useProposalText } from "@/components/desk/parts";
 import { TrendChart } from "@/components/desk/TrendChart";
@@ -21,12 +22,14 @@ import type { MerchantView, Portfolio } from "@/lib/desk/portfolio";
 import { auditQuery, dailyQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import { useReviews } from "@/lib/desk/reviews";
+import { useTasks } from "@/lib/desk/tasks";
+import { healthBand, kycCases, vitalsAccounts } from "@/lib/sister-apps";
 import { useMerchantTrend } from "@/lib/desk/trends";
 import { addDays, diffDays } from "@/lib/format";
 import { BANDS, BAND_RANGES, buildCheckpoints, levelCondition, releaseSchedule, smallestChangeToLowerBand, sortedFactors, trendRatio, type Band, type Block, type Explained } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 
-const TABS = ["exposure", "disputes", "score", "reserve", "decisions", "log"] as const;
+const TABS = ["exposure", "disputes", "score", "reserve", "decisions", "notes", "log"] as const;
 type Tab = (typeof TABS)[number];
 
 export const Route = createFileRoute("/_desk/merchants/$merchantId")({
@@ -47,6 +50,7 @@ function MerchantPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: p } = useSuspenseQuery(portfolioQuery(desk.workspaceId));
+  const tasks = useTasks(desk.workspaceId);
   const v = p.merchants.find((x) => x.m.id === merchantId);
   if (!v) {
     return (
@@ -56,6 +60,7 @@ function MerchantPage() {
     );
   }
   const tab: Tab = TABS.includes(search.tab as Tab) ? (search.tab as Tab) : "exposure";
+  const openTasks = tasks?.filter((x) => x.merchantId === v.m.id && !x.done).length ?? 0;
   const highRiskGoodCustomer = v.m.health_score >= p.thresholds.healthHigh && (v.band === "D" || v.band === "E");
 
   return (
@@ -106,11 +111,11 @@ function MerchantPage() {
               {v.m.status !== "active" ? <Tag className="ml-2">{td(`merchantStatus.${v.m.status}`)}</Tag> : null}
             </Fact>
             <Fact label={t("kyc.label")}>
-              {td(`kyc.${v.m.kyc_tier}`)} <span className="text-xs font-normal text-muted-foreground">{t("kyc.from")}</span>
+              {td(`kyc.${v.m.kyc_tier}`)} <SisterLink href={kycCases(v.m.kyc_tier)} label={t("sister.kyc", { tier: td(`kyc.${v.m.kyc_tier}`) })}>{t("kyc.from")}</SisterLink>
             </Fact>
             <Fact label={t("health.label")}>
               <span className="num">{v.m.health_score}</span>
-              <span className="text-muted-foreground"> / 100</span> <span className="text-xs font-normal text-muted-foreground">{t("health.from")}</span>
+              <span className="text-muted-foreground"> / 100</span> <SisterLink href={vitalsAccounts(v.m.health_score)} label={t("sister.vitals", { band: t(`sister.band.${healthBand(v.m.health_score)}`) })}>{t("health.from")}</SisterLink>
             </Fact>
           </dl>
         </div>
@@ -134,6 +139,7 @@ function MerchantPage() {
             {TABS.map((x) => (
               <TabsTrigger key={x} value={x} className="tap rounded-none border-b-2 border-transparent px-3 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none">
                 {t(`merchant.tabs.${x}`)}
+                {x === "notes" && openTasks > 0 ? <span className="num ml-1.5 bg-muted px-1.5 text-xs">{openTasks}</span> : null}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -152,6 +158,9 @@ function MerchantPage() {
         </TabsContent>
         <TabsContent value="decisions" className="mt-4">
           <DecisionsTab v={v} />
+        </TabsContent>
+        <TabsContent value="notes" className="mt-4">
+          <NotesTab merchant={{ id: v.m.id, name: v.m.name }} today={p.today} />
         </TabsContent>
         <TabsContent value="log" className="mt-4">
           <LogTab v={v} />

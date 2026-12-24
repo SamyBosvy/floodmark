@@ -24,9 +24,10 @@ An analyst's draft asks for a €43,200 reserve. It rests on data that is 11 day
 ## What it does
 
 - **Exposure:** the money at risk for each merchant, and how much of it the reserve covers.
-- **Insolvency drill:** a merchant fails today, stops delivering, is hit by card testing or has a holiday spike. The drill shows what each earlier decision would have prevented.
+- **Insolvency drill:** a merchant fails today, stops delivering, is hit by card testing or has a holiday spike. The drill shows what each earlier decision would have prevented. You can also set your own scenario, compare two side by side, and share the result as an image, a PDF or a link.
 - **Reserve and limit calculator:** before and after for a fixed reserve, a rolling reserve, a payout delay or a sales limit, with the date the reserve is really full.
 - **Merchants list:** ready-made and personal views, sorting on any figure, CSV export, and two merchants side by side.
+- **Notes and tasks:** on each merchant and in one list, with an owner and a due date. They are entries in the audit log, so they stay on record.
 - **Review calendar:** the next review of each merchant by band, brought forward by a sales jump, a refund spike or longer delivery.
 - **Dispute monitor:** Visa and Mastercard ratios against the scheme limits, plus Northwind's own earlier warnings.
 - **Dispute desk:** a searchable queue with an evidence checklist per reason, and advice that weighs what a reply brings back against what it costs. Small losses can be proposed and approved together.

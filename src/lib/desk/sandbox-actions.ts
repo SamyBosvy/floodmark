@@ -9,7 +9,8 @@ import { auditQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, 
 import { fail, ok, type Result } from "./result";
 import { planFor } from "./review-plan";
 import { SANDBOX_QUERIES, sandbox, withSandbox } from "./sandbox";
-import { makerOf, permissions, type Desk } from "./session";
+import { DEMO_PEOPLE, makerOf, permissions, type Desk } from "./session";
+import { changeEntry, doneEntry, noteEntry, taskEntry, tasksOf, type AddTaskInput, type ChangeTaskInput } from "./task-log";
 import { LOCKING_STATUSES, type AiDraftRow, type AuditRow, type DecisionRow, type DraftKind, type EvidenceRow, type ProposalJson } from "./types";
 
 /**
@@ -203,6 +204,48 @@ async function recordReview(c: DemoContext, input: { merchantId: string; note: s
   return ok({ next: input.nextOn });
 }
 
+type Entry = { action: string; entity: string; entityId: string; merchantId: string; before?: object; after?: object; reason?: string };
+const log = (c: DemoContext, e: Entry) => commit(c, { action: e.action, entity: e.entity, entity_id: e.entityId, merchant_id: e.merchantId, before: (e.before ?? null) as AuditRow["before"], after: (e.after ?? null) as AuditRow["after"], reason: e.reason ?? null });
+const findTask = async (c: DemoContext, id: string) => tasksOf(await c.qc.ensureQueryData(auditQuery(c.desk.workspaceId))).find((x) => x.id === id);
+
+async function addNote(c: DemoContext, input: { merchantId: string; note: string }): Promise<Result<null>> {
+  if (!permissions(c.desk).disputes) return fail("forbidden");
+  const view = (await read(c)).portfolio.merchants.find((v) => v.m.id === input.merchantId);
+  if (!view) return fail("not_found");
+  if (input.note.trim().length < 3) return fail("invalid");
+  log(c, noteEntry(view.m, input.note));
+  return ok(null);
+}
+async function addTask(c: DemoContext, input: AddTaskInput): Promise<Result<{ owner: string }>> {
+  if (!permissions(c.desk).disputes) return fail("forbidden");
+  const { portfolio } = await read(c);
+  const owner = DEMO_PEOPLE.find((x) => x.id === input.ownerId);
+  if (!owner || !portfolio.merchants.some((v) => v.m.id === input.merchantId)) return fail("not_found");
+  const entry = input.title.trim().length < 3 ? null : taskEntry(crypto.randomUUID(), input, owner, portfolio.today);
+  if (!entry) return fail("invalid");
+  log(c, entry);
+  return ok({ owner: owner.name });
+}
+async function changeTask(c: DemoContext, input: ChangeTaskInput): Promise<Result<{ owner: string }>> {
+  if (!permissions(c.desk).disputes) return fail("forbidden");
+  const task = await findTask(c, input.taskId);
+  const owner = DEMO_PEOPLE.find((x) => x.id === input.ownerId);
+  if (!task || !owner) return fail("not_found");
+  const entry = changeEntry(task, owner, input.dueOn, (await read(c)).portfolio.today);
+  if (!entry) return fail("invalid");
+  log(c, entry);
+  return ok({ owner: owner.name });
+}
+async function finishTask(c: DemoContext, input: { taskId: string }): Promise<Result<null>> {
+  if (!permissions(c.desk).disputes) return fail("forbidden");
+  const task = await findTask(c, input.taskId);
+  if (!task) return fail("not_found");
+  const entry = doneEntry(task);
+  if (!entry) return fail("invalid");
+  log(c, entry);
+  return ok(null);
+}
+
 async function acceptLosses(c: DemoContext, input: { ids: string[]; reason: string }): Promise<Result<{ done: string[]; failed: number }>> {
   const out = { done: [] as string[], failed: 0 };
   for (const id of input.ids.slice(0, MAX_BULK_LOSSES)) {
@@ -301,4 +344,4 @@ async function resolveDraft(c: DemoContext, input: { id: string; action: "accept
   return ok(null);
 }
 
-export const DEMO_ACTIONS = { recordReview, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, proposeSetting, reviewSetting, generateDraft, resolveDraft };
+export const DEMO_ACTIONS = { recordReview, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, proposeSetting, reviewSetting, generateDraft, resolveDraft };

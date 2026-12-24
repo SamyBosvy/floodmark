@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { BandTag, Empty, PageHeader, Panel, Tag } from "@/components/desk/bits";
 import { BlockList, BuildUp, DraftCard } from "@/components/desk/parts";
+import { CHOICES } from "@/components/desk/Shock";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { draftNotice, useDeskFn } from "@/lib/desk/actions";
@@ -18,7 +19,7 @@ import { draftSources } from "@/lib/desk/figures";
 import { decisionsQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { DecisionKind, ProposalJson } from "@/lib/desk/types";
-import { SCENARIOS, SOURCE_FIELDS, checkDecision, proposalEffect, snapshotAgeDays, startingReserve, type Block, type Proposal, type Scenario } from "@/lib/risk";
+import { SOURCE_FIELDS, checkDecision, proposalEffect, snapshotAgeDays, startingReserve, type Block, type Proposal } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_desk/propose")({
@@ -249,7 +250,7 @@ function ProposeForm() {
           ) : null}
         </div>
       ) : null}
-      {search.scenario && SCENARIOS.includes(search.scenario as Scenario) ? <p className="mb-4 border bg-muted px-4 py-2 text-sm">{t("calc.fromDrill", { scenario: td(`drill.scenarios.${search.scenario}`) })}</p> : null}
+      {search.scenario && CHOICES.some((c) => c === search.scenario) ? <p className="mb-4 border bg-muted px-4 py-2 text-sm">{t("calc.fromDrill", { scenario: td(`drill.scenarios.${search.scenario}`) })}</p> : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title={t("calc.option")}>

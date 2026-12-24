@@ -18,6 +18,7 @@ export const PAGES = [
   { to: "/disputes", label: "nav.disputes", key: "d" },
   { to: "/decisions", label: "nav.decisions", key: "c" },
   { to: "/drill", label: "nav.drill", key: "r" },
+  { to: "/tasks", label: "nav.tasks", key: "k" },
   { to: "/reviews", label: "nav.reviews", key: "v" },
   { to: "/monitor", label: "nav.monitor", key: "o" },
   { to: "/score", label: "nav.score", key: "s" },

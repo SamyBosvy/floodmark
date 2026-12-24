@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { configure, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { Route as DrillRoute } from "@/routes/_desk.drill";
@@ -9,12 +9,15 @@ import { portfolioQuery } from "@/lib/desk/queries";
 import { DEMO_WORKSPACE_ID } from "@/lib/desk/types";
 import { openScreen, portfolio } from "./desk-fixture";
 
+// The printed page repeats the words of the screen; these tests read the screen.
+configure({ defaultIgnore: "script, style, [data-paper] *" });
+
 // Reduced motion shows the final state at once.
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }));
 });
-const part = (name: string) => document.querySelector(`[data-part=${name}]`);
+const part = (name: string) => [...document.querySelectorAll(`[data-part=${name}]`)].find((x) => !x.closest("[data-paper]")) ?? null;
 
 it("the dry side stays dry until the drill runs, then holds exactly what the reserve does not cover", async () => {
   openScreen(DrillRoute, "drill", {}, { merchant: "fjord" });
@@ -64,4 +67,23 @@ it("a whole sector can fail in one run", async () => {
   expect(screen.getByText("High-water line €324,000")).toBeInTheDocument();
   expect(screen.getByText("Uncovered €282,000")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "lumen" })).toBeInTheDocument();
+});
+
+it("a scenario of one's own comes from the link, and is named in the share sheet", async () => {
+  openScreen(DrillRoute, "drill", {}, { merchant: "fjord", scenario: "custom", with: "20_0_15_0" });
+  fireEvent.click(await screen.findByText("Run the drill"));
+  // 4,800 a day x 60% x 60 days.
+  expect(screen.getAllByText("High-water line €172,800")[0]).toBeInTheDocument();
+  expect(screen.getByText("Online sales +20% · deliveries 15 days later.")).toBeInTheDocument();
+  const paper = document.querySelector("[data-paper]");
+  expect(paper).toHaveTextContent("Insolvency drill: fjord");
+  expect(paper).toHaveTextContent("Your own scenario. Online sales +20% · deliveries 15 days later.");
+  expect(screen.getByText("Save as an image")).toBeInTheDocument();
+});
+
+it("puts two scenarios side by side and says which one is worse", async () => {
+  openScreen(DrillRoute, "drill", {}, { merchant: "fjord", compare: "fails_today.deliveries_stop" });
+  // 30 more days on 2,400 a day.
+  expect(await screen.findByText("“Deliveries stop for 30 days” leaves €72,000 more uncovered than “Merchant fails today”.")).toBeInTheDocument();
+  expect(screen.getAllByRole("row")).toHaveLength(6);
 });

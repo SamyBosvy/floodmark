@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Empty, PageHeader, Panel, Tag } from "@/components/desk/bits";
+import { Empty, PageHeader, Panel, SisterLink, Tag } from "@/components/desk/bits";
 import { plain } from "@/components/desk/CommandSearch";
 import { LossGroup } from "@/components/desk/LossGroup";
 import { BlockList, DraftCard } from "@/components/desk/parts";
@@ -23,6 +23,7 @@ import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { DisputeRow, EvidenceRow } from "@/lib/desk/types";
 import { diffDays, todayUtc } from "@/lib/format";
 import { EVIDENCE_CHECKLIST, REPLY_COST_EUR, checkEvidence, replyAdvice, winRateByReason, type Block, type DisputeReason, type ReplyAdvice } from "@/lib/risk";
+import { redressDemo } from "@/lib/sister-apps";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -345,6 +346,12 @@ function DisputeDetail({ d, merchantName, evidence, advice, winRate, today }: { 
           <div className="num text-xs text-muted-foreground">{t("desk.paidOn", { date: f.date(d.payment_date) })}</div>
           <div className="num text-xs text-muted-foreground">{t("desk.openedOn", { date: f.date(d.opened_on) })}</div>
         </dl>
+        <p className="text-sm text-muted-foreground">
+          {t("sister.complaint")}{" "}
+          <SisterLink href={redressDemo} label={t("sister.redress")} className="text-sm">
+            {t("sister.toRedress")}
+          </SisterLink>
+        </p>
 
         <section data-tour="checklist">
           <h3 className="text-sm font-semibold">{t("desk.checklist")}</h3>

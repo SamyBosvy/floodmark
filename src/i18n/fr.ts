@@ -314,11 +314,12 @@ export const fr: Dictionary = {
       cardTesting: "{name} : {failed} paiements échoués le {day}, soit {multiple} fois la moyenne sur 30 jours. Test de cartes probable.",
       highUncovered: "{name} : {uncovered} non couverts en bande {band}. La réserve couvre {share} de l'exposition.",
       disputeDue: "{name} : la réponse au litige {ref} est due {when}.",
+      staleDraft: "{name} : {uncovered} non couverts, et {ref} repose sur des données vieilles de {age}. Impossible de la soumettre avant mise à jour.",
       ratio: "{name} : taux de litiges de {ratio} ce mois-ci sur {events} événements, au-dessus du seuil d'action Northwind de {line}.",
       pending: "{ref} pour {name} attend un vérificateur depuis {days}.",
       eventDate: "{name} : {exposure} de billets arrivent à échéance à une seule date, dans {days} jours.",
     },
-    action: { drill: "Lancer l'exercice", review: "Revoir", openDispute: "Ouvrir le litige", propose: "Proposer", openMerchant: "Ouvrir le marchand" },
+    action: { updateDraft: "Mettre à jour le brouillon", drill: "Lancer l'exercice", review: "Revoir", openDispute: "Ouvrir le litige", propose: "Proposer", openMerchant: "Ouvrir le marchand" },
     activeCount: "{n} marchands actifs",
   },
   merchants: {

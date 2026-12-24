@@ -312,11 +312,12 @@ export const en = {
       cardTesting: "{name}: {failed} failed payments on {day}, {multiple} times the 30-day average. Likely card testing.",
       highUncovered: "{name}: {uncovered} uncovered in band {band}. The reserve covers {share} of the exposure.",
       disputeDue: "{name}: reply to dispute {ref} is due {when}.",
+      staleDraft: "{name}: {uncovered} uncovered, and {ref} rests on data that is {age} old. It cannot be submitted until it is updated.",
       ratio: "{name}: dispute ratio {ratio} this month on {events} events, above Northwind's act line of {line}.",
       pending: "{ref} for {name} has waited {days} for a checker.",
       eventDate: "{name}: {exposure} of tickets fall due on one date, {days} days away.",
     },
-    action: { drill: "Run the drill", review: "Review", openDispute: "Open dispute", propose: "Propose", openMerchant: "Open merchant" },
+    action: { updateDraft: "Update the draft", drill: "Run the drill", review: "Review", openDispute: "Open dispute", propose: "Propose", openMerchant: "Open merchant" },
     activeCount: "{n} active merchants",
   },
   merchants: {

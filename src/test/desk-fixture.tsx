@@ -4,7 +4,7 @@ import { act, render } from "@testing-library/react";
 
 import { I18nProvider } from "@/i18n";
 import { buildPortfolio, type PortfolioRaw } from "@/lib/desk/portfolio";
-import { auditQuery, decisionsQuery, draftsQuery, evidenceQuery, portfolioQuery, settingChangesQuery } from "@/lib/desk/queries";
+import { auditQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, settingChangesQuery } from "@/lib/desk/queries";
 import { DeskProvider, demoDesk } from "@/lib/desk/session";
 import type { AiDraftRow, DecisionRow, SettingChangeRow } from "@/lib/desk/types";
 import "@/routeTree.gen";
@@ -36,6 +36,7 @@ export function openScreen(route: AnyRoute, path: string, data: { decisions?: De
   qc.setQueryData(decisionsQuery(ws).queryKey, data.decisions ?? []);
   qc.setQueryData(draftsQuery(ws).queryKey, data.drafts ?? []);
   qc.setQueryData(settingChangesQuery(ws).queryKey, data.changes ?? []);
+  qc.setQueryData(disputesQuery(ws).queryKey, []);
   qc.setQueryData(evidenceQuery(ws).queryKey, []);
   qc.setQueryData(auditQuery(ws).queryKey, []);
 

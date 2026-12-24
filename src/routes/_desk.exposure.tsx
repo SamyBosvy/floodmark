@@ -7,6 +7,7 @@ import { en } from "@/i18n/en";
 import { decisionsQuery, disputesQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk } from "@/lib/desk/session";
 import { diffDays } from "@/lib/format";
+import { snapshotAgeDays } from "@/lib/risk";
 
 export const Route = createFileRoute("/_desk/exposure")({
   head: () => ({ meta: [{ title: `${en.exposure.title} · ${en.app.name}` }, { name: "description", content: en.exposure.lead }] }),
@@ -72,6 +73,29 @@ function ExposurePage() {
       ),
     });
   }
+  // A draft on old data cannot be submitted as it stands. The one with the most money uncovered comes first.
+  const stale = decisions
+    .filter((d) => d.status === "Draft" && !pending.has(d.merchant_id) && snapshotAgeDays(d.snapshot_date, p.today) > p.thresholds.snapshotMaxAgeDays)
+    .flatMap((d) => {
+      const v = p.active.find((x) => x.m.id === d.merchant_id);
+      return v && v.exposure.uncovered > 0 ? [{ d, v }] : [];
+    })
+    .sort((a, b) => b.v.exposure.uncovered - a.v.exposure.uncovered)[0];
+  if (stale) {
+    needs.push({
+      key: `st-${stale.d.id}`,
+      text: t("exposure.need.staleDraft", { name: stale.v.m.name, ref: stale.d.ref, uncovered: f.eur(stale.v.exposure.uncovered), age: f.days(snapshotAgeDays(stale.d.snapshot_date, p.today)) }),
+      action: can.propose ? (
+        <Link to="/propose" search={{ decision: stale.d.id }} className={linkClass}>
+          {t("exposure.action.updateDraft")}
+        </Link>
+      ) : (
+        <Link to="/decisions" search={{ id: stale.d.id, tab: "all" }} className={linkClass}>
+          {t("exposure.action.review")}
+        </Link>
+      ),
+    });
+  }
   const ratio = p.active.filter((v) => v.monitor.northwind === "act" && !v.cardTesting.alert).sort((a, b) => b.monitor.visaRatio - a.monitor.visaRatio)[0];
   if (ratio) {
     needs.push({
@@ -84,7 +108,7 @@ function ExposurePage() {
       ),
     });
   }
-  for (const v of top.filter((x) => (x.band === "D" || x.band === "E") && x.exposure.uncovered > 0 && !pending.has(x.m.id))) {
+  for (const v of top.filter((x) => (x.band === "D" || x.band === "E") && x.exposure.uncovered > 0 && !pending.has(x.m.id) && x.m.id !== stale?.v.m.id)) {
     if (needs.length >= 5) break;
     needs.push({
       key: `un-${v.m.id}`,

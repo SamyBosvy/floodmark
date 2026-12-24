@@ -649,6 +649,8 @@ export const en = {
     chartLabel: "Water level {exposure} against a reserve wall of {reserve}. Uncovered: {uncovered}.",
   },
   audit: {
+    dataAge: "Age of the data",
+    evidence: "Evidence",
     title: "Audit log",
     lead: "Every proposal, approval, block, override, AI draft and setting change. Entries can be added, never changed or removed.",
     col: { when: "When", who: "Who", action: "Action", entity: "On", before: "Before", after: "After", reason: "Reason" },

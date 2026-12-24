@@ -651,6 +651,8 @@ export const fr: Dictionary = {
     chartLabel: "Niveau d'eau de {exposure} face à un mur de réserve de {reserve}. Non couvert : {uncovered}.",
   },
   audit: {
+    dataAge: "Âge des données",
+    evidence: "Preuves",
     title: "Journal d'audit",
     lead: "Chaque proposition, approbation, blocage, dérogation, brouillon IA et changement de réglage. Les entrées s'ajoutent, sans jamais être modifiées ni supprimées.",
     col: { when: "Quand", who: "Qui", action: "Action", entity: "Sur", before: "Avant", after: "Après", reason: "Motif" },

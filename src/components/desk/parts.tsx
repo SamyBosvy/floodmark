@@ -216,54 +216,85 @@ export function DraftCard({ draft, evidenceRefs, proposal, compact }: { draft: A
   );
 }
 
-function json(v: unknown): string {
-  if (v === null || v === undefined) return "–";
-  if (typeof v !== "object") return String(v);
-  return Object.entries(v as Record<string, unknown>)
-    .map(([k, x]) => `${k}: ${typeof x === "object" && x !== null ? JSON.stringify(x) : typeof x === "number" ? Math.round(x * 100) / 100 : String(x)}`)
-    .join(" · ");
+type Fields = Record<string, unknown>;
+const isFields = (v: unknown): v is Fields => typeof v === "object" && v !== null && !Array.isArray(v);
+const list = (v: unknown) => (Array.isArray(v) ? v.join(", ") : typeof v === "string" ? v : "");
+/** Said already by the action's own name, or too long to repeat. */
+const NOT_SHOWN = new Set(["status", "kind", "text", "source", "type", "attempted", "snapshot", "snapshot_date"]);
+
+/** What a log entry changed, in plain sentences. An unknown field is shown as it was stored rather than hidden. */
+export function useAuditChange() {
+  const { t, td } = useI18n();
+  const f = useFmt();
+  const proposal = useProposalText();
+  return (r: Pick<AuditRow, "before" | "after">): string[] => {
+    const a = isFields(r.before) ? r.before : {};
+    const b = isFields(r.after) ? r.after : {};
+    const out: string[] = [];
+    const change = (from: string | null, to: string) => (from && from !== to ? `${from} → ${to}` : to);
+    const value = (v: unknown) => (typeof v !== "number" ? String(v) : v > 0 && v < 1 ? f.pct(v, v < 0.1 ? 2 : 0) : f.num(v, Number.isInteger(v) ? 0 : 1));
+    for (const [k, v] of Object.entries(b)) {
+      const old = a[k];
+      if (k === "proposal" && isFields(v)) out.push(change(isFields(old) ? proposal(old as unknown as ProposalJson) : null, proposal(v as unknown as ProposalJson)));
+      else if (k === "blocks" && Array.isArray(v)) {
+        const detail = Array.isArray(b["detail"]) ? (b["detail"] as unknown[]) : [];
+        v.forEach((code, i) => out.push(td(`block.${String(code)}`, isFields(detail[i]) ? (detail[i] as Record<string, string | number>) : undefined)));
+      } else if (k === "detail" || NOT_SHOWN.has(k) || v === null || v === undefined) continue;
+      else if (k === "effect" && isFields(v)) {
+        const was = isFields(old) ? old : {};
+        const to = v["target_balance"] ?? v["balance"];
+        const from = was["target_balance"] ?? was["balance"];
+        if (typeof to === "number") out.push(`${t("term.reserve")}: ${change(typeof from === "number" ? f.eur(from) : null, f.eur(to))}`);
+      } else if (k === "value") out.push(change(old === undefined ? null : value(old), value(v)));
+      else if (k === "snapshot_age_days") out.push(`${t("audit.dataAge")}: ${change(typeof old === "number" ? f.days(old) : null, f.days(Number(v)))}`);
+      else if (k === "evidence" || k === "cited") {
+        if (list(v)) out.push(`${t("audit.evidence")}: ${list(v)}`);
+      } else if (k === "role") out.push(change(old ? td(`roles.${String(old)}`) : null, td(`roles.${String(v)}`)));
+      else if (k === "dated_on") out.push(f.date(String(v)));
+      else out.push(`${k.replaceAll("_", " ")}: ${change(old === undefined || isFields(old) ? null : value(old), isFields(v) || Array.isArray(v) ? JSON.stringify(v) : value(v))}`);
+    }
+    return out;
+  };
 }
 
 export function AuditList({ rows, merchantName }: { rows: AuditRow[]; merchantName?: (id: string) => string | undefined }) {
   const { t, td } = useI18n();
   const f = useFmt();
+  const changes = useAuditChange();
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[56rem] text-left text-sm">
-        <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-          <tr>
-            <th className="px-3 py-2 font-medium">{t("audit.col.when")}</th>
-            <th className="px-3 py-2 font-medium">{t("audit.col.who")}</th>
-            <th className="px-3 py-2 font-medium">{t("audit.col.action")}</th>
-            <th className="px-3 py-2 font-medium">{t("audit.col.entity")}</th>
-            <th className="px-3 py-2 font-medium">{t("audit.col.before")}</th>
-            <th className="px-3 py-2 font-medium">{t("audit.col.after")}</th>
-            <th className="px-3 py-2 font-medium">{t("audit.col.reason")}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {rows.map((r) => (
-            <tr key={r.id} className="align-top">
-              <td className="num whitespace-nowrap px-3 py-2 text-xs">{f.dateTime(r.at)}</td>
-              <td className="px-3 py-2">
-                <span className="block">{r.actor_name}</span>
-                <span className="block text-xs text-muted-foreground">{td(`roles.${r.actor_role}`)}</span>
-              </td>
-              <td className="px-3 py-2">
+    <ul className="divide-y text-sm">
+      {rows.map((r) => {
+        const merchant = r.merchant_id ? merchantName?.(r.merchant_id) : undefined;
+        const subject = r.entity === "setting" ? td(`settings.key.${r.entity_id}`) : r.entity_id;
+        const lines = changes(r);
+        return (
+          <li key={r.id} className="grid gap-x-4 gap-y-1.5 px-4 py-3 @2xl:grid-cols-[9.5rem_10rem_minmax(0,1fr)]">
+            <span className="num text-xs text-muted-foreground @2xl:pt-0.5">{f.dateTime(r.at)}</span>
+            <span>
+              {r.actor_name}
+              <span className="ml-1.5 text-xs text-muted-foreground @2xl:ml-0 @2xl:block">{td(`roles.${r.actor_role}`)}</span>
+            </span>
+            <div className="min-w-0 space-y-1">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Tag level={r.action === "decision.blocked" ? "act" : "neutral"}>{td(`audit.action.${r.action}`)}</Tag>
-              </td>
-              <td className="px-3 py-2">
-                <span className="num block text-xs">{r.entity_id ?? "–"}</span>
-                {r.merchant_id && merchantName ? <span className="block text-xs text-muted-foreground">{merchantName(r.merchant_id)}</span> : null}
-              </td>
-              <td className="num max-w-56 break-words px-3 py-2 text-xs text-muted-foreground">{json(r.before)}</td>
-              <td className="num max-w-56 break-words px-3 py-2 text-xs">{json(r.after)}</td>
-              <td className="max-w-72 px-3 py-2 text-xs">{r.reason ?? "–"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+                {subject ? <span className={cn(r.entity === "setting" ? "font-medium" : "num text-xs")}>{subject}</span> : null}
+                {merchant && merchant !== subject ? <span className="text-muted-foreground">{merchant}</span> : null}
+              </p>
+              {lines.map((x) => (
+                <p key={x} className="break-words font-medium">
+                  {x}
+                </p>
+              ))}
+              {r.reason ? (
+                <p className="break-words">
+                  <span className="text-muted-foreground">{t("audit.col.reason")}:</span> {r.reason}
+                </p>
+              ) : null}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

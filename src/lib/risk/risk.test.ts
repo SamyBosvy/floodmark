@@ -27,6 +27,7 @@ import {
   refundExposure,
   replyAdvice,
   runDrill,
+  runGroupDrill,
   scorePoints,
   startingReserve,
   smallestChangeToLowerBand,
@@ -464,5 +465,24 @@ describe("figures in an AI draft", () => {
   it("lists what has moved since", () => {
     const now = factsFromSnapshot({ ...snapshot, avgDailyOnlineSales30: 4000, ead: 108000, targetReserve: 54000 });
     expect(figuresChanged(["exposure.future_delivery", "reserves.balance"], src.facts, now)).toEqual([{ field: "exposure.future_delivery", kind: "eur", then: 86400, now: 108000 }]);
+  });
+});
+
+describe("Portfolio drill: several merchants fail at once", () => {
+  const drill = (x: Partial<ExposureInputs>) => ({ ...FJORD, avgOnlineTicket: 800, avgDailyPayout: 4000, ...x });
+  // Fjord: 108,000 of exposure, 12,000 held. The other one: 10,800 of exposure, 50,000 held.
+  const r = runGroupDrill([{ id: "covered", inputs: drill({ avgDailyOnlineSales30: 400, reserveHeld: 50000 }) }, { id: "fjord", inputs: drill({}) }], "fails_today");
+  it("one merchant's spare reserve never pays for another's loss", () => {
+    expect(r.ead).toBeCloseTo(118800, 6);
+    expect(r.covered).toBeCloseTo(12000 + 10800, 6);
+    expect(r.uncovered).toBeCloseTo(96000, 6); // pooled, it would wrongly be 56,800
+    expect(r.unusedReserve).toBeCloseTo(39200, 6);
+  });
+  it("lists the largest loss first, and shows what the band targets would have left", () => {
+    expect(r.rows.map((x) => x.id)).toEqual(["fjord", "covered"]);
+    expect(r.uncoveredAtTarget).toBeCloseTo(54000, 6);
+  });
+  it("an empty group loses nothing", () => {
+    expect(runGroupDrill([], "fails_today")).toMatchObject({ ead: 0, uncovered: 0, rows: [] });
   });
 });

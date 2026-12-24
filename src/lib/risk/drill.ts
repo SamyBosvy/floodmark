@@ -136,3 +136,40 @@ export function runDrill(
     preventions: drillPreventions(scen, exposure),
   };
 }
+
+export interface GroupDrillRow {
+  id: string;
+  ead: number;
+  reserveHeld: number;
+  /** The part of the reserve that is used. What is left over belongs to this merchant and covers nobody else. */
+  covered: number;
+  uncovered: number;
+  /** What would stay uncovered had the merchant held its band target. */
+  uncoveredAtTarget: number;
+  waitingCustomers: number;
+}
+export interface GroupDrillResult {
+  /** Largest uncovered loss first. */
+  rows: GroupDrillRow[];
+  ead: number;
+  covered: number;
+  uncovered: number;
+  unusedReserve: number;
+  uncoveredAtTarget: number;
+  waitingCustomers: number;
+}
+
+/**
+ * Several merchants fail at once. Reserves are never pooled: each one covers its own merchant only,
+ * so the loss is the sum of the merchants' uncovered amounts, not total exposure minus total reserves.
+ */
+export function runGroupDrill(merchants: ReadonlyArray<{ id: string; inputs: DrillInputs }>, scenario: Scenario, t: Thresholds = DEFAULT_THRESHOLDS): GroupDrillResult {
+  const rows = merchants.map(({ id, inputs }): GroupDrillRow => {
+    const r = runDrill(inputs, scenario, undefined, t);
+    const { ead, reserveHeld, uncovered, targetReserve } = r.exposure;
+    return { id, ead, reserveHeld, covered: r.reserveCovers, uncovered, uncoveredAtTarget: Math.max(0, ead - Math.max(reserveHeld, targetReserve)), waitingCustomers: r.waitingCustomers };
+  });
+  rows.sort((a, b) => b.uncovered - a.uncovered || b.ead - a.ead);
+  const sum = (pick: (r: GroupDrillRow) => number) => rows.reduce((s, r) => s + pick(r), 0);
+  return { rows, ead: sum((r) => r.ead), covered: sum((r) => r.covered), uncovered: sum((r) => r.uncovered), unusedReserve: sum((r) => r.reserveHeld - r.covered), uncoveredAtTarget: sum((r) => r.uncoveredAtTarget), waitingCustomers: sum((r) => r.waitingCustomers) };
+}

@@ -44,3 +44,12 @@ it("the sign-in page runs Fjord's drill by itself, and the slider changes who pa
   fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
   expect(screen.getByText("The reserve covers it. Northwind would pay nothing.")).toBeInTheDocument();
 });
+
+it("a whole sector can fail in one run", async () => {
+  openScreen(DrillRoute, "drill", {}, { group: "sector:travel" });
+  fireEvent.click(await screen.findByText("Run the drill"));
+  // 108,000 and 216,000 of exposure, against 12,000 and 30,000 of reserve.
+  expect(screen.getByText("High-water line €324,000")).toBeInTheDocument();
+  expect(screen.getByText("Uncovered €282,000")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "lumen" })).toBeInTheDocument();
+});

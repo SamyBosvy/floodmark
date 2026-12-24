@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Slider } from "@/components/ui/slider";
 import { BandTag, Empty, PageHeader, Panel } from "@/components/desk/bits";
 import { DrillPicture, useRise } from "@/components/desk/DrillPicture";
+import { GroupDrill } from "@/components/desk/GroupDrill";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
@@ -17,13 +18,43 @@ import { SCENARIOS, runDrill, type Prevention, type Scenario } from "@/lib/risk"
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_desk/drill")({
-  validateSearch: z.object({ merchant: z.string().optional(), scenario: z.string().optional() }),
+  validateSearch: z.object({ merchant: z.string().optional(), scenario: z.string().optional(), group: z.string().optional() }),
   head: () => ({ meta: [{ title: `${en.drill.title} · ${en.app.name}` }, { name: "description", content: en.drill.lead }] }),
   loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery]),
   component: DrillPage,
 });
 
 function DrillPage() {
+  const desk = useDesk();
+  const { t } = useI18n();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { data: p } = useSuspenseQuery(portfolioQuery(desk.workspaceId));
+  const scenario: Scenario = SCENARIOS.includes(search.scenario as Scenario) ? (search.scenario as Scenario) : "fails_today";
+  const grouped = search.group !== undefined;
+  return (
+    <>
+      <PageHeader title={t("drill.title")} lead={t(grouped ? "drill.group.lead" : "drill.lead")} />
+      <div role="tablist" className="mb-4 inline-flex border">
+        {([false, true] as const).map((g) => (
+          <button
+            key={String(g)}
+            type="button"
+            role="tab"
+            aria-selected={grouped === g}
+            onClick={() => navigate({ to: ".", search: { scenario: search.scenario, ...(g ? { group: "sector:travel" } : {}) }, replace: true })}
+            className={cn("tap px-3 text-sm font-medium", grouped === g ? "bg-primary text-primary-foreground" : "bg-card hover:bg-accent")}
+          >
+            {t(g ? "drill.group.tab" : "drill.group.tabOne")}
+          </button>
+        ))}
+      </div>
+      {search.group !== undefined ? <GroupDrill p={p} group={search.group} scenario={scenario} onChange={(patch) => navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }), replace: true })} /> : <MerchantDrill />}
+    </>
+  );
+}
+
+function MerchantDrill() {
   const desk = useDesk();
   const can = permissions(desk);
   const { t } = useI18n();
@@ -69,7 +100,6 @@ function DrillPage() {
 
   return (
     <>
-      <PageHeader title={t("drill.title")} lead={t("drill.lead")} />
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
         <div className="space-y-1.5">
           <Label htmlFor="drill-merchant">{t("drill.merchant")}</Label>

@@ -76,7 +76,7 @@ export function InstallButton({ className, variant = "outline" }: { className?: 
   const inFrame = window.self !== window.top;
   return (
     <>
-      <Button type="button" variant={variant} onClick={onClick} className={cn("tap justify-start gap-2", className)}>
+      <Button type="button" variant={variant} onClick={onClick} className={cn("tap h-auto min-h-11 justify-start gap-2 whitespace-normal py-2 text-left", className)}>
         <Download className="size-4" aria-hidden="true" />
         {t("install.button")}
       </Button>

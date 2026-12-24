@@ -583,6 +583,15 @@ export const fr: Dictionary = {
     upToDate: "La proposition repose maintenant sur les chiffres du jour. Vous pouvez rédiger une nouvelle note ci-dessous.",
   },
   score: {
+    scale: {
+      title: "Tous les marchands actifs sur une seule échelle",
+      lead: "De 0 à 160 points. Chaque colonne couvre quatre points ; sa hauteur est le nombre de marchands.",
+      bin: "{min} à {max} points : {n} {n|marchand|marchands}",
+      count: "{n}",
+      hint: "Sélectionnez une colonne pour voir qui s'y trouve.",
+      overridden: "{n} {n|marchand est compté|marchands sont comptés} ici selon {n|ses|leurs} points, mais {n|a|ont} une autre bande par décision approuvée.",
+    },
+    bandsHint: "La probabilité de défaillance et la cible de couverture sont des hypothèses Northwind, pas des taux mesurés.",
     title: "Modèle de score",
     lead: "Une grille de points, pas de l'apprentissage automatique. Huit facteurs, de 0 à 20 points chacun. Plus de points, plus de risque.",
     total: "{total} points sur 160",

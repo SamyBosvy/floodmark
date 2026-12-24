@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { BandTag, PageHeader, Panel } from "@/components/desk/bits";
+import { ScoreScale } from "@/components/desk/ScoreScale";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
@@ -25,7 +26,10 @@ function ScorePage() {
   return (
     <>
       <PageHeader title={t("score.title")} lead={t("score.lead")} />
-      <Panel title={t("score.bandsTitle")} hint={t("common.pdNote")}>
+      <Panel title={t("score.scale.title")} hint={t("score.scale.lead")}>
+        <ScoreScale p={p} />
+      </Panel>
+      <Panel className="mt-6" title={t("score.bandsTitle")} hint={t("score.bandsHint")}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[36rem] text-left text-sm">
             <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
@@ -46,10 +50,7 @@ function ScorePage() {
                   <td className="num px-4 py-2 text-right">
                     {BAND_RANGES[b].min}–{BAND_RANGES[b].max}
                   </td>
-                  <td className="num px-4 py-2 text-right">
-                    {f.pct(p.thresholds.pd[b], 1)}
-                    <span className="block font-sans text-xs text-muted-foreground">{t("common.pdNote")}</span>
-                  </td>
+                  <td className="num px-4 py-2 text-right">{f.pct(p.thresholds.pd[b], 1)}</td>
                   <td className="num px-4 py-2 text-right">{f.pct(p.thresholds.coverage[b])}</td>
                   <td className="num px-4 py-2 text-right">{p.active.filter((v) => v.band === b).length}</td>
                 </tr>

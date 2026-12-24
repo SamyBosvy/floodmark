@@ -581,6 +581,15 @@ export const en = {
     upToDate: "The proposal now rests on today's figures. You can draft a new memo below.",
   },
   score: {
+    scale: {
+      title: "Every active merchant on one scale",
+      lead: "0 to 160 points. Each column covers four points, and its height is the number of merchants.",
+      bin: "{min} to {max} points: {n} {n|merchant|merchants}",
+      count: "{n}",
+      hint: "Select a column to see who is in it.",
+      overridden: "{n} {n|merchant is|merchants are} counted here by points, but {n|has|have} another band by an approved override.",
+    },
+    bandsHint: "The chance of failure and the coverage target are Northwind assumptions, not measured rates.",
     title: "Score model",
     lead: "A points table, not machine learning. Eight factors, 0 to 20 points each. More points mean more risk.",
     total: "{total} of 160 points",

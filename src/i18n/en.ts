@@ -106,6 +106,11 @@ export const en = {
     none: "No role",
   },
   auth: {
+    drillTitle: "{name}, if it failed today",
+    drillBody: "It sells trips on average {days} days before they are taken. Customers could claim back {exposure}.",
+    drillSlider: "Move the reserve Northwind holds",
+    drillPays: "Northwind would pay {amount}.",
+    drillCovered: "The reserve covers it. Northwind would pay nothing.",
     title: "Sign in to Floodmark",
     signIn: "Sign in",
     createAccount: "Create my account",

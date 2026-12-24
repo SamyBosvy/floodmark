@@ -108,6 +108,11 @@ export const fr: Dictionary = {
     none: "Aucun rôle",
   },
   auth: {
+    drillTitle: "{name}, si l'entreprise faisait faillite aujourd'hui",
+    drillBody: "Elle vend des voyages en moyenne {days} jours avant le départ. Les clients pourraient réclamer {exposure}.",
+    drillSlider: "Déplacez la réserve détenue par Northwind",
+    drillPays: "Northwind paierait {amount}.",
+    drillCovered: "La réserve couvre tout. Northwind ne paierait rien.",
     title: "Connexion à Floodmark",
     signIn: "Se connecter",
     createAccount: "Créer mon compte",

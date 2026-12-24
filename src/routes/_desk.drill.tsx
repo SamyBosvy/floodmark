@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { BandTag, Empty, PageHeader, Panel } from "@/components/desk/bits";
+import { DrillPicture, useRise } from "@/components/desk/DrillPicture";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
@@ -22,61 +23,6 @@ export const Route = createFileRoute("/_desk/drill")({
   component: DrillPage,
 });
 
-const W = 600;
-const H = 300;
-const WALL = { x: 372, width: 14 };
-
-/**
- * The exposure is the water on the left, the reserve is the wall, and Northwind is the dry side.
- * Water stands on the right only when it comes over the wall, and only as much as the reserve does not cover.
- * Both sides use the same scale, so the heights can be compared.
- */
-function DrillPicture({ exposure, level, reserve, ran }: { exposure: number; level: number; reserve: number; ran: boolean }) {
-  const { t } = useI18n();
-  const f = useFmt();
-  const max = Math.max(exposure, reserve, 1) * 1.18;
-  const y = (value: number) => H - (value / max) * H;
-  const spilled = Math.max(0, level - reserve);
-  const dry = WALL.x + WALL.width;
-  const wallTop = Math.min(H - 4, y(reserve));
-  const levelText = Math.max(18, y(level) - 9);
-  // Under the wall's top when the high-water label is in the way above it.
-  const reserveText = ran && Math.abs(levelText - (wallTop - 9)) < 24 ? Math.min(H - 8, wallTop + 20) : Math.max(17, wallTop - 9);
-  const label = (x: number, at: number, text: string, anchor: "start" | "end", strong = false) => (
-    <text x={x} y={at} textAnchor={anchor} strokeWidth="6" strokeLinejoin="round" paintOrder="stroke" className={cn("fill-foreground stroke-card font-mono text-[17px]", strong && "font-medium")}>
-      {text}
-    </text>
-  );
-  return (
-    <svg viewBox={`0 0 ${W} ${H + 28}`} className="h-auto w-full" role="img" aria-label={t("drill.chartLabel", { exposure: f.eur(ran ? exposure : 0), reserve: f.eur(reserve), uncovered: f.eur(ran ? Math.max(0, exposure - reserve) : 0) })}>
-      <defs>
-        <pattern id="over" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="14" height="14" className="fill-uncovered" />
-          <rect width="3" height="14" className="fill-act" opacity="0.45" />
-        </pattern>
-      </defs>
-      <rect width={WALL.x} height={H} className="fill-muted" />
-      {/* Held back by the wall, then the part that rises above it. */}
-      <rect y={y(Math.min(level, reserve))} width={WALL.x} height={H - y(Math.min(level, reserve))} className="fill-water" />
-      {spilled > 0 ? (
-        <>
-          <rect data-part="over" y={y(level)} width={WALL.x} height={y(reserve) - y(level)} fill="url(#over)" />
-          <path data-part="spill" d={`M ${WALL.x} ${y(level)} H ${dry} Q ${dry + 26} ${y(level)} ${dry + 30} ${H} H ${dry} V ${wallTop} H ${WALL.x} Z`} fill="url(#over)" />
-          <rect data-part="pool" x={dry} y={y(spilled)} width={W - dry} height={H - y(spilled)} fill="url(#over)" />
-        </>
-      ) : null}
-      <rect data-part="wall" x={WALL.x} y={wallTop} width={WALL.width} height={H - wallTop} className="fill-foreground" />
-      <line x1="0" x2={W} y1={H} y2={H} className="stroke-foreground" strokeWidth="2" />
-      {ran ? <line x1="0" x2={WALL.x} y1={y(level)} y2={y(level)} className="stroke-foreground" strokeWidth="2" /> : null}
-      {label(WALL.x - 8, reserveText, `${t("drill.reserveWall")} ${f.eur(reserve)}`, "end")}
-      {ran ? label(8, levelText, `${t("drill.highWater")} ${f.eur(level)}`, "start", true) : null}
-      {spilled > 0 ? label(W - 8, Math.max(17, y(spilled) - 9), `${t("term.uncovered")} ${f.eur(spilled)}`, "end", true) : null}
-      <text x="4" y={H + 20} className="fill-muted-foreground text-[16px]">{t("drill.sideExposure")}</text>
-      <text x={W - 4} y={H + 20} textAnchor="end" className="fill-muted-foreground text-[16px]">{t("drill.sideNorthwind")}</text>
-    </svg>
-  );
-}
-
 function DrillPage() {
   const desk = useDesk();
   const can = permissions(desk);
@@ -88,19 +34,14 @@ function DrillPage() {
   const ordered = [...p.active].sort((a, b) => (b.m.story ? 1 : 0) - (a.m.story ? 1 : 0) || b.exposure.uncovered - a.exposure.uncovered);
   const v = p.active.find((x) => x.m.id === search.merchant) ?? p.active.find((x) => x.m.story === "fjord") ?? ordered[0];
   const scenario: Scenario = SCENARIOS.includes(search.scenario as Scenario) ? (search.scenario as Scenario) : "fails_today";
-  const [ran, setRan] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const { ran, progress, run, reset } = useRise();
   const [reserve, setReserve] = useState<number | null>(null);
-  const frame = useRef<number | null>(null);
 
   // A new merchant or scenario is a new drill.
   useEffect(() => {
-    setRan(false);
-    setProgress(0);
+    reset();
     setReserve(null);
-    if (frame.current) cancelAnimationFrame(frame.current);
-  }, [v?.m.id, scenario]);
-  useEffect(() => () => void (frame.current && cancelAnimationFrame(frame.current)), []);
+  }, [v?.m.id, scenario, reset]);
 
   if (!v) {
     return (
@@ -121,22 +62,7 @@ function DrillPage() {
     : x.kind === "limit" ? t("drill.prevent.limit", { amount: f.eur(x.monthlySalesLimit) })
     : t(`drill.prevent.${x.kind}`, { amount: f.eur(x.amount), band: v.band });
 
-  const run = () => {
-    setRan(true);
-    if (frame.current) cancelAnimationFrame(frame.current);
-    // Reduced motion: show the final state directly.
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setProgress(1);
-    const start = performance.now();
-    const tick = (now: number) => {
-      const x = Math.min(1, (now - start) / 1400);
-      setProgress(1 - Math.pow(1 - x, 3));
-      if (x < 1) frame.current = requestAnimationFrame(tick);
-    };
-    setProgress(0);
-    frame.current = requestAnimationFrame(tick);
-  };
-
-  const level = e.ead * (ran ? progress : 0);
+  const level = e.ead * progress;
   const shownUncovered = Math.max(0, level - e.reserveHeld);
   const sliderMax = Math.max(Math.ceil((e.ead * 1.2) / 1000) * 1000, held, 1000);
   const set = (patch: { merchant?: string; scenario?: string }) => navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }), replace: true });

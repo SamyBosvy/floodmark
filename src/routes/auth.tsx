@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/desk/bits";
+import { FjordDrill } from "@/components/desk/FjordDrill";
 import { InstallButton } from "@/components/desk/InstallButton";
 import { LanguageSwitch } from "@/components/desk/Prefs";
 import { useI18n, type TKey } from "@/i18n";
@@ -140,7 +141,7 @@ function AuthPage() {
         </div>
         <LanguageSwitch />
       </div>
-      <main className="mx-auto grid w-full max-w-5xl gap-8 px-4 pb-16 pt-4 md:grid-cols-[minmax(0,1fr)_24rem] md:pt-12">
+      <main className="mx-auto grid content-start w-full max-w-5xl gap-8 px-4 pb-16 pt-4 md:grid-cols-[minmax(0,1fr)_24rem] md:pt-12">
         <section className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("app.tagline")}</p>
           <h1 className="mt-2 max-w-xl text-3xl font-semibold tracking-tight sm:text-4xl">{t("exposure.lead")}</h1>
@@ -155,17 +156,9 @@ function AuthPage() {
             </Link>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">{t("auth.demoHint")}</p>
-          {/* The high-water line: where a loss would reach, against the reserve. */}
-          <div className="mt-10 hidden max-w-xl md:block" aria-hidden="true">
-            <div className="relative h-28 border-b border-l border-r border-foreground/60">
-              <div className="absolute inset-x-0 bottom-0 h-20 bg-water/25" />
-              <div className="absolute inset-x-0 bottom-20 h-px bg-foreground" />
-              <div className="absolute bottom-0 left-8 h-9 w-2 bg-foreground" />
-            </div>
-          </div>
         </section>
 
-        <section className="border bg-card" aria-label={t("auth.title")}>
+        <section className="self-start border bg-card md:col-start-2 md:row-span-2 md:row-start-1" aria-label={t("auth.title")}>
           {mode === "forgot" ? (
             <div className="border-b px-5 py-4">
               <h2 className="text-base font-semibold">{t("auth.forgotTitle")}</h2>
@@ -238,6 +231,10 @@ function AuthPage() {
             ) : null}
           </form>
         </section>
+
+        <div className="min-w-0 max-w-xl">
+          <FjordDrill />
+        </div>
       </main>
     </div>
   );

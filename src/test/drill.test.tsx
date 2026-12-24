@@ -1,8 +1,13 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { Route as DrillRoute } from "@/routes/_desk.drill";
-import { openScreen } from "./desk-fixture";
+import { FjordDrill } from "@/components/desk/FjordDrill";
+import { I18nProvider } from "@/i18n";
+import { portfolioQuery } from "@/lib/desk/queries";
+import { DEMO_WORKSPACE_ID } from "@/lib/desk/types";
+import { openScreen, portfolio } from "./desk-fixture";
 
 // Reduced motion shows the final state at once.
 beforeEach(() => {
@@ -21,4 +26,21 @@ it("the dry side stays dry until the drill runs, then holds exactly what the res
   // Same scale on both sides: 12,000 of wall and 96,000 of pool make up the 108,000 of water.
   const height = (name: string) => Number(part(name)?.getAttribute("height"));
   expect(height("pool") / height("wall")).toBeCloseTo(8, 5);
+});
+
+it("the sign-in page runs Fjord's drill by itself, and the slider changes who pays", () => {
+  const qc = new QueryClient();
+  const p = portfolio();
+  p.active.forEach((v) => (v.m.story = v.m.id));
+  qc.setQueryData(portfolioQuery(DEMO_WORKSPACE_ID).queryKey, p);
+  render(
+    <QueryClientProvider client={qc}>
+      <I18nProvider>
+        <FjordDrill />
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+  expect(screen.getByText("Northwind would pay €96,000.")).toBeInTheDocument();
+  fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
+  expect(screen.getByText("The reserve covers it. Northwind would pay nothing.")).toBeInTheDocument();
 });

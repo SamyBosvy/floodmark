@@ -12,7 +12,7 @@ import "@/routeTree.gen";
 const desk = demoDesk("risk_analyst");
 
 /** Two merchants with the same sales. At 60% delivered later and 45 days ahead, 4,000 a day is 108,000 of exposure. */
-function portfolio() {
+export function portfolio() {
   const merchant = (id: string) => ({ id, workspace_id: desk.workspaceId, name: id, legal_form: "company", sector: "travel", mcc: "4722", country: "IE", onboarded_on: "2026-01-01", kyc_tier: "High", health_score: 80, status: "active", failed_on: null, negative_balance: 0, negative_days_90: 0, story: null });
   const metrics = (id: string, daily: number) => ({ merchant_id: id, online_sales_30: daily * 30, online_count_30: 100, share_later: 0.6, days_to_delivery: 45, sales_30: daily * 30, card_sales_30: daily * 30, card_sales_90: daily * 90, refunds_30: 0, card_refunds_30: 0, dispute_value_90: 0, disputes_won: 0, disputes_lost: 0, disputes_12m: 0, online_count_12m: 0, online_count_mtd: 0, online_sales_mtd: 0, visa_online_mtd: 0, mc_payments_last_month: 0, visa_fraud_mtd: 0, visa_disputes_mtd: 0, mc_chargebacks_mtd: 0, fraud_value_mtd: 0, card_count_last_month: 0, failed_peak: 0, failed_avg_30: 0, last_loaded_at: "2026-12-22T05:10:00Z" });
   const score = (id: string) => ({ id: `s-${id}`, merchant_id: id, scored_on: "2026-12-21", points: {}, total: 100, band: "D", override_band: null, override_reason: null });

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Ban, BadgeCheck, CalendarCheck, Check, ClipboardCheck, Download, FilePlus, Gavel, Landmark, KeyRound, ListTodo, Paperclip, Pencil, Send, SlidersHorizontal, Sparkles, StickyNote, Undo2, X, type LucideIcon } from "lucide-react";
+import { Ban, DoorClosed, BadgeCheck, CalendarCheck, Check, ClipboardCheck, Download, FilePlus, Gavel, Landmark, KeyRound, ListTodo, Paperclip, Pencil, Send, SlidersHorizontal, Sparkles, StickyNote, Undo2, X, type LucideIcon } from "lucide-react";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import type { AuditRow } from "@/lib/desk/types";
@@ -35,6 +35,13 @@ const LOOK: Record<string, [LucideIcon, Level | "neutral"]> = {
   "dispute.sent": [Send, "safe"],
   "dispute.step": [Gavel, "neutral"],
   "dispute.evidence_added": [Paperclip, "neutral"],
+  "closure.planned": [DoorClosed, "neutral"],
+  "closure.approved": [Check, "safe"],
+  "closure.returned": [Undo2, "watch"],
+  "closure.cancelled": [X, "neutral"],
+  "closure.sent": [Send, "neutral"],
+  "closure.match": [ListTodo, "watch"],
+  "closure.released": [Check, "safe"],
   "credit.submitted": [Landmark, "neutral"],
   "credit.decided": [Gavel, "neutral"],
   "quality.scored": [ClipboardCheck, "neutral"],
@@ -81,6 +88,7 @@ export function AuditTimeline({ rows, merchantName, decisionId }: Props) {
     if (r.entity === "ai_draft") return typeof after["kind"] === "string" ? td(`audit.draft.${after["kind"]}`) : t("audit.draft.any");
     if (r.entity === "note") return t("audit.aNote");
     if (r.entity === "task") return <span className="font-medium">“{r.entity_id}”</span>;
+    if (r.entity === "closure") return <span className="font-medium">{r.entity_id}</span>;
     if (r.entity === "credit") return t("audit.aCredit");
     if (r.entity === "merchant") return t("audit.aReview");
     const ref = r.entity_id ?? "";
@@ -97,7 +105,7 @@ export function AuditTimeline({ rows, merchantName, decisionId }: Props) {
     const after = (typeof r.after === "object" && r.after !== null ? r.after : {}) as Record<string, unknown>;
     const attempted = r.action === "decision.blocked" ? `_${String(after["attempted"] ?? "submit")}` : "";
     const [before = "", rest = ""] = td(`audit.did.${r.action.replace(".", "_")}${attempted}`).split("{what}");
-    const merchant = r.merchant_id ? merchantName?.(r.merchant_id) : undefined;
+    const merchant = r.merchant_id && r.entity !== "closure" ? merchantName?.(r.merchant_id) : undefined;
     return (
       <>
         <span className="font-semibold">{r.actor_name}</span> {before}

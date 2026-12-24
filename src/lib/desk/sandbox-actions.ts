@@ -4,6 +4,7 @@ import { addDays, todayUtc } from "@/lib/format";
 import { MAX_BULK_LOSSES, SOURCE_FIELDS, analyseDraft, ce3Text, checkCe3, checkDecision, checkEvidence, scoreOf, type Block, type Ce3Input, type Flag, type Marks, type StepEvent } from "@/lib/risk";
 import type { SaveDecisionInput } from "./decisions.server";
 import { approvedReserve, figuresOf, reviewEntry } from "./effects";
+import { closureStepEntry, closuresOf, isOver, openDisputeValue, planClosureEntry, stageOf, withReserveOf, type PlanClosureInput, type StepClosureInput } from "./closure-log";
 import { creditReviews, decideEntry, submitEntry, type DecideCreditInput, type SubmitCreditInput } from "./credit-log";
 import { endsWith, stateOf, stepEntry, stepsByDispute } from "./dispute-steps";
 import { draftSources } from "./figures";
@@ -315,6 +316,30 @@ async function recordStep(c: DemoContext, input: { disputeId: string; step: Step
   return ok({ ref: d.ref });
 }
 
+const closer = (c: DemoContext) => ({ id: me(c), mayPropose: permissions(c.desk).propose, mayReview: permissions(c.desk).review });
+async function planClosure(c: DemoContext, input: PlanClosureInput): Promise<Result<{ id: string }>> {
+  const { portfolio: p, disputes } = await read(c);
+  const v = p.merchants.find((x) => x.m.id === input.merchantId);
+  if (!v) return fail("not_found");
+  const running = closuresOf(await c.qc.ensureQueryData(auditQuery(c.desk.workspaceId))).find((x) => x.merchantId === v.m.id && !isOver(stageOf(withReserveOf(x, v, p.today), v, p.today, openDisputeValue(disputes, v.m.id))));
+  const id = crypto.randomUUID();
+  const entry = planClosureEntry(id, closer(c), v, running, input, p.today);
+  if ("refused" in entry) return fail(entry.refused);
+  log(c, entry);
+  return ok({ id });
+}
+/** `on` lets a demo visitor act on a later date, because a closure takes months. The server ignores it. */
+async function stepClosure(c: DemoContext, input: StepClosureInput & { on?: string }): Promise<Result<{ id: string }>> {
+  const { portfolio: p, disputes } = await read(c);
+  const x = closuresOf(await c.qc.ensureQueryData(auditQuery(c.desk.workspaceId))).find((k) => k.id === input.closureId);
+  const v = p.merchants.find((k) => k.m.id === x?.merchantId);
+  if (!x || !v) return fail("not_found");
+  const entry = closureStepEntry(closer(c), v, x, input, input.on && input.on > p.today ? input.on : p.today, openDisputeValue(disputes, v.m.id));
+  if ("refused" in entry) return fail(entry.refused);
+  log(c, entry);
+  return ok({ id: x.id });
+}
+
 async function submitCredit(c: DemoContext, input: SubmitCreditInput): Promise<Result<{ id: string }>> {
   if (!permissions(c.desk).propose) return fail("forbidden");
   const p = (await read(c)).portfolio;
@@ -436,4 +461,4 @@ async function resolveDraft(c: DemoContext, input: { id: string; action: "accept
   return ok(null);
 }
 
-export const DEMO_ACTIONS = { recordReview, addPurchaseHistory, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, scoreCase, agreeCase, submitCredit, decideCredit, proposeSetting, reviewSetting, generateDraft, resolveDraft };
+export const DEMO_ACTIONS = { recordReview, addPurchaseHistory, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, scoreCase, agreeCase, submitCredit, decideCredit, planClosure, stepClosure, proposeSetting, reviewSetting, generateDraft, resolveDraft };

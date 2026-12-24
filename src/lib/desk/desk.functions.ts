@@ -1,7 +1,8 @@
+import { CLOSURE_STEPS } from "./closure-log";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CE3_DESCRIPTION_MAX, CE3_MATCHES, MAX_BULK_LOSSES, ACCOUNT_BASES, CREDIT_CONDITIONS, CREDIT_OUTCOMES, MARKS, SEATS, STEP_EVENTS } from "@/lib/risk";
+import { CE3_DESCRIPTION_MAX, CE3_MATCHES, MAX_BULK_LOSSES, ACCOUNT_BASES, CREDIT_CONDITIONS, CREDIT_OUTCOMES, GROUNDS, MARKS, SEATS, STEP_EVENTS } from "@/lib/risk";
 import { fail, type Result } from "./result";
 
 const uuid = z.string().uuid();
@@ -122,6 +123,17 @@ export const recordStepFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ disputeId: uuid, step: z.enum(STEP_EVENTS), note: z.string().trim().min(10).max(2000) }).parse(d))
   .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).recordStep(context.supabase, a, data)));
+
+export const planClosureFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ merchantId: uuid, ground: z.enum(GROUNDS), lastDay: day, lastDelivery: day, match: z.number().int().min(1).max(14).nullable(), lang: z.enum(["en", "fr"]), reason: z.string().trim().min(20).max(2000), compliance: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./closure.server")).planClosure(context.supabase, a, data)));
+export const stepClosureFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ closureId: uuid, step: z.enum(CLOSURE_STEPS), reason: z.string().trim().max(2000) }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./closure.server")).stepClosure(context.supabase, a, data)));
 
 const money = z.number().finite().min(-1e9).max(1e9);
 export const submitCreditFn = createServerFn({ method: "POST" })

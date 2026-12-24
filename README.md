@@ -29,6 +29,7 @@ An analyst's draft asks for a €43,200 reserve. It rests on data that is 11 day
 - **Merchants list:** ready-made and personal views, sorting on any figure, CSV export, and two merchants side by side.
 - **Notes and tasks:** on each merchant and in one list, with an owner and a due date. They are entries in the audit log, so they stay on record.
 - **Credit reviews:** what a merchant's own accounts say about its ability to pay customers back, the reserve that follows, a decision by a Risk Lead or a committee depending on size, and a one-page committee memo.
+- **Account closures:** notice, letters in English and French, the MATCH report, and a reserve that goes back as deliveries and dispute periods end. Closed merchants stay visible on the exposure page until their customers can no longer dispute.
 - **Quality checks:** each finished month a fixed sample of finished disputes is marked on five weighted points. Some are marked by two reviewers without seeing each other's marks, and a lead settles the difference.
 - **Refund early or fight:** what refunding disputes before they are filed (RDR, CDRN, Ethoca) costs, and what it does to the Visa and Mastercard ratios.
 - **Compelling Evidence 3.0:** a line-by-line check of two earlier payments against Visa's rule for card-absent fraud.

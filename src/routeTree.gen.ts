@@ -17,6 +17,7 @@ import { Route as DemoRouteImport } from './routes/demo'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as DeskAccessRouteImport } from './routes/_desk.access'
 import { Route as DeskAuditRouteImport } from './routes/_desk.audit'
+import { Route as DeskClosuresRouteImport } from './routes/_desk.closures'
 import { Route as DeskCompareRouteImport } from './routes/_desk.compare'
 import { Route as DeskCreditRouteImport } from './routes/_desk.credit'
 import { Route as DeskDecisionsRouteImport } from './routes/_desk.decisions'
@@ -31,6 +32,7 @@ import { Route as DeskScoreRouteImport } from './routes/_desk.score'
 import { Route as DeskSettingsRouteImport } from './routes/_desk.settings'
 import { Route as DeskSqlRouteImport } from './routes/_desk.sql'
 import { Route as DeskTasksRouteImport } from './routes/_desk.tasks'
+import { Route as DeskClosureLetterClosureIdRouteImport } from './routes/_desk.closure-letter.$closureId'
 import { Route as DeskCreditMemoReviewIdRouteImport } from './routes/_desk.credit-memo.$reviewId'
 import { Route as DeskMemoDecisionIdRouteImport } from './routes/_desk.memo.$decisionId'
 import { Route as DeskMerchantsIndexRouteImport } from './routes/_desk.merchants.index'
@@ -73,6 +75,11 @@ const DeskAccessRoute = DeskAccessRouteImport.update({
 const DeskAuditRoute = DeskAuditRouteImport.update({
   id: '/audit',
   path: '/audit',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskClosuresRoute = DeskClosuresRouteImport.update({
+  id: '/closures',
+  path: '/closures',
   getParentRoute: () => DeskRoute,
 } as any)
 const DeskCompareRoute = DeskCompareRouteImport.update({
@@ -145,6 +152,12 @@ const DeskTasksRoute = DeskTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => DeskRoute,
 } as any)
+const DeskClosureLetterClosureIdRoute =
+  DeskClosureLetterClosureIdRouteImport.update({
+    id: '/closure-letter/$closureId',
+    path: '/closure-letter/$closureId',
+    getParentRoute: () => DeskRoute,
+  } as any)
 const DeskCreditMemoReviewIdRoute = DeskCreditMemoReviewIdRouteImport.update({
   id: '/credit-memo/$reviewId',
   path: '/credit-memo/$reviewId',
@@ -174,6 +187,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/access': typeof DeskAccessRoute
   '/audit': typeof DeskAuditRoute
+  '/closures': typeof DeskClosuresRoute
   '/compare': typeof DeskCompareRoute
   '/credit': typeof DeskCreditRoute
   '/decisions': typeof DeskDecisionsRoute
@@ -188,6 +202,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof DeskSettingsRoute
   '/sql': typeof DeskSqlRoute
   '/tasks': typeof DeskTasksRoute
+  '/closure-letter/$closureId': typeof DeskClosureLetterClosureIdRoute
   '/credit-memo/$reviewId': typeof DeskCreditMemoReviewIdRoute
   '/memo/$decisionId': typeof DeskMemoDecisionIdRoute
   '/merchants/$merchantId': typeof DeskMerchantsMerchantIdRoute
@@ -201,6 +216,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/access': typeof DeskAccessRoute
   '/audit': typeof DeskAuditRoute
+  '/closures': typeof DeskClosuresRoute
   '/compare': typeof DeskCompareRoute
   '/credit': typeof DeskCreditRoute
   '/decisions': typeof DeskDecisionsRoute
@@ -215,6 +231,7 @@ export interface FileRoutesByTo {
   '/settings': typeof DeskSettingsRoute
   '/sql': typeof DeskSqlRoute
   '/tasks': typeof DeskTasksRoute
+  '/closure-letter/$closureId': typeof DeskClosureLetterClosureIdRoute
   '/credit-memo/$reviewId': typeof DeskCreditMemoReviewIdRoute
   '/memo/$decisionId': typeof DeskMemoDecisionIdRoute
   '/merchants/$merchantId': typeof DeskMerchantsMerchantIdRoute
@@ -230,6 +247,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_desk/access': typeof DeskAccessRoute
   '/_desk/audit': typeof DeskAuditRoute
+  '/_desk/closures': typeof DeskClosuresRoute
   '/_desk/compare': typeof DeskCompareRoute
   '/_desk/credit': typeof DeskCreditRoute
   '/_desk/decisions': typeof DeskDecisionsRoute
@@ -244,6 +262,7 @@ export interface FileRoutesById {
   '/_desk/settings': typeof DeskSettingsRoute
   '/_desk/sql': typeof DeskSqlRoute
   '/_desk/tasks': typeof DeskTasksRoute
+  '/_desk/closure-letter/$closureId': typeof DeskClosureLetterClosureIdRoute
   '/_desk/credit-memo/$reviewId': typeof DeskCreditMemoReviewIdRoute
   '/_desk/memo/$decisionId': typeof DeskMemoDecisionIdRoute
   '/_desk/merchants/$merchantId': typeof DeskMerchantsMerchantIdRoute
@@ -259,6 +278,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/access'
     | '/audit'
+    | '/closures'
     | '/compare'
     | '/credit'
     | '/decisions'
@@ -273,6 +293,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sql'
     | '/tasks'
+    | '/closure-letter/$closureId'
     | '/credit-memo/$reviewId'
     | '/memo/$decisionId'
     | '/merchants/$merchantId'
@@ -286,6 +307,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/access'
     | '/audit'
+    | '/closures'
     | '/compare'
     | '/credit'
     | '/decisions'
@@ -300,6 +322,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sql'
     | '/tasks'
+    | '/closure-letter/$closureId'
     | '/credit-memo/$reviewId'
     | '/memo/$decisionId'
     | '/merchants/$merchantId'
@@ -314,6 +337,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_desk/access'
     | '/_desk/audit'
+    | '/_desk/closures'
     | '/_desk/compare'
     | '/_desk/credit'
     | '/_desk/decisions'
@@ -328,6 +352,7 @@ export interface FileRouteTypes {
     | '/_desk/settings'
     | '/_desk/sql'
     | '/_desk/tasks'
+    | '/_desk/closure-letter/$closureId'
     | '/_desk/credit-memo/$reviewId'
     | '/_desk/memo/$decisionId'
     | '/_desk/merchants/$merchantId'
@@ -399,6 +424,13 @@ declare module '@tanstack/react-router' {
       path: '/audit'
       fullPath: '/audit'
       preLoaderRoute: typeof DeskAuditRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/closures': {
+      id: '/_desk/closures'
+      path: '/closures'
+      fullPath: '/closures'
+      preLoaderRoute: typeof DeskClosuresRouteImport
       parentRoute: typeof DeskRoute
     }
     '/_desk/compare': {
@@ -499,6 +531,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskTasksRouteImport
       parentRoute: typeof DeskRoute
     }
+    '/_desk/closure-letter/$closureId': {
+      id: '/_desk/closure-letter/$closureId'
+      path: '/closure-letter/$closureId'
+      fullPath: '/closure-letter/$closureId'
+      preLoaderRoute: typeof DeskClosureLetterClosureIdRouteImport
+      parentRoute: typeof DeskRoute
+    }
     '/_desk/credit-memo/$reviewId': {
       id: '/_desk/credit-memo/$reviewId'
       path: '/credit-memo/$reviewId'
@@ -533,6 +572,7 @@ declare module '@tanstack/react-router' {
 interface DeskRouteChildren {
   DeskAccessRoute: typeof DeskAccessRoute
   DeskAuditRoute: typeof DeskAuditRoute
+  DeskClosuresRoute: typeof DeskClosuresRoute
   DeskCompareRoute: typeof DeskCompareRoute
   DeskCreditRoute: typeof DeskCreditRoute
   DeskDecisionsRoute: typeof DeskDecisionsRoute
@@ -547,6 +587,7 @@ interface DeskRouteChildren {
   DeskSettingsRoute: typeof DeskSettingsRoute
   DeskSqlRoute: typeof DeskSqlRoute
   DeskTasksRoute: typeof DeskTasksRoute
+  DeskClosureLetterClosureIdRoute: typeof DeskClosureLetterClosureIdRoute
   DeskCreditMemoReviewIdRoute: typeof DeskCreditMemoReviewIdRoute
   DeskMemoDecisionIdRoute: typeof DeskMemoDecisionIdRoute
   DeskMerchantsMerchantIdRoute: typeof DeskMerchantsMerchantIdRoute
@@ -556,6 +597,7 @@ interface DeskRouteChildren {
 const DeskRouteChildren: DeskRouteChildren = {
   DeskAccessRoute: DeskAccessRoute,
   DeskAuditRoute: DeskAuditRoute,
+  DeskClosuresRoute: DeskClosuresRoute,
   DeskCompareRoute: DeskCompareRoute,
   DeskCreditRoute: DeskCreditRoute,
   DeskDecisionsRoute: DeskDecisionsRoute,
@@ -570,6 +612,7 @@ const DeskRouteChildren: DeskRouteChildren = {
   DeskSettingsRoute: DeskSettingsRoute,
   DeskSqlRoute: DeskSqlRoute,
   DeskTasksRoute: DeskTasksRoute,
+  DeskClosureLetterClosureIdRoute: DeskClosureLetterClosureIdRoute,
   DeskCreditMemoReviewIdRoute: DeskCreditMemoReviewIdRoute,
   DeskMemoDecisionIdRoute: DeskMemoDecisionIdRoute,
   DeskMerchantsMerchantIdRoute: DeskMerchantsMerchantIdRoute,

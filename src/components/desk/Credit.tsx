@@ -348,8 +348,8 @@ export function CreditOnRecord({ r, v, p }: { r: CreditReview; v: MerchantView; 
                 ) : null}
                 {d.outcome === "declined" && can.propose && v.m.status === "active" ? (
                   <Button asChild variant="outline" className="tap mt-3">
-                    <Link to="/propose" search={{ merchant: v.m.id, option: "close_account" }}>
-                      {t("credit.proposeClose")}
+                    <Link to="/closures" search={{ m: v.m.id }}>
+                      {t("closure.planTitle")}
                     </Link>
                   </Button>
                 ) : null}

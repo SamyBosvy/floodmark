@@ -282,7 +282,14 @@ function ProposeForm() {
               {proposal?.kind === "rolling" ? t("calc.rollingNote", { days: proposal.daysHeld, pct: f.pct(proposal.percentage) }) : null}
               {effect && (proposal?.kind === "fixed" || proposal?.kind === "payout_delay") ? t("calc.oneOff", { amount: f.eur(effect.oneOffHeld), days: f.num(effect.daysOfPayoutsHeld, 1) }) : null}
               {proposal?.kind === "limit" ? t("calc.limitNote", { daily: f.eur(proposal.monthlySalesLimit / 30) }) : null}
-              {option === "close_account" ? t("calc.closeNote") : null}
+              {option === "close_account" ? (
+                <>
+                  {t("calc.closeNote")}{" "}
+                  <Link to="/closures" search={{ m: v.m.id }} className="font-medium text-foreground underline underline-offset-4">
+                    {t("closure.planFirst")}
+                  </Link>
+                </>
+              ) : null}
             </p>
           </div>
         </Panel>

@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { BandTag, Empty, ExposureBar, FormulaTip, PageHeader, Panel, Stat } from "@/components/desk/bits";
 import { TrendChart } from "@/components/desk/TrendChart";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
-import { decisionsQuery, disputesQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
+import { closingRisk } from "@/lib/desk/closure-log";
+import { auditQuery, decisionsQuery, disputesQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk } from "@/lib/desk/session";
 import { usePortfolioTrends } from "@/lib/desk/trends";
 import { diffDays } from "@/lib/format";
@@ -104,6 +105,8 @@ function ExposurePage() {
   const f = useFmt();
   const { data: p } = useSuspenseQuery(portfolioQuery(desk.workspaceId));
   const { data: disputes } = useSuspenseQuery(disputesQuery(desk.workspaceId));
+  const { data: audit } = useQuery(auditQuery(desk.workspaceId));
+  const closing = closingRisk(p, audit ?? []);
   const { data: decisions } = useSuspenseQuery(decisionsQuery(desk.workspaceId));
   const trends = usePortfolioTrends(p);
   const total = trends ? sumTrends([...trends.values()]) : null;
@@ -219,6 +222,14 @@ function ExposurePage() {
         <Stat label={t("term.uncovered")} value={f.eur(p.totals.uncovered)} tip={tip("formula.uncovered", t("term.uncovered"))} emphasis />
         <Stat label={t("term.expectedLoss")} value={f.eur(p.totals.expectedLoss)} sub={t("common.pdNote")} tip={tip("formula.expectedLoss", t("term.expectedLoss"))} />
       </section>
+      {closing.count > 0 ? (
+        <p className="mt-3 border border-watch bg-watch-soft px-4 py-2 text-sm">
+          {t("closure.exposureNote", { n: closing.count, amount: f.eur(closing.uncovered) })}{" "}
+          <Link to="/closures" className="font-medium underline underline-offset-4">
+            {t("closure.title")}
+          </Link>
+        </p>
+      ) : null}
       {trends ? <WeekChange p={p} trends={trends} /> : null}
 
       <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

@@ -41,6 +41,9 @@ use the editor.
 - Privileged actions live in server-only helpers called by validated server functions; financial decision reviews and access changes commit atomically with their audit entry.
 - Visible interface text belongs in `src/i18n/en.ts` and `fr.ts`; proper names and stored evidence are data, not interface copy.
 - Design for laptop and desktop first (1366 to 1920 px wide). Narrower windows must stay usable, but they never decide the layout.
+- Closures have no table: `closure.*` audit entries, read by `src/lib/desk/closure-log.ts`. The amount of a release is worked out on the server. Releases never lower the stored reserve balance, so what is left is always the reserve minus the releases on record; pass a closure through `withReserveOf` before using its figures.
+- Where fraud is suspected the closure letter gives no reason and never mentions a report, MATCH or Mastercard. A test checks this in both languages. Do not add a hint for the merchant there.
+- In the demo a visitor may turn the calendar forward on the closures page (`on`). The server ignores it.
 - Credit reviews have no table: `credit.submitted` and `credit.decided` are audit entries, read by `src/lib/desk/credit-log.ts`. The desk's figures, the result and the standard terms are worked out on the server, never taken from the caller. The log cannot be emptied and a sole trader's accounts are personal data, so real accounts would need a table with a deletion date first.
 - The ratio lines, limits and validity in `src/lib/risk/credit.ts` are Northwind assumptions; the supervisors cited on the page set none.
 - An approved credit review does not change a reserve. It links to the calculator, where the usual two people decide.

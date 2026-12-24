@@ -219,7 +219,7 @@ type Fields = Record<string, unknown>;
 const isFields = (v: unknown): v is Fields => typeof v === "object" && v !== null && !Array.isArray(v);
 const list = (v: unknown) => (Array.isArray(v) ? v.join(", ") : typeof v === "string" ? v : "");
 /** Said already by the action's own name, or too long to repeat. */
-const NOT_SHOWN = new Set(["status", "kind", "text", "source", "type", "attempted", "snapshot", "snapshot_date", "task", "owner_id", "marks", "note", "review", "accounts", "figures", "standard", "conditions", "seats"]);
+const NOT_SHOWN = new Set(["status", "kind", "text", "source", "type", "attempted", "snapshot", "snapshot_date", "task", "owner_id", "marks", "note", "review", "accounts", "figures", "standard", "conditions", "seats", "closure", "on", "lang", "left", "reserve"]);
 
 /** What a log entry changed, in plain sentences. An unknown field is shown as it was stored rather than hidden. */
 export function useAuditChange() {
@@ -252,6 +252,12 @@ export function useAuditChange() {
       else if (k === "owner") out.push(`${t("tasks.owner")}: ${change(old ? String(old) : null, String(v))}`);
       else if (k === "due_on") out.push(`${t("tasks.due")}: ${change(old ? f.date(String(old)) : null, f.date(String(v)))}`);
       else if (k === "score" && typeof v === "number" && isFields(b["marks"])) out.push(t("quality.scoreIs", { n: v }));
+      else if (k === "ground") out.push(td(`closure.ground.${String(v)}`));
+      else if (k === "last_day") out.push(`${t("closure.lastDay")}: ${f.date(String(v))}`);
+      else if (k === "last_delivery") out.push(`${t("closure.lastDelivery")}: ${f.date(String(v))}`);
+      else if (k === "match") out.push(`MATCH ${String(v)}: ${td(`closure.code.${String(v)}`)}`);
+      else if (k === "letter") out.push(td(`closure.letterName.${String(v)}`));
+      else if (k === "amount" && typeof v === "number") out.push(f.eur(v));
       else if (k === "grade") out.push(`${t("credit.says")}: ${td(`credit.grade.${String(v)}`)}`);
       else if (k === "reserve_asked" && typeof v === "number") out.push(t("credit.asked", { reserve: f.eur(v) }));
       else if (k === "outcome") out.push(td(`credit.outcome.${String(v)}`));

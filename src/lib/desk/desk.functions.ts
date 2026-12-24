@@ -2,7 +2,7 @@ import { CLOSURE_STEPS } from "./closure-log";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CE3_DESCRIPTION_MAX, CE3_MATCHES, MAX_BULK_LOSSES, ACCOUNT_BASES, CREDIT_CONDITIONS, CREDIT_OUTCOMES, GROUNDS, MARKS, SEATS, STEP_EVENTS } from "@/lib/risk";
+import { CE3_DESCRIPTION_MAX, CE3_MATCHES, MAX_BULK_LOSSES, ACCOUNT_BASES, CREDIT_CONDITIONS, CREDIT_OUTCOMES, GROUNDS, MARKS, MEASURES, SEATS, STEP_EVENTS } from "@/lib/risk";
 import { fail, type Result } from "./result";
 
 const uuid = z.string().uuid();
@@ -123,6 +123,24 @@ export const recordStepFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ disputeId: uuid, step: z.enum(STEP_EVENTS), note: z.string().trim().min(10).max(2000) }).parse(d))
   .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).recordStep(context.supabase, a, data)));
+
+export const startPlanFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        merchantId: uuid, length: z.number().int().min(1).max(12), causes: z.array(z.enum(["fraud", "not_received", "not_as_described", "cancelled_subscription", "duplicate"])).min(1).max(5),
+        measures: z.array(z.object({ key: z.enum(MEASURES), due: day })).min(1).max(MEASURES.length), lang: z.enum(["en", "fr"]), note: z.string().trim().min(20).max(2000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./remediation.server")).startPlan(context.supabase, a, data)));
+export const stepPlanFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.discriminatedUnion("step", [z.object({ planId: uuid, step: z.literal("measure"), measure: z.enum(MEASURES) }), z.object({ planId: uuid, step: z.literal("end"), outcome: z.enum(["solved", "failed"]), reason: z.string().trim().min(20).max(2000) })]).parse(d),
+  )
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./remediation.server")).stepPlan(context.supabase, a, data)));
 
 export const planClosureFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

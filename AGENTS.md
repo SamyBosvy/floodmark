@@ -41,6 +41,7 @@ use the editor.
 - Privileged actions live in server-only helpers called by validated server functions; financial decision reviews and access changes commit atomically with their audit entry.
 - Visible interface text belongs in `src/i18n/en.ts` and `fr.ts`; proper names and stored evidence are data, not interface copy.
 - Design for laptop and desktop first (1366 to 1920 px wide). Narrower windows must stay usable, but they never decide the layout.
+- Improvement plans have no table: `remediation.*` audit entries, read by `src/lib/desk/remediation-log.ts`. Months are never stored, only the starting ratios: `planProgress` counts them again from daily totals and disputes. The views move all synthetic dates forward every day, so a past month's figures can shift a little; never name a fixed merchant as an example (`exampleCandidates` finds one).
 - Closures have no table: `closure.*` audit entries, read by `src/lib/desk/closure-log.ts`. The amount of a release is worked out on the server. Releases never lower the stored reserve balance, so what is left is always the reserve minus the releases on record; pass a closure through `withReserveOf` before using its figures.
 - Where fraud is suspected the closure letter gives no reason and never mentions a report, MATCH or Mastercard. A test checks this in both languages. Do not add a hint for the merchant there.
 - In the demo a visitor may turn the calendar forward on the closures page (`on`). The server ignores it.

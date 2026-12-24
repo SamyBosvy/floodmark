@@ -74,7 +74,7 @@ export interface MonitorRow {
   northwindEvents: number;
 }
 
-function worstLevel(a: Level, b: Level): Level {
+export function worstLevel(a: Level, b: Level): Level {
   const rank: Record<Level, number> = { safe: 0, watch: 1, act: 2 };
   return rank[a] >= rank[b] ? a : b;
 }

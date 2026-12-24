@@ -167,6 +167,11 @@ function MonthRatios() {
                       {v.m.name}
                     </Link>
                     <LevelTag level={m.northwind} />
+                    {m.northwind !== "safe" ? (
+                      <Link to="/plans" search={{ m: v.m.id }} className="mt-0.5 block w-fit text-xs underline underline-offset-4">
+                        {t("plan.one")}
+                      </Link>
+                    ) : null}
                     {m.northwindEvents > 0 && m.visaEvents < th.nwMinEvents && v.metrics.mc_chargebacks_mtd < th.nwMinEvents ? <span className="mt-0.5 block text-xs text-muted-foreground">{t("monitor.tooFew")}</span> : null}
                   </td>
                   <td className={cell}>

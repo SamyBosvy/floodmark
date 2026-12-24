@@ -20,6 +20,7 @@ export function useFmt() {
       date: (iso: string | null | undefined) => f.date(iso, locale),
       dateTime: (iso: string | null | undefined) => f.dateTime(iso, locale),
       time: (iso: string) => f.time(iso),
+      monthShort: (iso: string) => f.monthShort(iso, locale),
       month: (iso: string) => f.monthName(iso, locale),
       days: (n: number) => (n === 1 ? t("common.day") : t("common.days", { n })),
       rel,

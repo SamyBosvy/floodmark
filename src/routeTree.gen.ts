@@ -25,6 +25,7 @@ import { Route as DeskDisputesRouteImport } from './routes/_desk.disputes'
 import { Route as DeskDrillRouteImport } from './routes/_desk.drill'
 import { Route as DeskExposureRouteImport } from './routes/_desk.exposure'
 import { Route as DeskMonitorRouteImport } from './routes/_desk.monitor'
+import { Route as DeskPlansRouteImport } from './routes/_desk.plans'
 import { Route as DeskProposeRouteImport } from './routes/_desk.propose'
 import { Route as DeskQualityRouteImport } from './routes/_desk.quality'
 import { Route as DeskReviewsRouteImport } from './routes/_desk.reviews'
@@ -37,6 +38,7 @@ import { Route as DeskCreditMemoReviewIdRouteImport } from './routes/_desk.credi
 import { Route as DeskMemoDecisionIdRouteImport } from './routes/_desk.memo.$decisionId'
 import { Route as DeskMerchantsIndexRouteImport } from './routes/_desk.merchants.index'
 import { Route as DeskMerchantsMerchantIdRouteImport } from './routes/_desk.merchants.$merchantId'
+import { Route as DeskPlanLetterPlanIdRouteImport } from './routes/_desk.plan-letter.$planId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -117,6 +119,11 @@ const DeskMonitorRoute = DeskMonitorRouteImport.update({
   path: '/monitor',
   getParentRoute: () => DeskRoute,
 } as any)
+const DeskPlansRoute = DeskPlansRouteImport.update({
+  id: '/plans',
+  path: '/plans',
+  getParentRoute: () => DeskRoute,
+} as any)
 const DeskProposeRoute = DeskProposeRouteImport.update({
   id: '/propose',
   path: '/propose',
@@ -178,6 +185,11 @@ const DeskMerchantsMerchantIdRoute = DeskMerchantsMerchantIdRouteImport.update({
   path: '/merchants/$merchantId',
   getParentRoute: () => DeskRoute,
 } as any)
+const DeskPlanLetterPlanIdRoute = DeskPlanLetterPlanIdRouteImport.update({
+  id: '/plan-letter/$planId',
+  path: '/plan-letter/$planId',
+  getParentRoute: () => DeskRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -195,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/drill': typeof DeskDrillRoute
   '/exposure': typeof DeskExposureRoute
   '/monitor': typeof DeskMonitorRoute
+  '/plans': typeof DeskPlansRoute
   '/propose': typeof DeskProposeRoute
   '/quality': typeof DeskQualityRoute
   '/reviews': typeof DeskReviewsRoute
@@ -206,6 +219,7 @@ export interface FileRoutesByFullPath {
   '/credit-memo/$reviewId': typeof DeskCreditMemoReviewIdRoute
   '/memo/$decisionId': typeof DeskMemoDecisionIdRoute
   '/merchants/$merchantId': typeof DeskMerchantsMerchantIdRoute
+  '/plan-letter/$planId': typeof DeskPlanLetterPlanIdRoute
   '/merchants/': typeof DeskMerchantsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -224,6 +238,7 @@ export interface FileRoutesByTo {
   '/drill': typeof DeskDrillRoute
   '/exposure': typeof DeskExposureRoute
   '/monitor': typeof DeskMonitorRoute
+  '/plans': typeof DeskPlansRoute
   '/propose': typeof DeskProposeRoute
   '/quality': typeof DeskQualityRoute
   '/reviews': typeof DeskReviewsRoute
@@ -235,6 +250,7 @@ export interface FileRoutesByTo {
   '/credit-memo/$reviewId': typeof DeskCreditMemoReviewIdRoute
   '/memo/$decisionId': typeof DeskMemoDecisionIdRoute
   '/merchants/$merchantId': typeof DeskMerchantsMerchantIdRoute
+  '/plan-letter/$planId': typeof DeskPlanLetterPlanIdRoute
   '/merchants': typeof DeskMerchantsIndexRoute
 }
 export interface FileRoutesById {
@@ -255,6 +271,7 @@ export interface FileRoutesById {
   '/_desk/drill': typeof DeskDrillRoute
   '/_desk/exposure': typeof DeskExposureRoute
   '/_desk/monitor': typeof DeskMonitorRoute
+  '/_desk/plans': typeof DeskPlansRoute
   '/_desk/propose': typeof DeskProposeRoute
   '/_desk/quality': typeof DeskQualityRoute
   '/_desk/reviews': typeof DeskReviewsRoute
@@ -266,6 +283,7 @@ export interface FileRoutesById {
   '/_desk/credit-memo/$reviewId': typeof DeskCreditMemoReviewIdRoute
   '/_desk/memo/$decisionId': typeof DeskMemoDecisionIdRoute
   '/_desk/merchants/$merchantId': typeof DeskMerchantsMerchantIdRoute
+  '/_desk/plan-letter/$planId': typeof DeskPlanLetterPlanIdRoute
   '/_desk/merchants/': typeof DeskMerchantsIndexRoute
 }
 export interface FileRouteTypes {
@@ -286,6 +304,7 @@ export interface FileRouteTypes {
     | '/drill'
     | '/exposure'
     | '/monitor'
+    | '/plans'
     | '/propose'
     | '/quality'
     | '/reviews'
@@ -297,6 +316,7 @@ export interface FileRouteTypes {
     | '/credit-memo/$reviewId'
     | '/memo/$decisionId'
     | '/merchants/$merchantId'
+    | '/plan-letter/$planId'
     | '/merchants/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -315,6 +335,7 @@ export interface FileRouteTypes {
     | '/drill'
     | '/exposure'
     | '/monitor'
+    | '/plans'
     | '/propose'
     | '/quality'
     | '/reviews'
@@ -326,6 +347,7 @@ export interface FileRouteTypes {
     | '/credit-memo/$reviewId'
     | '/memo/$decisionId'
     | '/merchants/$merchantId'
+    | '/plan-letter/$planId'
     | '/merchants'
   id:
     | '__root__'
@@ -345,6 +367,7 @@ export interface FileRouteTypes {
     | '/_desk/drill'
     | '/_desk/exposure'
     | '/_desk/monitor'
+    | '/_desk/plans'
     | '/_desk/propose'
     | '/_desk/quality'
     | '/_desk/reviews'
@@ -356,6 +379,7 @@ export interface FileRouteTypes {
     | '/_desk/credit-memo/$reviewId'
     | '/_desk/memo/$decisionId'
     | '/_desk/merchants/$merchantId'
+    | '/_desk/plan-letter/$planId'
     | '/_desk/merchants/'
   fileRoutesById: FileRoutesById
 }
@@ -482,6 +506,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskMonitorRouteImport
       parentRoute: typeof DeskRoute
     }
+    '/_desk/plans': {
+      id: '/_desk/plans'
+      path: '/plans'
+      fullPath: '/plans'
+      preLoaderRoute: typeof DeskPlansRouteImport
+      parentRoute: typeof DeskRoute
+    }
     '/_desk/propose': {
       id: '/_desk/propose'
       path: '/propose'
@@ -566,6 +597,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskMerchantsMerchantIdRouteImport
       parentRoute: typeof DeskRoute
     }
+    '/_desk/plan-letter/$planId': {
+      id: '/_desk/plan-letter/$planId'
+      path: '/plan-letter/$planId'
+      fullPath: '/plan-letter/$planId'
+      preLoaderRoute: typeof DeskPlanLetterPlanIdRouteImport
+      parentRoute: typeof DeskRoute
+    }
   }
 }
 
@@ -580,6 +618,7 @@ interface DeskRouteChildren {
   DeskDrillRoute: typeof DeskDrillRoute
   DeskExposureRoute: typeof DeskExposureRoute
   DeskMonitorRoute: typeof DeskMonitorRoute
+  DeskPlansRoute: typeof DeskPlansRoute
   DeskProposeRoute: typeof DeskProposeRoute
   DeskQualityRoute: typeof DeskQualityRoute
   DeskReviewsRoute: typeof DeskReviewsRoute
@@ -591,6 +630,7 @@ interface DeskRouteChildren {
   DeskCreditMemoReviewIdRoute: typeof DeskCreditMemoReviewIdRoute
   DeskMemoDecisionIdRoute: typeof DeskMemoDecisionIdRoute
   DeskMerchantsMerchantIdRoute: typeof DeskMerchantsMerchantIdRoute
+  DeskPlanLetterPlanIdRoute: typeof DeskPlanLetterPlanIdRoute
   DeskMerchantsIndexRoute: typeof DeskMerchantsIndexRoute
 }
 
@@ -605,6 +645,7 @@ const DeskRouteChildren: DeskRouteChildren = {
   DeskDrillRoute: DeskDrillRoute,
   DeskExposureRoute: DeskExposureRoute,
   DeskMonitorRoute: DeskMonitorRoute,
+  DeskPlansRoute: DeskPlansRoute,
   DeskProposeRoute: DeskProposeRoute,
   DeskQualityRoute: DeskQualityRoute,
   DeskReviewsRoute: DeskReviewsRoute,
@@ -616,6 +657,7 @@ const DeskRouteChildren: DeskRouteChildren = {
   DeskCreditMemoReviewIdRoute: DeskCreditMemoReviewIdRoute,
   DeskMemoDecisionIdRoute: DeskMemoDecisionIdRoute,
   DeskMerchantsMerchantIdRoute: DeskMerchantsMerchantIdRoute,
+  DeskPlanLetterPlanIdRoute: DeskPlanLetterPlanIdRoute,
   DeskMerchantsIndexRoute: DeskMerchantsIndexRoute,
 }
 

@@ -1,17 +1,18 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { translate, type Locale } from "@/i18n";
 import { addDays, todayUtc } from "@/lib/format";
-import { MAX_BULK_LOSSES, SOURCE_FIELDS, analyseDraft, ce3Text, checkCe3, checkDecision, checkEvidence, scoreOf, type Block, type Ce3Input, type Flag, type Marks, type StepEvent } from "@/lib/risk";
+import { CAUSE_SHARE, MAX_BULK_LOSSES, SOURCE_FIELDS, analyseDraft, ce3Text, checkCe3, causesOf, checkDecision, checkEvidence, measuresFor, nextMonth, planProgress, planState, type PlanState, scoreOf, type Block, type Ce3Input, type Flag, type Marks, type StepEvent } from "@/lib/risk";
 import type { SaveDecisionInput } from "./decisions.server";
 import { approvedReserve, figuresOf, reviewEntry } from "./effects";
 import { closureStepEntry, closuresOf, isOver, openDisputeValue, planClosureEntry, stageOf, withReserveOf, type PlanClosureInput, type StepClosureInput } from "./closure-log";
 import { creditReviews, decideEntry, submitEntry, type DecideCreditInput, type SubmitCreditInput } from "./credit-log";
 import { endsWith, stateOf, stepEntry, stepsByDispute } from "./dispute-steps";
 import { draftSources } from "./figures";
-import { auditQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, portfolioTrendQuery, settingChangesQuery } from "./queries";
+import { auditQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, merchantYearQuery, portfolioQuery, portfolioTrendQuery, settingChangesQuery } from "./queries";
 import { fail, ok, type Result } from "./result";
 import { agreeEntry, handlersOf, qualityOf, scoreEntry, type QualityInput } from "./quality-log";
 import { planFor } from "./review-plan";
+import { exampleCandidates, merchantDisputes, planStepEntry, plansOf, startOf, startPlanEntry, type ExampleCandidate, type PlanStepInput, type StartPlanInput } from "./remediation-log";
 import { SANDBOX_QUERIES, sandbox, withSandbox } from "./sandbox";
 import { DEMO_PEOPLE, demoDesk, makerOf, permissions, type Desk } from "./session";
 import { changeEntry, doneEntry, noteEntry, taskEntry, tasksOf, type AddTaskInput, type ChangeTaskInput } from "./task-log";
@@ -316,6 +317,65 @@ async function recordStep(c: DemoContext, input: { disputeId: string; step: Step
   return ok({ ref: d.ref });
 }
 
+const planner = (c: DemoContext) => ({ id: me(c), mayWork: permissions(c.desk).disputes, mayReview: permissions(c.desk).review });
+async function startPlan(c: DemoContext, input: StartPlanInput): Promise<Result<{ id: string }>> {
+  const { portfolio: p, disputes } = await read(c);
+  const v = p.merchants.find((x) => x.m.id === input.merchantId);
+  if (!v) return fail("not_found");
+  const running = plansOf(await c.qc.ensureQueryData(auditQuery(c.desk.workspaceId))).some((x) => x.merchantId === v.m.id && !x.ended);
+  const start = startOf(await c.qc.ensureQueryData(merchantYearQuery(v.m.id, p.today)), merchantDisputes(disputes, v.m.id), p.today);
+  const id = crypto.randomUUID();
+  const entry = startPlanEntry(id, planner(c), v, running, input, start, p.today, p.thresholds);
+  if ("refused" in entry) return fail(entry.refused);
+  log(c, entry);
+  return ok({ id });
+}
+async function stepPlan(c: DemoContext, input: PlanStepInput): Promise<Result<{ id: string }>> {
+  const { portfolio: p, disputes } = await read(c);
+  const plan = plansOf(await c.qc.ensureQueryData(auditQuery(c.desk.workspaceId))).find((x) => x.id === input.planId);
+  const v = p.merchants.find((x) => x.m.id === plan?.merchantId);
+  if (!plan || !v) return fail("not_found");
+  const entry = planStepEntry(planner(c), v, plan, input, await c.qc.ensureQueryData(merchantYearQuery(v.m.id, p.today)), disputes, p.today, p.thresholds);
+  if ("refused" in entry) return fail(entry.refused);
+  log(c, entry);
+  return ok({ id: plan.id });
+}
+
+/**
+ * Two plans begun some months ago, so there is something to measure: one that works and one that does not. The demo's
+ * dates move forward every day, so which merchants fit changes too. They are looked for each time, and only shown once
+ * the desk's own rule agrees. The plan is made up; the months are counted from the demo's data.
+ */
+export async function loadPlanExamples(c: DemoContext, locale: Locale): Promise<string | null> {
+  if (c.desk.mode !== "demo") return null;
+  const { portfolio: p, disputes } = await read(c);
+  const desk = demoDesk("disputes_specialist");
+  const { works, fails } = exampleCandidates(p.active.map((v) => v.m.id), disputes, p.today, p.thresholds);
+  let first: string | null = null;
+  const load = async (list: ExampleCandidate[], want: readonly PlanState[], done: number) => {
+    for (const x of list.slice(0, 6)) {
+      const v = p.active.find((y) => y.m.id === x.merchantId);
+      if (!v) continue;
+      const days = await c.qc.ensureQueryData(merchantYearQuery(v.m.id, p.today));
+      const mine = merchantDisputes(disputes, v.m.id);
+      const until = mine.filter((d) => d.opened_on <= x.on);
+      const terms = { first: nextMonth(x.on.slice(0, 7)), length: 3, start: startOf(days.filter((d) => d.day <= x.on), until, x.on) };
+      if (Math.max(terms.start.visa, terms.start.mastercard) < p.thresholds.nwWatch || !want.includes(planState(planProgress(terms, days, mine, p.today, p.thresholds)).state)) continue;
+      const causes = causesOf(until, x.on).filter((k) => k.share >= CAUSE_SHARE).map((k) => k.reason);
+      const measures = measuresFor(causes).filter((k) => k !== "name").slice(0, 5).map((key, i) => ({ key, due: addDays(x.on, 7 + i * 7) }));
+      const id = crypto.randomUUID();
+      const put = (action: string, after: object, reason: string | null) => log({ ...c, desk }, { action, entity: "remediation", entityId: v.m.name, merchantId: v.m.id, after: { plan: id, ...after }, reason });
+      put("remediation.started", { on: x.on, ...terms, causes, measures, lang: v.m.country === "FR" || v.m.country === "BE" ? "fr" : "en" }, translate(locale, "plan.exampleNote"));
+      for (const m of measures.slice(0, done)) put("remediation.measure", { on: addDays(m.due, -2), measure: m.key }, null);
+      first ??= id;
+      return;
+    }
+  };
+  await load(fails, ["off"], 1);
+  await load(works, ["on", "solved"], 9);
+  return first;
+}
+
 const closer = (c: DemoContext) => ({ id: me(c), mayPropose: permissions(c.desk).propose, mayReview: permissions(c.desk).review });
 async function planClosure(c: DemoContext, input: PlanClosureInput): Promise<Result<{ id: string }>> {
   const { portfolio: p, disputes } = await read(c);
@@ -461,4 +521,4 @@ async function resolveDraft(c: DemoContext, input: { id: string; action: "accept
   return ok(null);
 }
 
-export const DEMO_ACTIONS = { recordReview, addPurchaseHistory, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, scoreCase, agreeCase, submitCredit, decideCredit, planClosure, stepClosure, proposeSetting, reviewSetting, generateDraft, resolveDraft };
+export const DEMO_ACTIONS = { recordReview, addPurchaseHistory, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, scoreCase, agreeCase, submitCredit, decideCredit, planClosure, stepClosure, startPlan, stepPlan, proposeSetting, reviewSetting, generateDraft, resolveDraft };

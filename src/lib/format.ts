@@ -25,6 +25,8 @@ export function dateTime(iso: string | null | undefined, locale: Locale): string
 export function time(iso: string): string {
   return iso.slice(11, 16);
 }
+/** A month under a chart column, where a full name would not fit. */
+export const monthShort = (iso: string, locale: Locale): string => new Intl.DateTimeFormat(TAG[locale], { month: "short", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
 export function monthName(iso: string, locale: Locale): string {
   return new Intl.DateTimeFormat(TAG[locale], { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
 }

@@ -116,6 +116,7 @@ export interface DailyRow {
   failed_payments: number;
   share_delivered_later: number;
   avg_days_to_delivery: number;
+  visa_payments?: number;
   loaded_at: string;
 }
 /** Weekly totals of one merchant, oldest first, from portfolio_trend. */

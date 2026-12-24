@@ -219,7 +219,7 @@ type Fields = Record<string, unknown>;
 const isFields = (v: unknown): v is Fields => typeof v === "object" && v !== null && !Array.isArray(v);
 const list = (v: unknown) => (Array.isArray(v) ? v.join(", ") : typeof v === "string" ? v : "");
 /** Said already by the action's own name, or too long to repeat. */
-const NOT_SHOWN = new Set(["status", "kind", "text", "source", "type", "attempted", "snapshot", "snapshot_date", "task", "owner_id", "marks", "note", "review", "accounts", "figures", "standard", "conditions", "seats", "closure", "on", "lang", "left", "reserve"]);
+const NOT_SHOWN = new Set(["status", "kind", "text", "source", "type", "attempted", "snapshot", "snapshot_date", "task", "owner_id", "marks", "note", "review", "accounts", "figures", "standard", "conditions", "seats", "closure", "on", "lang", "left", "reserve", "plan", "start", "first"]);
 
 /** What a log entry changed, in plain sentences. An unknown field is shown as it was stored rather than hidden. */
 export function useAuditChange() {
@@ -260,7 +260,11 @@ export function useAuditChange() {
       else if (k === "amount" && typeof v === "number") out.push(f.eur(v));
       else if (k === "grade") out.push(`${t("credit.says")}: ${td(`credit.grade.${String(v)}`)}`);
       else if (k === "reserve_asked" && typeof v === "number") out.push(t("credit.asked", { reserve: f.eur(v) }));
-      else if (k === "outcome") out.push(td(`credit.outcome.${String(v)}`));
+      else if (k === "outcome") out.push(td(b["plan"] ? `plan.outcome.${String(v)}` : `credit.outcome.${String(v)}`));
+      else if (k === "measure") out.push(td(`plan.measure.${String(v)}`));
+      else if (k === "length") out.push(t("credit.months", { n: Number(v) }));
+      else if (k === "causes" && Array.isArray(v)) out.push(v.map((x) => td(`disputeReason.${String(x)}`)).join(", "));
+      else if (k === "measures" && Array.isArray(v)) out.push(v.map((x) => (isFields(x) ? `${td(`plan.measure.${String(x["key"])}`)} (${f.date(String(x["due"]))})` : "")).join("; "));
       else if (k === "step") out.push(td(`desk.step.event.${String(v)}`));
       else if (k === "next_review") out.push(`${t("reviews.next")}: ${f.date(String(v))}`);
       else if (k === "uncovered" && typeof v === "number") out.push(`${t("term.uncovered")}: ${f.eur(v)}`);

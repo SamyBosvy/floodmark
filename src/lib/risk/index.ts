@@ -20,3 +20,4 @@ export * from "./prevention";
 export * from "./quality";
 export * from "./credit";
 export * from "./closure";
+export * from "./remediation";

@@ -4,8 +4,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Logo } from "@/components/desk/bits";
-import { LanguageSwitch } from "@/components/desk/Prefs";
+import { PublicShell } from "@/components/desk/PublicShell";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,7 +17,7 @@ export const Route = createFileRoute("/reset-password")({
       { property: "og:title", content: en.auth.resetTitle },
       { property: "og:description", content: en.auth.resetBody },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: ResetPage,
@@ -60,14 +59,7 @@ function ResetPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-background">
-      <div className="mx-auto flex w-full max-w-md items-center justify-between px-4 py-4">
-        <Link to="/auth" className="flex items-center gap-2">
-          <Logo />
-          <span className="text-sm font-semibold">{t("app.name")}</span>
-        </Link>
-        <LanguageSwitch />
-      </div>
+    <PublicShell className="max-w-5xl">
       <main className="mx-auto w-full max-w-md px-4 pt-8">
         <section className="border bg-card px-5 py-5">
           <h1 className="text-lg font-semibold">{t("auth.resetTitle")}</h1>
@@ -107,6 +99,6 @@ function ResetPage() {
           ) : null}
         </section>
       </main>
-    </div>
+    </PublicShell>
   );
 }

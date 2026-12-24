@@ -1,6 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Logo } from "@/components/desk/bits";
-import { LanguageSwitch } from "@/components/desk/Prefs";
+import { PublicShell } from "@/components/desk/PublicShell";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { writeDemoRole } from "@/lib/desk/session";
@@ -14,7 +13,7 @@ export const Route = createFileRoute("/demo")({
       { property: "og:title", content: `${en.demo.title} · ${en.app.name}` },
       { property: "og:description", content: en.app.demoBanner },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: DemoPage,
@@ -31,17 +30,14 @@ function DemoPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   return (
-    <div className="min-h-dvh bg-background">
-      <div role="status" className="border-b border-watch bg-watch-soft px-4 py-1.5 text-center text-xs font-medium">
-        {t("app.demoBanner")}
-      </div>
-      <div className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-4">
-        <Link to="/auth" className="flex items-center gap-2">
-          <Logo />
-          <span className="text-sm font-semibold">{t("app.name")}</span>
-        </Link>
-        <LanguageSwitch />
-      </div>
+    <PublicShell
+      className="max-w-3xl"
+      banner={
+        <div role="status" className="border-b border-watch bg-watch-soft px-4 py-1.5 text-center text-xs font-medium">
+          {t("app.demoBanner")}
+        </div>
+      }
+    >
       <main className="mx-auto w-full max-w-3xl px-4 pb-16 pt-6">
         <h1 className="text-2xl font-semibold tracking-tight">{t("demo.title")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{t("demo.intro")}</p>
@@ -69,6 +65,6 @@ function DemoPage() {
         <p className="mt-4 text-sm text-muted-foreground">{t("demo.drillNote")}</p>
         <p className="mt-6 border-l-2 border-watch bg-card px-4 py-3 text-sm">{t("app.simulator")}</p>
       </main>
-    </div>
+    </PublicShell>
   );
 }

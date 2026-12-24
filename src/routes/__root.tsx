@@ -4,6 +4,8 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { MessagePage } from "@/components/desk/PublicShell";
+import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { I18nProvider, useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
@@ -13,18 +15,14 @@ import { setupServiceWorker } from "@/lib/pwa";
 function NotFoundComponent() {
   const { t } = useI18n();
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="num text-6xl font-medium text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">{t("common.notFound")}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">{t("common.notFoundBody")}</p>
-        <div className="mt-6">
-          <Link to="/" className="inline-flex h-12 items-center justify-center bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-            {t("common.goHome")}
-          </Link>
-        </div>
-      </div>
-    </div>
+    <MessagePage code="404" title={t("common.notFound")} body={t("common.notFoundBody")}>
+      <Button asChild className="h-12">
+        <Link to="/exposure">{t("common.goHome")}</Link>
+      </Button>
+      <Button asChild variant="outline" className="h-12">
+        <Link to="/demo">{t("auth.openDemo")}</Link>
+      </Button>
+    </MessagePage>
   );
 }
 
@@ -37,28 +35,29 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   }, [error]);
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">{t("common.errorTitle")}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{t("common.errorBody")}</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex h-12 items-center justify-center bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-          >
-            {t("common.retry")}
-          </button>
-          <a href="/" className="inline-flex h-12 items-center justify-center border bg-card px-5 text-sm font-medium text-foreground hover:bg-accent">
-            {t("common.goHome")}
-          </a>
-        </div>
-      </div>
-    </div>
+    <MessagePage title={t("common.errorTitle")} body={t("common.errorBody")}>
+      <Button
+        type="button"
+        className="h-12"
+        onClick={() => {
+          router.invalidate();
+          reset();
+        }}
+      >
+        {t("common.retry")}
+      </Button>
+      <Button asChild variant="outline" className="h-12">
+        <a href="/">{t("common.goHome")}</a>
+      </Button>
+    </MessagePage>
   );
 }
+
+/** Where the app is published. Link previews need full addresses, and the servers that draw them do not run the app. */
+const SITE = "https://floodmark.samybosvy.com";
+
+/** Runs before anything is drawn, so a reader who chose dark never sees the light page first. */
+const THEME_FIRST = `try{if(localStorage.getItem("fm.theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
@@ -74,7 +73,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: `${en.app.name} · ${en.app.tagline}` },
       { property: "og:description", content: en.app.description },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { property: "og:site_name", content: en.app.name },
+      { property: "og:image", content: `${SITE}/og.png` },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: en.app.previewAlt },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: `${SITE}/og.png` },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -91,8 +96,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // The theme script below may add a class before React starts.
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_FIRST }} />
         <HeadContent />
       </head>
       <body>
@@ -109,11 +116,6 @@ function RootComponent() {
 
   useEffect(() => {
     void setupServiceWorker().catch(() => undefined);
-    try {
-      document.documentElement.classList.toggle("dark", window.localStorage.getItem("fm.theme") === "dark");
-    } catch {
-      // Light stays.
-    }
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       void router.invalidate();

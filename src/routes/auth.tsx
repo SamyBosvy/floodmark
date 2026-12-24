@@ -5,10 +5,9 @@ import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Logo } from "@/components/desk/bits";
+import { PublicShell } from "@/components/desk/PublicShell";
 import { FjordDrill } from "@/components/desk/FjordDrill";
 import { InstallButton } from "@/components/desk/InstallButton";
-import { LanguageSwitch } from "@/components/desk/Prefs";
 import { useI18n, type TKey } from "@/i18n";
 import { en } from "@/i18n/en";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,7 +30,7 @@ export const Route = createFileRoute("/auth")({
       { property: "og:title", content: en.auth.title },
       { property: "og:description", content: en.app.simulator },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: AuthPage,
@@ -133,15 +132,8 @@ function AuthPage() {
   );
 
   return (
-    <div className="min-h-dvh bg-background">
-      <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4">
-        <div className="flex items-center gap-2">
-          <Logo />
-          <span className="text-sm font-semibold">{t("app.name")}</span>
-        </div>
-        <LanguageSwitch />
-      </div>
-      <main className="mx-auto grid content-start w-full max-w-5xl gap-8 px-4 pb-16 pt-4 md:grid-cols-[minmax(0,1fr)_24rem] md:pt-12">
+    <PublicShell className="max-w-6xl">
+      <main className="mx-auto grid content-start w-full max-w-6xl gap-8 px-4 pb-16 pt-4 md:grid-cols-[minmax(0,1fr)_24rem] md:pt-12">
         <section className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("app.tagline")}</p>
           <h1 className="mt-2 max-w-xl text-3xl font-semibold tracking-tight sm:text-4xl">{t("exposure.lead")}</h1>
@@ -236,6 +228,6 @@ function AuthPage() {
           <FjordDrill />
         </div>
       </main>
-    </div>
+    </PublicShell>
   );
 }

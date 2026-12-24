@@ -51,8 +51,8 @@ function SqlPage() {
   return (
     <>
       <PageHeader title={t("sql.title")} lead={t("sql.lead")} />
-      <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <div role="tablist" aria-orientation="vertical" aria-label={t("sql.title")} className="self-start border bg-card lg:divide-y">
+      <div className="grid gap-6 xl:grid-cols-[16rem_minmax(0,1fr)]">
+        <div role="tablist" aria-orientation="vertical" aria-label={t("sql.title")} className="grid self-start border bg-card sm:grid-cols-2 xl:grid-cols-1 xl:divide-y">
           {SAVED_QUERIES.map((x, i) => (
             <button
               key={x.id}

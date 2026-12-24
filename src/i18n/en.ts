@@ -347,7 +347,7 @@ export const en = {
     reserveNow: "Reserve today",
     targetLine: "Dashed line: the band target.",
     historyTitle: "How the terms were set",
-    historyNone: "No approved decision on record. These terms date from before the desk kept decisions.",
+    historyNone: "No approved decision on record for these terms.",
     historyNoReserve: "No approved decision on a reserve, limit or payout delay.",
     historyBy: "{ref} · proposed by {maker}, approved by {checker}",
     releaseTitle: "When it would be released",

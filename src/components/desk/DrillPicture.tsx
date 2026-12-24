@@ -78,6 +78,9 @@ export function DrillPicture({ exposure, level, reserve, ran, max: given, marks 
     if (near) near.n.push(m.n);
     else lines.push({ y: at, n: [m.n] });
   }
+  // The label sits on the pool's surface, or just under it when a numbered line needs that place.
+  const surface = y(spilled);
+  const busy = lines.some((l) => l.y > surface - 38 && l.y < surface + 4) && H - surface > 34;
   return (
     <svg viewBox={`0 0 ${W} ${H + 28}`} className="h-auto w-full" role="img" aria-label={t("drill.chartLabel", { exposure: f.eur(ran ? exposure : 0), reserve: f.eur(reserve), uncovered: f.eur(ran ? Math.max(0, exposure - reserve) : 0) })}>
       <defs>
@@ -116,7 +119,7 @@ export function DrillPicture({ exposure, level, reserve, ran, max: given, marks 
       {ran ? <line x1="0" x2={WALL.x} y1={y(level)} y2={y(level)} className="stroke-foreground" strokeWidth="2" /> : null}
       {label(WALL.x - 8, reserveText, `${t("drill.reserveWall")} ${f.eur(reserve)}`, "end")}
       {ran ? label(8, levelText, `${t("drill.highWater")} ${f.eur(level)}`, "start", true) : null}
-      {spilled > 0 ? label(W - 8, Math.max(17, y(spilled) - 9), `${t("term.uncovered")} ${f.eur(spilled)}`, "end", true) : null}
+      {spilled > 0 ? label(W - 8, busy ? surface + 22 : Math.max(17, surface - 9), `${t("term.uncovered")} ${f.eur(spilled)}`, "end", true) : null}
       <text x="4" y={H + 20} className="fill-muted-foreground text-[16px]">{t("drill.sideExposure")}</text>
       <text x={W - 4} y={H + 20} textAnchor="end" className="fill-muted-foreground text-[16px]">{t("drill.sideNorthwind")}</text>
     </svg>

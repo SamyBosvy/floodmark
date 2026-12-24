@@ -215,7 +215,7 @@ function ExposureTab({ v, p }: { v: MerchantView; p: Portfolio }) {
           })}
         </ul>
       </Panel>
-      <Panel title={t("term.uncovered")}>
+      <Panel className="self-start" title={t("term.uncovered")}>
         <div className="space-y-3 px-4 py-4">
           <p className="num text-3xl font-medium">{f.eur(e.uncovered)}</p>
           <ExposureBar exposure={e.ead} reserve={e.reserveHeld} max={Math.max(e.ead, e.reserveHeld, 1)} />

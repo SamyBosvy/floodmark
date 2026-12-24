@@ -57,7 +57,7 @@ function Split({ p }: { p: Portfolio }) {
   const sectors = [...new Set(p.active.map((v) => v.m.sector))].map((k) => ({ key: k, name: td(`sector.${k}`), search: { sector: k }, ...add(p.active.filter((v) => v.m.sector === k)) })).sort((a, b) => b.uncovered - a.uncovered);
   const bands = BANDS.map((k) => ({ key: k, name: t(`band.${k}`), search: { band: k }, ...add(p.active.filter((v) => v.band === k)) }));
   return (
-    <div className="mt-6 grid gap-6 lg:grid-cols-2">
+    <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
       {(
         [
           ["exposure.split.sector", sectors],

@@ -111,18 +111,18 @@ function DisputesPage() {
                           <span className="min-w-0">{names.get(d.merchant_id)}</span>
                           <span className="num shrink-0">{f.eur(d.amount, 2)}</span>
                         </span>
-                        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <span className="mr-auto text-xs text-muted-foreground">
+                        <span className="mt-1 flex items-start justify-between gap-3">
+                          <span className="min-w-0 text-xs text-muted-foreground">
                             <span className="num">{d.ref}</span> · {td(`disputeReason.${d.reason}`)}
+                            {active ? (
+                              <span className="block">{d.status === "ready_to_send" ? td("disputeStatus.ready_to_send") : `${t("desk.col.evidence")}: ${missing === 0 ? t("desk.evidenceReady") : t("desk.evidenceMissing", { n: missing })}`}</span>
+                            ) : null}
                           </span>
                           {active ? (
                             <Tag level={days <= p.thresholds.disputeDueRedDays ? "act" : "neutral"}>{days < 0 ? t("desk.overdue") : days <= p.thresholds.disputeDueRedDays ? `${t("desk.dueSoon")}: ${f.rel(d.reply_deadline, p.today)}` : t("desk.due", { when: f.rel(d.reply_deadline, p.today) })}</Tag>
                           ) : (
                             <Tag level={d.outcome === "won" ? "safe" : d.outcome === "lost" ? "act" : "neutral"}>{d.outcome ? td(`outcome.${d.outcome}`) : td(`disputeStatus.${d.status}`)}</Tag>
                           )}
-                          {active ? (
-                            <span className="text-xs text-muted-foreground">{d.status === "ready_to_send" ? td("disputeStatus.ready_to_send") : missing === 0 ? `${t("desk.col.evidence")}: ${t("desk.evidenceReady")}` : `${t("desk.col.evidence")}: ${t("desk.evidenceMissing", { n: missing })}`}</span>
-                          ) : null}
                         </span>
                       </Link>
                     </li>

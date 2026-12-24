@@ -349,7 +349,7 @@ export const fr: Dictionary = {
     reserveNow: "Réserve aujourd'hui",
     targetLine: "Ligne pointillée : la cible de la bande.",
     historyTitle: "Comment les conditions ont été fixées",
-    historyNone: "Aucune décision approuvée. Ces conditions datent d'avant la tenue des décisions.",
+    historyNone: "Aucune décision approuvée enregistrée pour ces conditions.",
     historyNoReserve: "Aucune décision approuvée sur une réserve, un plafond ou un délai de versement.",
     historyBy: "{ref} · proposée par {maker}, approuvée par {checker}",
     releaseTitle: "Quand elle serait libérée",

@@ -137,7 +137,7 @@ function MerchantDrill() {
             </SelectContent>
           </Select>
         </div>
-        <Button type="button" onClick={run} className="h-12 px-6 text-base">
+        <Button type="button" data-tour="run-drill" onClick={run} className="h-12 px-6 text-base">
           {t(ran ? "drill.rerun" : "drill.run")}
         </Button>
       </div>

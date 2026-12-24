@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PublicShell } from "@/components/desk/PublicShell";
+import { startTour } from "@/components/desk/tour-state";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { writeDemoRole } from "@/lib/desk/session";
@@ -48,6 +49,7 @@ function DemoPage() {
                 type="button"
                 onClick={() => {
                   writeDemoRole(r.role);
+                  startTour();
                   navigate({ to: r.to });
                 }}
                 className="grid min-h-16 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-3 text-left hover:bg-accent"

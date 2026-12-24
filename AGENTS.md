@@ -32,7 +32,9 @@ use the editor.
 ## Floodmark architecture
 - Keep every risk formula and decision validation in `src/lib/risk` as pure functions with unit tests; screens and server checks share them.
 - Cloud Auth owns invite-only accounts; roles live in `user_roles`, and only the server `OWNER_EMAIL` secret establishes the owner.
-- The demo uses its own workspace and anonymous RLS reads only; never perform demo writes or treat demo role selection as authenticated authority.
+- The demo uses its own workspace and anonymous RLS reads only; never send a demo write to the server or treat demo role selection as authenticated authority. What a visitor does is kept in memory by `src/lib/desk/sandbox.ts`.
+- Every action goes through `useDeskFn`: the server version and the demo version (`sandbox-actions.ts`) must apply the same rules and write the same log entries. Change both together.
+- Dispute advice compares amount × win rate with the cost of a reply (`REPLY_COST_EUR`, a Northwind assumption). Group actions still create one decision and one log entry per dispute.
 - Privileged actions live in server-only helpers called by validated server functions; financial decision reviews and access changes commit atomically with their audit entry.
 - Visible interface text belongs in `src/i18n/en.ts` and `fr.ts`; proper names and stored evidence are data, not interface copy.
 - Design for laptop and desktop first (1366 to 1920 px wide). Narrower windows must stay usable, but they never decide the layout.

@@ -7,11 +7,16 @@ import { useFmt } from "@/hooks/use-fmt";
 import { useI18n, type TKey } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { portfolioQuery } from "@/lib/desk/queries";
+import { sandbox } from "@/lib/desk/sandbox";
 import { permissions, useDesk, writeDemoRole } from "@/lib/desk/session";
 import { cn } from "@/lib/utils";
 import { Logo, PageLoading } from "./bits";
+import { CommandSearch } from "./CommandSearch";
+import { DemoBar } from "./DemoBar";
 import { InstallButton } from "./InstallButton";
 import { LanguageSwitch, ThemeToggle } from "./Prefs";
+import { Tour } from "./Tour";
+import { setTourStep } from "./tour-state";
 
 type NavTo = "/exposure" | "/merchants" | "/disputes" | "/decisions" | "/drill" | "/monitor" | "/score" | "/sql" | "/audit" | "/settings" | "/about" | "/access";
 interface NavItem {
@@ -80,7 +85,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const leave = async () => {
     await qc.cancelQueries();
     qc.clear();
-    if (desk.mode === "demo") writeDemoRole(null);
+    if (desk.mode === "demo") {
+      writeDemoRole(null);
+      sandbox.reset();
+      setTourStep(null);
+    }
     else await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
   };
@@ -95,9 +104,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
       {desk.mode === "demo" ? (
-        <div role="status" className="sticky top-0 z-40 flex min-h-7 print:hidden items-center justify-center border-b border-watch bg-watch-soft px-4 py-1 text-center text-xs font-medium text-foreground">
-          {t("app.demoBanner")}
-        </div>
+        <DemoBar />
       ) : null}
       <div className="flex flex-1">
         <aside className={cn("sticky hidden w-56 shrink-0 flex-col border-r bg-card md:flex print:hidden", desk.mode === "demo" ? "top-7 h-[calc(100dvh-1.75rem)]" : "top-0 h-dvh")}>
@@ -138,6 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Freshness />
               </div>
             </div>
+            <CommandSearch />
             <div className="flex shrink-0 items-center gap-2">
               <LanguageSwitch />
               <ThemeToggle className="hidden sm:inline-flex" />
@@ -181,6 +189,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </SheetContent>
       </Sheet>
+      {desk.mode === "demo" ? <Tour /> : null}
     </div>
   );
 }

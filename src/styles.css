@@ -222,3 +222,12 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* The part of the screen a tour step is about, scrolled to clear the card in the corner. */
+[data-tour] {
+  scroll-margin-bottom: 18rem;
+}
+[data-tour-on] {
+  outline: 3px solid var(--watch);
+  outline-offset: 3px;
+}

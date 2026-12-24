@@ -71,7 +71,7 @@ function SqlPage() {
         </div>
         <div role="tabpanel" id="sql-panel" aria-labelledby={`tab-${q.id}`} className="min-w-0 space-y-6">
           <h2 className="text-lg font-semibold leading-snug">{t(`sql.q.${q.id}.question`)}</h2>
-          <div className="grid items-start gap-6 2xl:grid-cols-2">
+          <div className="grid items-start gap-6 2xl:grid-cols-2" data-tour="sql-result">
           <Suspense fallback={<PageLoading />}>
             <Result key={q.id} q={q} />
           </Suspense>

@@ -150,7 +150,7 @@ function AuditPage() {
           ) : undefined
         }
       >
-        {rows.length === 0 ? <Empty>{t("common.noRows")}</Empty> : <AuditTimeline rows={rows.slice(0, LIMIT)} merchantName={(id) => names.get(id)} decisionId={(ref) => decisionIds.get(ref)} />}
+        {rows.length === 0 ? <Empty>{t("common.noRows")}</Empty> : <div data-tour="log"><AuditTimeline rows={rows.slice(0, LIMIT)} merchantName={(id) => names.get(id)} decisionId={(ref) => decisionIds.get(ref)} /></div>}
         {rows.length > LIMIT ? <p className="border-t px-4 py-2 text-xs text-muted-foreground">{t("common.showing", { n: LIMIT, total: rows.length })}</p> : null}
       </Panel>
     </>

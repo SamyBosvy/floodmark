@@ -27,12 +27,12 @@ An analyst's draft asks for a €43,200 reserve. It rests on data that is 11 day
 - **Insolvency drill:** a merchant fails today, stops delivering, is hit by card testing or has a holiday spike. The drill shows what each earlier decision would have prevented.
 - **Reserve and limit calculator:** before and after for a fixed reserve, a rolling reserve, a payout delay or a sales limit, with the date the reserve is really full.
 - **Dispute monitor:** Visa and Mastercard ratios against the scheme limits, plus Northwind's own earlier warnings.
-- **Dispute desk:** a queue by reply deadline, with an evidence checklist for each dispute reason.
+- **Dispute desk:** a searchable queue with an evidence checklist per reason, and advice that weighs what a reply brings back against what it costs. Small losses can be proposed and approved together.
 - **Decisions:** one person proposes, another approves. Every step and every refusal is logged.
 - **Score model:** eight factors in a readable points table, not machine learning.
 - **SQL library:** five read-only queries, each with its question and its live result.
 
-The interface is in English and French, and is designed for a laptop or desktop screen. A public demo needs no account and can only read.
+The interface is in English and French, and is designed for a laptop or desktop screen. A public demo needs no account. Visitors can play each role, propose and approve; their changes stay in the browser tab and never reach the database. A three-step tour shows each role around, and Ctrl K searches the whole desk.
 
 ## Controls
 

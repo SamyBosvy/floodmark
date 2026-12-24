@@ -46,7 +46,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function AboutPage() {
-  const { t } = useI18n();
+  const { t, td } = useI18n();
   const f = useFmt();
   const list = (s: string, ordered = false) => {
     const items = s.split("|").map((x) => <li key={x}>{x}</li>);
@@ -151,7 +151,7 @@ function AboutPage() {
               {TOURS.map((r) => (
                 <div key={r} className="border bg-card px-4 py-4">
                   <h3 className="mb-2 text-sm font-semibold">{t(`roles.${r}`)}</h3>
-                  {list(t(`about.tour.${r}`), true)}
+                  {list([1, 2, 3].map((n) => td(`tour.${r}.${n}.title`)).join("|"), true)}
                 </div>
               ))}
             </div>

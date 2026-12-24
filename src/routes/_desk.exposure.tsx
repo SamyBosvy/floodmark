@@ -213,7 +213,7 @@ function ExposurePage() {
   return (
     <>
       <PageHeader title={t("exposure.title")} lead={t("exposure.lead")} />
-      <section className="grid grid-cols-2 divide-x divide-y border bg-card lg:grid-cols-4 lg:divide-y-0" aria-label={t("exposure.title")}>
+      <section data-tour="totals" className="grid grid-cols-2 divide-x divide-y border bg-card lg:grid-cols-4 lg:divide-y-0" aria-label={t("exposure.title")}>
         <Stat label={t("term.ead")} value={f.eur(p.totals.ead)} sub={t("exposure.activeCount", { n: p.active.length })} tip={tip("formula.ead", t("term.ead"))} />
         <Stat label={t("term.reserves")} value={f.eur(p.totals.reserveHeld)} sub={t("exposure.reservesCover", { share: f.pct(coverShare) })} />
         <Stat label={t("term.uncovered")} value={f.eur(p.totals.uncovered)} tip={tip("formula.uncovered", t("term.uncovered"))} emphasis />

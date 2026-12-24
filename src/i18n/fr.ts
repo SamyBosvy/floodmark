@@ -346,6 +346,10 @@ export const fr: Dictionary = {
     count: "{n} {n|marchand|marchands}",
   },
   merchant: {
+    summary: "{uncovered} de son exposition de {exposure} ne sont pas couverts.",
+    summaryCovered: "La réserve couvre toute son exposition, {exposure}.",
+    summaryTarget: "La réserve est de {held} ; la cible de la bande est de {target}.",
+    summaryHeld: "La réserve est de {held}.",
     tabs: { exposure: "Exposition", disputes: "Litiges", score: "Score", reserve: "Réserve", decisions: "Décisions", log: "Journal" },
     customerSince: "Client depuis le {date}",
     mcc: "MCC {mcc}",

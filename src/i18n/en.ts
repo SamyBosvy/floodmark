@@ -344,6 +344,10 @@ export const en = {
     count: "{n} {n|merchant|merchants}",
   },
   merchant: {
+    summary: "{uncovered} of its {exposure} exposure is uncovered.",
+    summaryCovered: "The reserve covers all {exposure} of its exposure.",
+    summaryTarget: "The reserve is {held}; the band target is {target}.",
+    summaryHeld: "The reserve is {held}.",
     tabs: { exposure: "Exposure", disputes: "Disputes", score: "Score", reserve: "Reserve", decisions: "Decisions", log: "Log" },
     customerSince: "Customer since {date}",
     mcc: "MCC {mcc}",

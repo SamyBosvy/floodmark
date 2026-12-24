@@ -70,6 +70,18 @@ export function BandTag({ band }: { band: Band }) {
   return <Tag level={BAND_LEVEL[band]}>{t(`band.${band}`)}</Tag>;
 }
 
+/** The band as the first thing read on a merchant's page. */
+export function BandBadge({ band }: { band: Band }) {
+  const { t } = useI18n();
+  const level = BAND_LEVEL[band];
+  return (
+    <span className={cn("flex size-16 shrink-0 flex-col items-center justify-center border-2 sm:size-20", level === "neutral" ? "border-border bg-muted" : LEVEL_CLASS[level])}>
+      <span className="text-xs font-medium">{t("band.short")}</span>
+      <span className="text-3xl font-semibold leading-none sm:text-4xl">{band}</span>
+    </span>
+  );
+}
+
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="px-4 py-8 text-center text-sm text-muted-foreground">{children}</p>;
 }

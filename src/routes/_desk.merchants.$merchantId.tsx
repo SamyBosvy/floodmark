@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { BandTag, Empty, ExposureBar, FormulaTip, PageLoading, Panel, Tag, useTerm } from "@/components/desk/bits";
+import { BandBadge, BandTag, Empty, ExposureBar, FormulaTip, PageLoading, Panel, Tag, useTerm } from "@/components/desk/bits";
 import { AuditList, BlockList, DecisionStatusTag, DraftCard, useProposalText } from "@/components/desk/parts";
 import { TrendChart } from "@/components/desk/TrendChart";
 import { useFmt } from "@/hooks/use-fmt";
@@ -84,21 +84,34 @@ function MerchantPage() {
             ) : null}
           </div>
         </div>
-        <dl className="mt-4 grid grid-cols-2 divide-x divide-y border bg-card text-sm sm:grid-cols-5 sm:divide-y-0">
-          <Fact label={t("merchants.col.sector")}>{td(`sector.${v.m.sector}`)}</Fact>
-          <Fact label={t("band.short")}>
-            <BandTag band={v.band} />
-          </Fact>
-          <Fact label={t("legalForm.label")}>
-            {td(`legalForm.${v.m.legal_form}`)}
-            {v.m.status !== "active" ? <Tag className="ml-2">{td(`merchantStatus.${v.m.status}`)}</Tag> : null}
-          </Fact>
-          <Fact label={`${t("kyc.label")} (${t("kyc.from")})`}>{td(`kyc.${v.m.kyc_tier}`)}</Fact>
-          <Fact label={`${t("health.label")} (${t("health.from")})`}>
-            <span className="num">{v.m.health_score}</span>
-            <span className="text-muted-foreground"> / 100</span>
-          </Fact>
-        </dl>
+        <div className="mt-4 border bg-card">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 border-b p-4 sm:gap-5">
+            <BandBadge band={v.band} />
+            <div className="min-w-0">
+              <p className="text-lg font-semibold leading-snug sm:text-xl">
+                {v.exposure.ead <= 0 ? t("merchant.noExposure") : v.exposure.uncovered <= 0 ? t("merchant.summaryCovered", { exposure: f.eur(v.exposure.ead) }) : t("merchant.summary", { uncovered: f.eur(v.exposure.uncovered), exposure: f.eur(v.exposure.ead) })}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {v.score ? `${t("score.total", { total: v.score.total })}. ` : ""}
+                {v.exposure.uncovered > 0 && v.exposure.targetReserve > v.exposure.reserveHeld ? t("merchant.summaryTarget", { held: f.eur(v.exposure.reserveHeld), target: f.eur(v.exposure.targetReserve) }) : t("merchant.summaryHeld", { held: f.eur(v.exposure.reserveHeld) })}
+              </p>
+            </div>
+          </div>
+          <dl className="grid grid-cols-2 text-sm sm:grid-cols-4 sm:divide-x">
+            <Fact label={t("merchants.col.sector")}>{td(`sector.${v.m.sector}`)}</Fact>
+            <Fact label={t("legalForm.label")}>
+              {td(`legalForm.${v.m.legal_form}`)}
+              {v.m.status !== "active" ? <Tag className="ml-2">{td(`merchantStatus.${v.m.status}`)}</Tag> : null}
+            </Fact>
+            <Fact label={t("kyc.label")}>
+              {td(`kyc.${v.m.kyc_tier}`)} <span className="text-xs font-normal text-muted-foreground">{t("kyc.from")}</span>
+            </Fact>
+            <Fact label={t("health.label")}>
+              <span className="num">{v.m.health_score}</span>
+              <span className="text-muted-foreground"> / 100</span> <span className="text-xs font-normal text-muted-foreground">{t("health.from")}</span>
+            </Fact>
+          </dl>
+        </div>
         {highRiskGoodCustomer ? (
           <p role="note" className="mt-3 border border-watch bg-watch-soft px-4 py-2 text-sm font-medium">
             {t("merchant.goodCustomerHighRisk")}

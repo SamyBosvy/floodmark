@@ -10,7 +10,7 @@ import { BandTag, Empty, PageHeader, Panel } from "@/components/desk/bits";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
-import { portfolioQuery } from "@/lib/desk/queries";
+import { portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk } from "@/lib/desk/session";
 import { SCENARIOS, runDrill, type Prevention, type Scenario } from "@/lib/risk";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_desk/drill")({
   validateSearch: z.object({ merchant: z.string().optional(), scenario: z.string().optional() }),
   head: () => ({ meta: [{ title: `${en.drill.title} · ${en.app.name}` }, { name: "description", content: en.drill.lead }] }),
+  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery]),
   component: DrillPage,
 });
 

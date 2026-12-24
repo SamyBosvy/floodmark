@@ -74,11 +74,52 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="px-4 py-8 text-center text-sm text-muted-foreground">{children}</p>;
 }
 
+const block = "animate-pulse bg-muted";
+/** The outline of a desk screen while its data loads. The words are for screen readers. */
 export function PageLoading() {
   const { t } = useI18n();
   return (
-    <div role="status" className="py-16 text-center text-sm text-muted-foreground">
-      {t("common.loading")}
+    <div role="status">
+      <span className="sr-only">{t("common.loading")}</span>
+      <div aria-hidden="true">
+        <div className={cn(block, "h-8 w-48")} />
+        <div className={cn(block, "mt-3 h-4 w-full max-w-md")} />
+        <div className="mt-6 grid grid-cols-2 border bg-card lg:grid-cols-4">
+          {[0, 1, 2, 3].map((k) => (
+            <div key={k} className="space-y-3 px-4 py-5">
+              <div className={cn(block, "h-3 w-20")} />
+              <div className={cn(block, "h-7 w-28 max-w-full")} />
+            </div>
+          ))}
+        </div>
+        <div className="mt-6 divide-y border bg-card">
+          {[0, 1, 2, 3, 4, 5].map((k) => (
+            <div key={k} className="flex items-center justify-between gap-6 px-4 py-4">
+              <div className={cn(block, "h-4 w-2/5")} />
+              <div className={cn(block, "h-4 w-20")} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Shown from the first paint, before the app has started: the desk's frame, so the page is never blank. */
+export function DeskLoading() {
+  return (
+    <div className="flex min-h-dvh">
+      <div className="hidden w-56 shrink-0 border-r bg-card md:block" aria-hidden="true">
+        <div className="flex items-center gap-2 border-b px-4 py-3">
+          <Logo />
+        </div>
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="h-14 border-b bg-card" aria-hidden="true" />
+        <div className="mx-auto w-full max-w-7xl px-4 pt-6 md:px-8">
+          <PageLoading />
+        </div>
+      </div>
     </div>
   );
 }

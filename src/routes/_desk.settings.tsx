@@ -19,13 +19,14 @@ import { en } from "@/i18n/en";
 import { supabase } from "@/integrations/supabase/client";
 import { logExportFn, proposeSettingFn, reviewSettingFn } from "@/lib/desk/desk.functions";
 import { fetchAll } from "@/lib/desk/load";
-import { portfolioQuery, settingChangesQuery } from "@/lib/desk/queries";
+import { portfolioQuery, settingChangesQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { SettingChangeRow, SettingRow } from "@/lib/desk/types";
 import { downloadBlob, toCsv } from "@/lib/download";
 
 export const Route = createFileRoute("/_desk/settings")({
   head: () => ({ meta: [{ title: `${en.settings.title} · ${en.app.name}` }, { name: "description", content: en.settings.lead }] }),
+  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, settingChangesQuery]),
   component: SettingsPage,
 });
 

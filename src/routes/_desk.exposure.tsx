@@ -4,12 +4,13 @@ import { BandTag, Empty, ExposureBar, FormulaTip, PageHeader, Panel, Stat } from
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
-import { decisionsQuery, disputesQuery, portfolioQuery } from "@/lib/desk/queries";
+import { decisionsQuery, disputesQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk } from "@/lib/desk/session";
 import { diffDays } from "@/lib/format";
 
 export const Route = createFileRoute("/_desk/exposure")({
   head: () => ({ meta: [{ title: `${en.exposure.title} · ${en.app.name}` }, { name: "description", content: en.exposure.lead }] }),
+  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, disputesQuery, decisionsQuery]),
   component: ExposurePage,
 });
 

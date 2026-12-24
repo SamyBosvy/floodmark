@@ -4,12 +4,13 @@ import { BandTag, PageHeader, Panel } from "@/components/desk/bits";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
-import { portfolioQuery } from "@/lib/desk/queries";
+import { portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { useDesk } from "@/lib/desk/session";
 import { BANDS, BAND_RANGES, KYC_POINTS, SCORE_BINS, SECTOR_POINTS, type KycTier, type Sector } from "@/lib/risk";
 
 export const Route = createFileRoute("/_desk/score")({
   head: () => ({ meta: [{ title: `${en.score.title} · ${en.app.name}` }, { name: "description", content: en.score.lead }] }),
+  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery]),
   component: ScorePage,
 });
 

@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/desk/AppShell";
+import { DeskLoading } from "@/components/desk/bits";
 import { supabase } from "@/integrations/supabase/client";
 import { syncAccessFn } from "@/lib/desk/desk.functions";
 import { DeskProvider, demoDesk, readDemoRole, type Desk } from "@/lib/desk/session";
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/_desk")({
     if (!access.role || !access.workspaceId) throw redirect({ to: "/auth", search: { notice: "norole" } });
     return { desk: { mode: "live", role: access.role, roleLabel: access.role, workspaceId: access.workspaceId, userId: access.userId, name: access.name } };
   },
+  pendingComponent: DeskLoading,
   component: DeskLayout,
 });
 

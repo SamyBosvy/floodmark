@@ -16,7 +16,7 @@ import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { generateDraftFn, saveDecisionFn, submitDecisionFn } from "@/lib/desk/desk.functions";
 import { draftSources } from "@/lib/desk/figures";
-import { decisionsQuery, draftsQuery, evidenceQuery, portfolioQuery } from "@/lib/desk/queries";
+import { decisionsQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { DecisionKind, ProposalJson } from "@/lib/desk/types";
 import { SCENARIOS, SOURCE_FIELDS, checkDecision, proposalEffect, snapshotAgeDays, startingReserve, type Block, type Proposal, type Scenario } from "@/lib/risk";
@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_desk/propose")({
   validateSearch: z.object({ merchant: z.string().optional(), decision: z.string().optional(), option: z.string().optional(), amount: z.number().optional().catch(undefined), scenario: z.string().optional() }),
   head: () => ({ meta: [{ title: `${en.calc.title} · ${en.app.name}` }, { name: "description", content: en.calc.lead }] }),
+  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, decisionsQuery, evidenceQuery, draftsQuery]),
   component: ProposePage,
 });
 

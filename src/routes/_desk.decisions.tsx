@@ -14,7 +14,7 @@ import { en } from "@/i18n/en";
 import { generateDraftFn, reviewDecisionFn, submitDecisionFn } from "@/lib/desk/desk.functions";
 import type { Portfolio } from "@/lib/desk/portfolio";
 import { draftSources } from "@/lib/desk/figures";
-import { auditQuery, decisionsQuery, draftsQuery, evidenceQuery, portfolioQuery } from "@/lib/desk/queries";
+import { auditQuery, decisionsQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { DecisionRow, ProposalJson } from "@/lib/desk/types";
 import { SOURCE_FIELDS, checkDecision, proposalEffect, type Block, type Proposal } from "@/lib/risk";
@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_desk/decisions")({
   validateSearch: z.object({ tab: z.string().optional(), id: z.string().optional() }),
   head: () => ({ meta: [{ title: `${en.decisions.title} · ${en.app.name}` }, { name: "description", content: en.decisions.lead }] }),
+  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, decisionsQuery, evidenceQuery, draftsQuery, auditQuery]),
   component: DecisionsPage,
 });
 

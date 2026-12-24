@@ -16,7 +16,7 @@ import { useI18n, type TKey } from "@/i18n";
 import { en } from "@/i18n/en";
 import { generateDraftFn, saveDecisionFn, submitDecisionFn } from "@/lib/desk/desk.functions";
 import type { MerchantView, Portfolio } from "@/lib/desk/portfolio";
-import { auditQuery, dailyQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery } from "@/lib/desk/queries";
+import { auditQuery, dailyQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import { addDays } from "@/lib/format";
 import { BANDS, BAND_RANGES, levelCondition, smallestChangeToLowerBand, sortedFactors, type Band, type Block, type Explained } from "@/lib/risk";
@@ -28,6 +28,7 @@ type Tab = (typeof TABS)[number];
 export const Route = createFileRoute("/_desk/merchants/$merchantId")({
   validateSearch: z.object({ tab: z.string().optional() }),
   head: () => ({ meta: [{ title: `${en.common.merchant} · ${en.app.name}` }, { name: "description", content: en.app.description }] }),
+  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, disputesQuery, evidenceQuery]),
   component: MerchantPage,
 });
 

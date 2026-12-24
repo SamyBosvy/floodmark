@@ -11,12 +11,13 @@ import { AuditList } from "@/components/desk/parts";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { downloadText, toCsv } from "@/lib/download";
-import { auditQuery, portfolioQuery } from "@/lib/desk/queries";
+import { auditQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { useDesk } from "@/lib/desk/session";
 
 export const Route = createFileRoute("/_desk/audit")({
   validateSearch: z.object({ group: z.string().optional(), actor: z.string().optional(), merchant: z.string().optional(), from: z.string().optional(), to: z.string().optional() }),
   head: () => ({ meta: [{ title: `${en.audit.title} · ${en.app.name}` }, { name: "description", content: en.audit.lead }] }),
+  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, auditQuery]),
   component: AuditPage,
 });
 

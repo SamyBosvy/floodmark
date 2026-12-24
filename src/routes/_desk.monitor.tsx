@@ -6,13 +6,14 @@ import { Empty, FormulaTip, LevelTag, PageHeader, Panel, Tag } from "@/component
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
-import { portfolioQuery } from "@/lib/desk/queries";
+import { portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { useDesk } from "@/lib/desk/session";
 import type { Level } from "@/lib/risk";
 
 export const Route = createFileRoute("/_desk/monitor")({
   validateSearch: z.object({ all: z.boolean().optional().catch(undefined) }),
   head: () => ({ meta: [{ title: `${en.monitor.title} · ${en.app.name}` }, { name: "description", content: en.monitor.lead }] }),
+  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery]),
   component: MonitorPage,
 });
 

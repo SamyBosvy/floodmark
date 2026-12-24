@@ -15,7 +15,7 @@ import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { addEvidenceFn, generateDraftFn, markDisputeSentFn, saveDecisionFn, submitDecisionFn } from "@/lib/desk/desk.functions";
-import { decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery } from "@/lib/desk/queries";
+import { decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { DisputeRow, EvidenceRow } from "@/lib/desk/types";
 import { diffDays, todayUtc } from "@/lib/format";
@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_desk/disputes")({
   validateSearch: z.object({ d: z.string().optional(), show: z.string().optional() }),
   head: () => ({ meta: [{ title: `${en.desk.title} · ${en.app.name}` }, { name: "description", content: en.desk.lead }] }),
+  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, disputesQuery, evidenceQuery, draftsQuery, decisionsQuery]),
   component: DisputesPage,
 });
 

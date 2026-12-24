@@ -7,13 +7,14 @@ import { BandTag, Empty, PageHeader, Tag } from "@/components/desk/bits";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
-import { portfolioQuery } from "@/lib/desk/queries";
+import { portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { useDesk } from "@/lib/desk/session";
 import { BANDS } from "@/lib/risk";
 
 export const Route = createFileRoute("/_desk/merchants/")({
   validateSearch: z.object({ q: z.string().optional(), band: z.string().optional(), sector: z.string().optional(), status: z.string().optional() }),
   head: () => ({ meta: [{ title: `${en.merchants.title} · ${en.app.name}` }, { name: "description", content: en.app.description }] }),
+  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery]),
   component: MerchantsPage,
 });
 

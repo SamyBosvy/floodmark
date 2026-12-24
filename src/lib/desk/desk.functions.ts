@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CE3_DESCRIPTION_MAX, CE3_MATCHES, MAX_BULK_LOSSES, STEP_EVENTS } from "@/lib/risk";
+import { CE3_DESCRIPTION_MAX, CE3_MATCHES, MAX_BULK_LOSSES, MARKS, STEP_EVENTS } from "@/lib/risk";
 import { fail, type Result } from "./result";
 
 const uuid = z.string().uuid();
@@ -122,6 +122,17 @@ export const recordStepFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ disputeId: uuid, step: z.enum(STEP_EVENTS), note: z.string().trim().min(10).max(2000) }).parse(d))
   .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).recordStep(context.supabase, a, data)));
+
+const mark = z.enum(MARKS);
+const qualityInput = z.object({ disputeId: uuid, marks: z.object({ decision: mark, evidence: mark, time: mark, record: mark, privacy: mark }), note: z.string().trim().max(2000) });
+export const scoreCaseFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => qualityInput.parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./quality.server")).recordQuality(context.supabase, a, "score", data)));
+export const agreeCaseFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => qualityInput.parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./quality.server")).recordQuality(context.supabase, a, "agree", data)));
 
 const bought = z.string().trim().min(3).max(CE3_DESCRIPTION_MAX);
 const earlier = z.object({ paidOn: day, bought, reportedAsFraud: z.boolean() });

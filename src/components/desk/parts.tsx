@@ -219,7 +219,7 @@ type Fields = Record<string, unknown>;
 const isFields = (v: unknown): v is Fields => typeof v === "object" && v !== null && !Array.isArray(v);
 const list = (v: unknown) => (Array.isArray(v) ? v.join(", ") : typeof v === "string" ? v : "");
 /** Said already by the action's own name, or too long to repeat. */
-const NOT_SHOWN = new Set(["status", "kind", "text", "source", "type", "attempted", "snapshot", "snapshot_date", "task", "owner_id"]);
+const NOT_SHOWN = new Set(["status", "kind", "text", "source", "type", "attempted", "snapshot", "snapshot_date", "task", "owner_id", "marks", "note"]);
 
 /** What a log entry changed, in plain sentences. An unknown field is shown as it was stored rather than hidden. */
 export function useAuditChange() {
@@ -251,6 +251,7 @@ export function useAuditChange() {
       } else if (k === "role") out.push(change(old ? td(`roles.${String(old)}`) : null, td(`roles.${String(v)}`)));
       else if (k === "owner") out.push(`${t("tasks.owner")}: ${change(old ? String(old) : null, String(v))}`);
       else if (k === "due_on") out.push(`${t("tasks.due")}: ${change(old ? f.date(String(old)) : null, f.date(String(v)))}`);
+      else if (k === "score" && typeof v === "number" && isFields(b["marks"])) out.push(t("quality.scoreIs", { n: v }));
       else if (k === "step") out.push(td(`desk.step.event.${String(v)}`));
       else if (k === "next_review") out.push(`${t("reviews.next")}: ${f.date(String(v))}`);
       else if (k === "uncovered" && typeof v === "number") out.push(`${t("term.uncovered")}: ${f.eur(v)}`);

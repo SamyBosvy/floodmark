@@ -28,6 +28,7 @@ An analyst's draft asks for a €43,200 reserve. It rests on data that is 11 day
 - **Reserve and limit calculator:** before and after for a fixed reserve, a rolling reserve, a payout delay or a sales limit, with the date the reserve is really full.
 - **Merchants list:** ready-made and personal views, sorting on any figure, CSV export, and two merchants side by side.
 - **Notes and tasks:** on each merchant and in one list, with an owner and a due date. They are entries in the audit log, so they stay on record.
+- **Quality checks:** each finished month a fixed sample of finished disputes is marked on five weighted points. Some are marked by two reviewers without seeing each other's marks, and a lead settles the difference.
 - **Refund early or fight:** what refunding disputes before they are filed (RDR, CDRN, Ethoca) costs, and what it does to the Visa and Mastercard ratios.
 - **Compelling Evidence 3.0:** a line-by-line check of two earlier payments against Visa's rule for card-absent fraud.
 - **Review calendar:** the next review of each merchant by band, brought forward by a sales jump, a refund spike or longer delivery.

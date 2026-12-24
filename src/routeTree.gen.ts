@@ -24,6 +24,7 @@ import { Route as DeskDrillRouteImport } from './routes/_desk.drill'
 import { Route as DeskExposureRouteImport } from './routes/_desk.exposure'
 import { Route as DeskMonitorRouteImport } from './routes/_desk.monitor'
 import { Route as DeskProposeRouteImport } from './routes/_desk.propose'
+import { Route as DeskQualityRouteImport } from './routes/_desk.quality'
 import { Route as DeskReviewsRouteImport } from './routes/_desk.reviews'
 import { Route as DeskScoreRouteImport } from './routes/_desk.score'
 import { Route as DeskSettingsRouteImport } from './routes/_desk.settings'
@@ -107,6 +108,11 @@ const DeskProposeRoute = DeskProposeRouteImport.update({
   path: '/propose',
   getParentRoute: () => DeskRoute,
 } as any)
+const DeskQualityRoute = DeskQualityRouteImport.update({
+  id: '/quality',
+  path: '/quality',
+  getParentRoute: () => DeskRoute,
+} as any)
 const DeskReviewsRoute = DeskReviewsRouteImport.update({
   id: '/reviews',
   path: '/reviews',
@@ -163,6 +169,7 @@ export interface FileRoutesByFullPath {
   '/exposure': typeof DeskExposureRoute
   '/monitor': typeof DeskMonitorRoute
   '/propose': typeof DeskProposeRoute
+  '/quality': typeof DeskQualityRoute
   '/reviews': typeof DeskReviewsRoute
   '/score': typeof DeskScoreRoute
   '/settings': typeof DeskSettingsRoute
@@ -187,6 +194,7 @@ export interface FileRoutesByTo {
   '/exposure': typeof DeskExposureRoute
   '/monitor': typeof DeskMonitorRoute
   '/propose': typeof DeskProposeRoute
+  '/quality': typeof DeskQualityRoute
   '/reviews': typeof DeskReviewsRoute
   '/score': typeof DeskScoreRoute
   '/settings': typeof DeskSettingsRoute
@@ -213,6 +221,7 @@ export interface FileRoutesById {
   '/_desk/exposure': typeof DeskExposureRoute
   '/_desk/monitor': typeof DeskMonitorRoute
   '/_desk/propose': typeof DeskProposeRoute
+  '/_desk/quality': typeof DeskQualityRoute
   '/_desk/reviews': typeof DeskReviewsRoute
   '/_desk/score': typeof DeskScoreRoute
   '/_desk/settings': typeof DeskSettingsRoute
@@ -239,6 +248,7 @@ export interface FileRouteTypes {
     | '/exposure'
     | '/monitor'
     | '/propose'
+    | '/quality'
     | '/reviews'
     | '/score'
     | '/settings'
@@ -263,6 +273,7 @@ export interface FileRouteTypes {
     | '/exposure'
     | '/monitor'
     | '/propose'
+    | '/quality'
     | '/reviews'
     | '/score'
     | '/settings'
@@ -288,6 +299,7 @@ export interface FileRouteTypes {
     | '/_desk/exposure'
     | '/_desk/monitor'
     | '/_desk/propose'
+    | '/_desk/quality'
     | '/_desk/reviews'
     | '/_desk/score'
     | '/_desk/settings'
@@ -414,6 +426,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskProposeRouteImport
       parentRoute: typeof DeskRoute
     }
+    '/_desk/quality': {
+      id: '/_desk/quality'
+      path: '/quality'
+      fullPath: '/quality'
+      preLoaderRoute: typeof DeskQualityRouteImport
+      parentRoute: typeof DeskRoute
+    }
     '/_desk/reviews': {
       id: '/_desk/reviews'
       path: '/reviews'
@@ -483,6 +502,7 @@ interface DeskRouteChildren {
   DeskExposureRoute: typeof DeskExposureRoute
   DeskMonitorRoute: typeof DeskMonitorRoute
   DeskProposeRoute: typeof DeskProposeRoute
+  DeskQualityRoute: typeof DeskQualityRoute
   DeskReviewsRoute: typeof DeskReviewsRoute
   DeskScoreRoute: typeof DeskScoreRoute
   DeskSettingsRoute: typeof DeskSettingsRoute
@@ -503,6 +523,7 @@ const DeskRouteChildren: DeskRouteChildren = {
   DeskExposureRoute: DeskExposureRoute,
   DeskMonitorRoute: DeskMonitorRoute,
   DeskProposeRoute: DeskProposeRoute,
+  DeskQualityRoute: DeskQualityRoute,
   DeskReviewsRoute: DeskReviewsRoute,
   DeskScoreRoute: DeskScoreRoute,
   DeskSettingsRoute: DeskSettingsRoute,

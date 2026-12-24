@@ -1,18 +1,19 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { translate, type Locale } from "@/i18n";
 import { addDays, todayUtc } from "@/lib/format";
-import { MAX_BULK_LOSSES, SOURCE_FIELDS, analyseDraft, ce3Text, checkCe3, checkDecision, checkEvidence, type Block, type Ce3Input, type StepEvent } from "@/lib/risk";
+import { MAX_BULK_LOSSES, SOURCE_FIELDS, analyseDraft, ce3Text, checkCe3, checkDecision, checkEvidence, scoreOf, type Block, type Ce3Input, type Flag, type Marks, type StepEvent } from "@/lib/risk";
 import type { SaveDecisionInput } from "./decisions.server";
 import { approvedReserve, figuresOf, reviewEntry } from "./effects";
 import { endsWith, stateOf, stepEntry, stepsByDispute } from "./dispute-steps";
 import { draftSources } from "./figures";
 import { auditQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, portfolioTrendQuery, settingChangesQuery } from "./queries";
 import { fail, ok, type Result } from "./result";
+import { agreeEntry, handlersOf, qualityOf, scoreEntry, type QualityInput } from "./quality-log";
 import { planFor } from "./review-plan";
 import { SANDBOX_QUERIES, sandbox, withSandbox } from "./sandbox";
-import { DEMO_PEOPLE, makerOf, permissions, type Desk } from "./session";
+import { DEMO_PEOPLE, demoDesk, makerOf, permissions, type Desk } from "./session";
 import { changeEntry, doneEntry, noteEntry, taskEntry, tasksOf, type AddTaskInput, type ChangeTaskInput } from "./task-log";
-import { LOCKING_STATUSES, type AiDraftRow, type AuditRow, type DecisionRow, type DraftKind, type EvidenceRow, type ProposalJson } from "./types";
+import { LOCKING_STATUSES, type AiDraftRow, type AuditRow, type DecisionRow, type DisputeRow, type DraftKind, type EvidenceRow, type ProposalJson } from "./types";
 
 /**
  * The desk's actions for a demo visitor. They follow the same steps, the same shared rules and the same log wording as
@@ -205,7 +206,7 @@ async function recordReview(c: DemoContext, input: { merchantId: string; note: s
   return ok({ next: input.nextOn });
 }
 
-type Entry = { action: string; entity: string; entityId: string; merchantId: string; before?: object; after?: object; reason?: string };
+type Entry = { action: string; entity: string; entityId: string; merchantId: string; before?: object; after?: object; reason?: string | null };
 const log = (c: DemoContext, e: Entry) => commit(c, { action: e.action, entity: e.entity, entity_id: e.entityId, merchant_id: e.merchantId, before: (e.before ?? null) as AuditRow["before"], after: (e.after ?? null) as AuditRow["after"], reason: e.reason ?? null });
 const findTask = async (c: DemoContext, id: string) => tasksOf(await c.qc.ensureQueryData(auditQuery(c.desk.workspaceId))).find((x) => x.id === id);
 
@@ -313,6 +314,50 @@ async function recordStep(c: DemoContext, input: { disputeId: string; step: Step
   return ok({ ref: d.ref });
 }
 
+async function scoreCase(c: DemoContext, input: QualityInput): Promise<Result<{ ref: string }>> {
+  return quality(c, "score", input);
+}
+async function agreeCase(c: DemoContext, input: QualityInput): Promise<Result<{ ref: string }>> {
+  return quality(c, "agree", input);
+}
+async function quality(c: DemoContext, kind: "score" | "agree", input: QualityInput): Promise<Result<{ ref: string }>> {
+  const { disputes, decisions } = await read(c);
+  const audit = await c.qc.ensureQueryData(auditQuery(c.desk.workspaceId));
+  const d = disputes.find((x) => x.id === input.disputeId);
+  if (!d) return fail("not_found");
+  const can = permissions(c.desk);
+  const who = { id: me(c), name: c.desk.name, mayScore: can.propose, mayAgree: can.review };
+  const rec = qualityOf(audit).get(d.ref);
+  const entry = kind === "score" ? scoreEntry(who, d, rec, handlersOf(d, decisions, audit), input.marks, input.note) : agreeEntry(who, d, rec, input.marks, input.note);
+  if ("refused" in entry) return fail(entry.refused);
+  log(c, entry);
+  return ok({ ref: d.ref });
+}
+
+/** Made-up marks by the demo's two reviewers, so the results have something to show. Demo only, and only in this tab. */
+export function loadQualityExamples(c: DemoContext, sample: ReadonlyArray<{ d: DisputeRow; flags: readonly Flag[]; calibrate: boolean }>, locale: Locale) {
+  if (c.desk.mode !== "demo") return;
+  const [analyst, lead] = [demoDesk("risk_analyst"), demoDesk("risk_lead")];
+  const note = translate(locale, "quality.exampleNote");
+  const put = (desk: Desk, action: string, d: DisputeRow, marks: Marks) => {
+    const agreed = action === "quality.agreed";
+    log({ ...c, desk }, { action, entity: "dispute", entityId: d.ref, merchantId: d.merchant_id, after: agreed ? { marks, score: scoreOf(marks).total } : { marks, note }, ...(agreed ? { reason: note } : {}) });
+  };
+  const met: Marks = { decision: "met", evidence: "met", time: "met", record: "met", privacy: "met" };
+  const view = (x: { flags: readonly Flag[] }, i: number): Marks => ({ ...met, ...(x.flags.includes("gave_up_with_evidence") ? { decision: "missed" as const } : {}), ...(x.flags.includes("replied_without_evidence") ? { evidence: "missed" as const } : {}), ...(i % 4 === 1 ? { record: "partly" as const } : {}), ...(i === 6 ? { privacy: "missed" as const } : {}) });
+  const other = (m: Marks): Marks => ({ ...m, record: m.record === "met" ? "partly" : "met", evidence: m.evidence === "missed" ? "partly" : m.evidence });
+  const colleague = c.desk.userId === lead.userId ? analyst : lead;
+  // Of the calibration cases: one agreed, one the same, one waiting for the lead, the others for the visitor's own marks.
+  sample.filter((x) => x.calibrate).forEach((x, i) => {
+    const m = view(x, i);
+    if (i > 2) return put(colleague, "quality.scored", x.d, m);
+    put(analyst, "quality.scored", x.d, m);
+    put(lead, "quality.scored", x.d, i === 1 ? m : other(m));
+    if (i === 0) put(lead, "quality.agreed", x.d, m);
+  });
+  sample.filter((x) => !x.calibrate).slice(0, 10).forEach((x, i) => put(i % 2 ? analyst : lead, "quality.scored", x.d, view(x, i)));
+}
+
 async function proposeSetting(c: DemoContext, input: { key: string; value: number; reason: string }): Promise<Result<null>> {
   if (!permissions(c.desk).review) return fail("forbidden");
   const { portfolio, settingChanges } = await read(c);
@@ -369,4 +414,4 @@ async function resolveDraft(c: DemoContext, input: { id: string; action: "accept
   return ok(null);
 }
 
-export const DEMO_ACTIONS = { recordReview, addPurchaseHistory, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, proposeSetting, reviewSetting, generateDraft, resolveDraft };
+export const DEMO_ACTIONS = { recordReview, addPurchaseHistory, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, scoreCase, agreeCase, proposeSetting, reviewSetting, generateDraft, resolveDraft };

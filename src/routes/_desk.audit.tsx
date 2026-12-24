@@ -30,6 +30,7 @@ const GROUPS = {
   access: (a: string) => a.startsWith("access.") || a.startsWith("export."),
   task: (a: string) => a.startsWith("task.") || a.startsWith("note."),
   review: (a: string) => a.startsWith("review."),
+  quality: (a: string) => a.startsWith("quality."),
   dispute: (a: string) => a.startsWith("dispute."),
   score: (a: string) => a.startsWith("score."),
 } as const;

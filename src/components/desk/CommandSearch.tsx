@@ -21,6 +21,7 @@ export const PAGES = [
   { to: "/tasks", label: "nav.tasks", key: "k" },
   { to: "/reviews", label: "nav.reviews", key: "v" },
   { to: "/monitor", label: "nav.monitor", key: "o" },
+  { to: "/quality", label: "nav.quality", key: "u" },
   { to: "/score", label: "nav.score", key: "s" },
   { to: "/sql", label: "nav.sql", key: "q" },
   { to: "/audit", label: "nav.audit", key: "a" },

@@ -93,13 +93,14 @@ export function GroupDrill({ p, group, scenario, onChange }: { p: Portfolio; gro
           <div className="border-b p-4 lg:border-b-0 lg:border-r">
             <DrillPicture exposure={r.ead} level={level} reserve={r.covered} ran={ran} />
           </div>
-          <div className="flex flex-col justify-center gap-4 p-5" aria-live="polite">
+          <div className="min-w-0 self-center p-5" aria-live="polite">
+            <div className="@container flex flex-col gap-4">
             <p className="text-base font-semibold">{t("drill.group.option", { name: g.name, n: g.n })}</p>
             {ran ? (
               <>
                 <div>
                   <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("drill.uncoveredLoss")}</p>
-                  <p className={cn("num mt-1 text-4xl font-medium sm:text-5xl", r.uncovered > 0 && "text-act")}>{f.eur(Math.max(0, level - r.covered))}</p>
+                  <p className={cn("num mt-1 whitespace-nowrap text-[clamp(1.25rem,14cqi,3rem)] font-medium leading-tight", r.uncovered > 0 && "text-act")}>{f.eur(Math.max(0, level - r.covered))}</p>
                 </div>
                 <dl className="grid grid-cols-2 gap-3 border-t pt-3 text-sm">
                   {(
@@ -120,6 +121,7 @@ export function GroupDrill({ p, group, scenario, onChange }: { p: Portfolio; gro
             ) : (
               <p className="text-base text-muted-foreground">{t("drill.notRun")}</p>
             )}
+            </div>
           </div>
         </div>
       </section>

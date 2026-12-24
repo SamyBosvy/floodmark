@@ -54,3 +54,15 @@ it("a checker in the demo cannot approve on old data", async () => {
   fireEvent.click(screen.getByText("Return"));
   await vi.waitFor(() => expect(toast.info).toHaveBeenCalledTimes(1));
 });
+
+it("one click brings the old draft up to date, and it then passes the checks", async () => {
+  const memo = { id: "m1", merchant_id: "fjord", dispute_id: null, kind: "decision_memo", text: "Online sales averaged 3,200 [field:daily_totals.online_sales_30d].", edited_text: null, cited_evidence_ids: [], snapshot_date: addDays(TODAY, -11), snapshot: null, status: "pending", source: "ai", created_by_name: "Inès Carvalho", created_at: `${TODAY}T09:00:00Z` } satisfies AiDraftRow;
+  openScreen(ProposeRoute, "propose", { decisions: [decision({ ai_draft_id: "m1", snapshot_date: addDays(TODAY, -11), snapshot: { ead: 86400, targetReserve: 43200 } })], drafts: [memo] }, { decision: "d1" });
+  expect(await screen.findByLabelText("Reserve amount")).toHaveValue(43200);
+  expect(screen.getByText("€86,400 then, €108,000 today")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Use today's amount (€54,000) and remove the old memo"));
+  expect(screen.getByLabelText("Reserve amount")).toHaveValue(54000);
+  fireEvent.click(screen.getByText("Submit for review"));
+  await vi.waitFor(() => expect(toast.info).toHaveBeenCalledWith("Every check passed. The demo is read-only, so nothing was saved."));
+  expect(toast.error).not.toHaveBeenCalled();
+});

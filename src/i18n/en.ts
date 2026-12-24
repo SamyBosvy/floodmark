@@ -532,6 +532,13 @@ export const en = {
     draftMemo: "Draft a memo",
     snapshotDate: "Figures as of {date}",
     fromDrill: "Started from the drill: {scenario}.",
+    thenNow: "{then} then, {now} today",
+    oldAmount: "The proposed amount, {amount}, was set on the old figures.",
+    oldMemo: "The attached AI memo is {age} old and would still block submission.",
+    updateBoth: "Use today's amount ({amount}) and remove the old memo",
+    updateAmount: "Use today's amount ({amount})",
+    updateMemo: "Remove the old memo",
+    upToDate: "The proposal now rests on today's figures. You can draft a new memo below.",
   },
   score: {
     title: "Score model",

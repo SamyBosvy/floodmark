@@ -534,6 +534,13 @@ export const fr: Dictionary = {
     draftMemo: "Rédiger une note",
     snapshotDate: "Chiffres au {date}",
     fromDrill: "Issu de l'exercice : {scenario}.",
+    thenNow: "{then} à l'époque, {now} aujourd'hui",
+    oldAmount: "Le montant proposé, {amount}, repose sur les anciens chiffres.",
+    oldMemo: "La note IA jointe date de {age} et bloquerait encore la soumission.",
+    updateBoth: "Utiliser le montant du jour ({amount}) et retirer l'ancienne note",
+    updateAmount: "Utiliser le montant du jour ({amount})",
+    updateMemo: "Retirer l'ancienne note",
+    upToDate: "La proposition repose maintenant sur les chiffres du jour. Vous pouvez rédiger une nouvelle note ci-dessous.",
   },
   score: {
     title: "Modèle de score",

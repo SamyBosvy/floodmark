@@ -18,7 +18,7 @@ import { generateDraftFn, saveDecisionFn, submitDecisionFn } from "@/lib/desk/de
 import { decisionsQuery, draftsQuery, evidenceQuery, portfolioQuery } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { DecisionKind, ProposalJson } from "@/lib/desk/types";
-import { SCENARIOS, SOURCE_FIELDS, checkDecision, proposalEffect, startingReserve, type Block, type Proposal, type Scenario } from "@/lib/risk";
+import { SCENARIOS, SOURCE_FIELDS, checkDecision, proposalEffect, snapshotAgeDays, startingReserve, type Block, type Proposal, type Scenario } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_desk/propose")({
@@ -143,6 +143,18 @@ function ProposeForm() {
   const precheck = checkDecision({ phase: "submit", snapshotDate: p.today, today: p.today, makerId: "me", isSoleTrader: soleTrader, humanReason: reason, draftText, draftSnapshotDate: draft?.snapshot_date ?? null, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: picked }, p.thresholds);
   const staleExisting = existing ? checkDecision({ phase: "submit", snapshotDate: existing.snapshot_date, today: p.today, makerId: "me", isSoleTrader: false, humanReason: "placeholder reason", validEvidenceIds: refs }, p.thresholds).filter((b) => b.code === "stale_snapshot") : [];
 
+  // An old draft brings two old things with it: the amount and the AI memo. Both are shown against today's figures.
+  const memoAge = draft && draft.status !== "rejected" ? snapshotAgeDays(draft.snapshot_date, p.today) : 0;
+  const oldMemo = memoAge > p.thresholds.snapshotMaxAgeDays;
+  const then = (key: string) => (typeof existing?.snapshot?.[key] === "number" ? (existing.snapshot[key] as number) : null);
+  const newAmount = startingReserve(v.exposure);
+  const oldAmount = option === "fixed" && staleExisting.length > 0 && numberOr(amount, 0) !== newAmount;
+  const update = () => {
+    if (oldAmount) setAmount(String(newAmount));
+    if (oldMemo) setDraftId(undefined);
+    setBlocks([]);
+  };
+
   const payload = () => ({ ...(existing ? { id: existing.id } : {}), merchantId: v.m.id, kind, proposal: json, evidenceIds: picked, reason, ...(draftId ? { aiDraftId: draftId } : {}) });
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -198,10 +210,43 @@ function ProposeForm() {
         </div>
       </div>
       {existing ? (
-        <p className="mb-4 border bg-muted px-4 py-2 text-sm">
-          <span className="num font-medium">{existing.ref}</span> · {t("decisions.snapshot", { date: f.date(existing.snapshot_date), age: f.days(Math.max(0, Math.round((Date.parse(p.today) - Date.parse(existing.snapshot_date)) / 86400000))) })}
-          {staleExisting.length ? ` · ${t("decisions.snapshotStale")}. ${t("decisions.refreshed")}` : ""}
-        </p>
+        <div className="mb-4 space-y-3 border bg-muted px-4 py-3 text-sm">
+          <p>
+            <span className="num font-medium">{existing.ref}</span> · {t("decisions.snapshot", { date: f.date(existing.snapshot_date), age: f.days(Math.max(0, snapshotAgeDays(existing.snapshot_date, p.today))) })}
+            {staleExisting.length ? ` · ${t("decisions.refreshed")}` : ""}
+          </p>
+          {staleExisting.length ? (
+            <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-3">
+              {(
+                [
+                  ["term.ead", then("ead"), v.exposure.ead],
+                  ["term.targetReserve", then("targetReserve"), v.exposure.targetReserve],
+                ] as const
+              ).map(([k, a, b]) => (
+                <div key={k}>
+                  <dt className="text-xs text-muted-foreground">{t(k)}</dt>
+                  <dd className="num font-medium">{a === null ? f.eur(b) : t("calc.thenNow", { then: f.eur(a), now: f.eur(b) })}</dd>
+                </div>
+              ))}
+              {option === "fixed" ? (
+                <div>
+                  <dt className="text-xs text-muted-foreground">{t("calc.amount")}</dt>
+                  <dd className="num font-medium">{f.eur(numberOr(amount, 0))}</dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : null}
+          {oldAmount || oldMemo ? (
+            <>
+              <p>{[oldAmount ? t("calc.oldAmount", { amount: f.eur(numberOr(amount, 0)) }) : "", oldMemo ? t("calc.oldMemo", { age: f.days(memoAge) }) : ""].filter(Boolean).join(" ")}</p>
+              <Button type="button" className="tap h-auto whitespace-normal text-left" onClick={update}>
+                {oldAmount && oldMemo ? t("calc.updateBoth", { amount: f.eur(newAmount) }) : oldAmount ? t("calc.updateAmount", { amount: f.eur(newAmount) }) : t("calc.updateMemo")}
+              </Button>
+            </>
+          ) : staleExisting.length ? (
+            <p>{t("calc.upToDate")}</p>
+          ) : null}
+        </div>
       ) : null}
       {search.scenario && SCENARIOS.includes(search.scenario as Scenario) ? <p className="mb-4 border bg-muted px-4 py-2 text-sm">{t("calc.fromDrill", { scenario: td(`drill.scenarios.${search.scenario}`) })}</p> : null}
 

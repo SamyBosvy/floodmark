@@ -8,7 +8,8 @@ import { useI18n, type TKey } from "@/i18n";
 import { resolveDraftFn } from "@/lib/desk/desk.functions";
 import { permissions, useBlockText, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { AiDraftRow, AuditRow, DecisionRow, DecisionStatus, ProposalJson } from "@/lib/desk/types";
-import { SOURCE_FIELDS, analyseDraft, type Block, type Level } from "@/lib/risk";
+import { addDays, diffDays } from "@/lib/format";
+import { SOURCE_FIELDS, analyseDraft, buildCheckpoints, reserveOnDay, type Block, type Level, type ProposalEffect } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 import { Tag } from "./bits";
 
@@ -25,6 +26,50 @@ export function useProposalText() {
     if (p.action === "close_account") return t("decisions.p.close_account");
     return t(p.action === "reply" ? "decisions.p.reply" : "decisions.p.accept_loss", { ref: p.disputeRef });
   };
+}
+
+/** How a proposed reserve fills up after approval, with a date picker for the day that matters, such as an event. */
+export function BuildUp({ effect, today }: { effect: ProposalEffect; today: string }) {
+  const { t } = useI18n();
+  const f = useFmt();
+  const [day, setDay] = useState("");
+  if (effect.buildDays <= 0) return null;
+  if (!Number.isFinite(effect.buildDays)) return <p className="border-t px-4 py-3 text-sm font-medium text-act">{t("calc.buildNever")}</p>;
+  const left = (reserve: number) => Math.max(0, effect.after.ead - reserve);
+  const ahead = day ? diffDays(day, today) : null;
+  const row = (n: number, strong = false) => {
+    const reserve = reserveOnDay(effect, n);
+    return (
+      <tr key={n} className={cn(strong && "bg-accent font-medium")}>
+        <td className="px-4 py-1.5">{n === 0 ? t("calc.buildApproval") : f.date(addDays(today, n))}</td>
+        <td className="num px-4 py-1.5 text-right">{f.eur(reserve)}</td>
+        <td className="num px-4 py-1.5 text-right">{f.eur(left(reserve))}</td>
+      </tr>
+    );
+  };
+  return (
+    <div className="border-t">
+      <h3 className="px-4 pt-3 text-sm font-semibold">{t("calc.buildTitle")}</h3>
+      <p className="px-4 text-xs text-muted-foreground">{t("calc.buildNote", { days: f.days(effect.buildDays) })}</p>
+      <table className="mt-2 w-full text-left text-sm">
+        <thead className="text-xs text-muted-foreground">
+          <tr>
+            <th className="px-4 py-1 font-medium">{t("calc.buildDate")}</th>
+            <th className="px-4 py-1 text-right font-medium">{t("term.reserve")}</th>
+            <th className="px-4 py-1 text-right font-medium">{t("term.uncovered")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {buildCheckpoints(effect.buildDays).map((n) => row(n))}
+          {ahead !== null && ahead >= 0 ? row(ahead, true) : null}
+        </tbody>
+      </table>
+      <label className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
+        {t("calc.buildPick")}
+        <input type="date" min={today} value={day} onChange={(e) => setDay(e.target.value)} className="tap border bg-card px-2" />
+      </label>
+    </div>
+  );
 }
 
 const STATUS_LEVEL: Record<DecisionStatus, Level | "neutral"> = { Draft: "neutral", Submitted: "watch", Approved: "safe", Returned: "watch", Rejected: "act" };

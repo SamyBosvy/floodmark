@@ -16,7 +16,9 @@ import {
   northwindLevel,
   overMastercardLimit,
   overVisaMerchantLimit,
+  buildCheckpoints,
   proposalEffect,
+  reserveOnDay,
   refundExposure,
   replyAdvice,
   runDrill,
@@ -349,6 +351,21 @@ describe("reserve calculator and drill", () => {
     expect(e.reserveAfter).toBeCloseTo(36000, 6);
     expect(e.dailyPayoutBefore).toBe(4000);
     expect(e.dailyPayoutAfter).toBeCloseTo(3600, 6);
+  });
+  it("a reserve builds up day by day instead of being full on approval day", () => {
+    const e = proposalEffect({ ...FJORD, reserveHeld: 30000 }, { avgDailyCardSales30: 7000, avgDailyRefunds30: 0 }, { kind: "rolling", percentage: 0.25, daysHeld: 30 });
+    expect(e.reserveAfter).toBeCloseTo(52500, 6);
+    expect(reserveOnDay(e, 0)).toBe(30000);
+    expect(reserveOnDay(e, 24)).toBeCloseTo(48000, 6);
+    expect(reserveOnDay(e, 30)).toBeCloseTo(52500, 6);
+    expect(reserveOnDay(e, 90)).toBeCloseTo(52500, 6);
+    expect(buildCheckpoints(30)).toEqual([0, 8, 15, 23, 30]);
+    const fixed = proposalEffect(FJORD, payout, { kind: "fixed", amount: 54000 });
+    expect(fixed.buildDays).toBe(11);
+    expect(reserveOnDay(fixed, 0)).toBe(12000);
+    expect(proposalEffect(FJORD, payout, { kind: "limit", monthlySalesLimit: 60000 }).buildDays).toBe(0);
+    const noPayouts = proposalEffect(FJORD, { avgDailyCardSales30: 0, avgDailyRefunds30: 0 }, { kind: "fixed", amount: 54000 });
+    expect(reserveOnDay(noPayouts, 365)).toBe(12000);
   });
   it("a new payout delay replaces the old one instead of adding to it", () => {
     const first = proposalEffect(FJORD, payout, { kind: "payout_delay", days: 7 });

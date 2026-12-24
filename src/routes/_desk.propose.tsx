@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { BandTag, Empty, PageHeader, Panel, Tag } from "@/components/desk/bits";
-import { BlockList, DraftCard } from "@/components/desk/parts";
+import { BlockList, BuildUp, DraftCard } from "@/components/desk/parts";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
@@ -293,7 +293,7 @@ function ProposeForm() {
                   <tr>
                     <th className="px-4 py-2 font-medium" />
                     <th className="px-4 py-2 text-right font-medium">{t("calc.before")}</th>
-                    <th className="px-4 py-2 text-right font-medium">{t("calc.after")}</th>
+                    <th className="px-4 py-2 text-right font-medium">{t(effect.buildDays > 0 ? "calc.afterFull" : "calc.after")}</th>
                     <th className="hidden px-4 py-2 text-right font-medium sm:table-cell">{t("calc.change")}</th>
                   </tr>
                 </thead>
@@ -311,6 +311,7 @@ function ProposeForm() {
               <p className="border-t px-4 py-3 text-sm">
                 {effect.after.uncovered > 0 ? t("merchant.coverLine", { uncovered: f.eur(effect.after.uncovered), share: f.pct(effect.after.coveredShare) }) : t("merchant.fullyCovered")}
               </p>
+              <BuildUp effect={effect} today={p.today} />
               <p className="border-t px-4 py-2 text-xs text-muted-foreground">
                 {t("term.targetReserve")} {f.eur(v.exposure.targetReserve)} · {t("term.pd")} {f.pct(v.exposure.pd, 1)} · {t("common.pdNote")}
               </p>

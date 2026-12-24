@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Empty, PageHeader, Panel, Tag } from "@/components/desk/bits";
-import { AuditList, BlockList, DecisionStatusTag, DraftCard, decisionAgeDays, useProposalText } from "@/components/desk/parts";
+import { AuditList, BlockList, BuildUp, DecisionStatusTag, DraftCard, decisionAgeDays, useProposalText } from "@/components/desk/parts";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
@@ -185,12 +185,13 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
         </section>
 
         {effect ? (
-          <table className="w-full border text-left text-sm">
+          <div className="border">
+          <table className="w-full text-left text-sm">
             <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 font-medium" />
                 <th className="px-3 py-2 text-right font-medium">{t("calc.before")}</th>
-                <th className="px-3 py-2 text-right font-medium">{t("calc.after")}</th>
+                <th className="px-3 py-2 text-right font-medium">{t(effect.buildDays > 0 ? "calc.afterFull" : "calc.after")}</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -210,6 +211,8 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
               ))}
             </tbody>
           </table>
+            <BuildUp effect={effect} today={p.today} />
+          </div>
         ) : null}
 
         <section>

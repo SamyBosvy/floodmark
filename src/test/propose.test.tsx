@@ -23,3 +23,14 @@ it("the calculator starts from each merchant's own target and keeps nothing from
   await go({ merchant: "lumen", option: "fixed", amount: 216000 });
   expect(amount()).toBe("216000");
 });
+
+it("shows the reserve on the day that matters, not only once it is full", async () => {
+  openScreen(ProposeRoute, "propose", {}, { merchant: "fjord", option: "rolling" });
+  fireEvent.change(await screen.findByLabelText("Percentage of card sales"), { target: { value: "25" } });
+  fireEvent.change(screen.getByLabelText("Days held"), { target: { value: "30" } });
+  expect(screen.getByText("Once full")).toBeInTheDocument();
+  expect(screen.getByText("Approval day").closest("tr")).toHaveTextContent("€12,000");
+  // 12,000 held now, 30,000 once full on 21 January: 24 days in, 26,400.
+  fireEvent.change(screen.getByLabelText(/Check a date/), { target: { value: "2027-01-15" } });
+  expect(screen.getByText("€26,400")).toBeInTheDocument();
+});

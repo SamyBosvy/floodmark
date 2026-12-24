@@ -29,6 +29,25 @@ export interface ProposalEffect {
   oneOffHeld: number;
   /** How many days of normal payouts the one-off amount represents. */
   daysOfPayoutsHeld: number;
+  /** Days until the reserve reaches its final level. Infinity when there are no payouts to hold it from. */
+  buildDays: number;
+}
+
+/**
+ * The reserve in place some days after approval. Nothing is held on approval day beyond what was already there:
+ * the balance moves in a straight line from the reserve held to its final level, as payouts are held back.
+ */
+export function reserveOnDay(e: Pick<ProposalEffect, "before" | "reserveAfter" | "buildDays">, day: number): number {
+  const held = e.before.reserveHeld;
+  if (e.buildDays <= 0) return e.reserveAfter;
+  if (!Number.isFinite(e.buildDays)) return held;
+  return held + (e.reserveAfter - held) * Math.min(1, Math.max(0, day) / e.buildDays);
+}
+
+/** A few days worth showing on the way: approval day, the quarters, and the day the reserve is complete. */
+export function buildCheckpoints(buildDays: number): number[] {
+  if (buildDays <= 0 || !Number.isFinite(buildDays)) return [];
+  return Array.from(new Set([0, 0.25, 0.5, 0.75, 1].map((q) => Math.round(buildDays * q))));
 }
 
 /** Where the calculator starts: the band target, but never less than the reserve already held. */
@@ -80,6 +99,12 @@ export function proposalEffect(
   }
 
   const after = computeExposure(afterInputs, t);
+  const rise = reserveAfter - inputs.reserveHeld;
+  // A rolling reserve is complete after its holding period. A one-off amount takes as many days as the payouts it is held from.
+  const buildDays =
+    p.kind === "rolling" ? (rise > 0 && payout.avgDailyCardSales30 <= 0 ? Infinity : Math.max(0, p.daysHeld))
+    : rise > 0.005 ? (dailyPayoutBefore > 0 ? Math.ceil(rise / dailyPayoutBefore) : Infinity)
+    : 0;
   return {
     before,
     after,
@@ -88,5 +113,6 @@ export function proposalEffect(
     dailyPayoutAfter,
     oneOffHeld,
     daysOfPayoutsHeld: dailyPayoutBefore > 0 ? oneOffHeld / dailyPayoutBefore : 0,
+    buildDays,
   };
 }

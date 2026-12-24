@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Empty, PageHeader, Panel, Tag } from "@/components/desk/bits";
-import { AuditList, BlockList, BuildUp, DecisionStatusTag, DraftCard, decisionAgeDays, useProposalText } from "@/components/desk/parts";
+import { AuditTimeline } from "@/components/desk/AuditTimeline";
+import { BlockList, BuildUp, DecisionStatusTag, DraftCard, decisionAgeDays, useProposalText } from "@/components/desk/parts";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
@@ -333,7 +334,7 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
           <section className="border-t pt-4">
             <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("decisions.trail")}</h3>
             <div className="border">
-              <AuditList rows={trail} />
+              <AuditTimeline rows={trail} />
             </div>
           </section>
         ) : null}

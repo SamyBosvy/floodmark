@@ -21,6 +21,10 @@ export function dateTime(iso: string | null | undefined, locale: Locale): string
   if (!iso) return "–";
   return new Intl.DateTimeFormat(TAG[locale], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(iso));
 }
+/** Hours and minutes, in UTC. */
+export function time(iso: string): string {
+  return iso.slice(11, 16);
+}
 export function monthName(iso: string, locale: Locale): string {
   return new Intl.DateTimeFormat(TAG[locale], { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
 }

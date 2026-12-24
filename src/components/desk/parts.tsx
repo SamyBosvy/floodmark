@@ -257,47 +257,6 @@ export function useAuditChange() {
   };
 }
 
-export function AuditList({ rows, merchantName }: { rows: AuditRow[]; merchantName?: (id: string) => string | undefined }) {
-  const { t, td } = useI18n();
-  const f = useFmt();
-  const changes = useAuditChange();
-  return (
-    <ul className="divide-y text-sm">
-      {rows.map((r) => {
-        const merchant = r.merchant_id ? merchantName?.(r.merchant_id) : undefined;
-        const subject = r.entity === "setting" ? td(`settings.key.${r.entity_id}`) : r.entity_id;
-        const lines = changes(r);
-        return (
-          <li key={r.id} className="grid gap-x-4 gap-y-1.5 px-4 py-3 @2xl:grid-cols-[9.5rem_10rem_minmax(0,1fr)]">
-            <span className="num text-xs text-muted-foreground @2xl:pt-0.5">{f.dateTime(r.at)}</span>
-            <span>
-              {r.actor_name}
-              <span className="ml-1.5 text-xs text-muted-foreground @2xl:ml-0 @2xl:block">{td(`roles.${r.actor_role}`)}</span>
-            </span>
-            <div className="min-w-0 space-y-1">
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <Tag level={r.action === "decision.blocked" ? "act" : "neutral"}>{td(`audit.action.${r.action}`)}</Tag>
-                {subject ? <span className={cn(r.entity === "setting" ? "font-medium" : "num text-xs")}>{subject}</span> : null}
-                {merchant && merchant !== subject ? <span className="text-muted-foreground">{merchant}</span> : null}
-              </p>
-              {lines.map((x) => (
-                <p key={x} className="break-words font-medium">
-                  {x}
-                </p>
-              ))}
-              {r.reason ? (
-                <p className="break-words">
-                  <span className="text-muted-foreground">{t("audit.col.reason")}:</span> {r.reason}
-                </p>
-              ) : null}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 export function decisionAgeDays(d: DecisionRow, today: string): number {
   return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d.snapshot_date}T00:00:00Z`)) / 86400000);
 }

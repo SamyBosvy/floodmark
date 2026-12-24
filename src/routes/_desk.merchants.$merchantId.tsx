@@ -10,7 +10,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { BandBadge, BandTag, Empty, ExposureBar, FormulaTip, PageLoading, Panel, Tag, useTerm } from "@/components/desk/bits";
-import { AuditList, BlockList, DecisionStatusTag, DraftCard, useProposalText } from "@/components/desk/parts";
+import { AuditTimeline } from "@/components/desk/AuditTimeline";
+import { BlockList, DecisionStatusTag, DraftCard, useProposalText } from "@/components/desk/parts";
 import { TrendChart } from "@/components/desk/TrendChart";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n, type TKey } from "@/i18n";
@@ -709,5 +710,5 @@ function LogTab({ v }: { v: MerchantView }) {
   const { t } = useI18n();
   const { data } = useSuspenseQuery(auditQuery(desk.workspaceId));
   const rows = data.filter((a) => a.merchant_id === v.m.id);
-  return <Panel title={t("merchant.tabs.log")}>{rows.length === 0 ? <Empty>{t("merchant.logNone")}</Empty> : <AuditList rows={rows} />}</Panel>;
+  return <Panel title={t("merchant.tabs.log")}>{rows.length === 0 ? <Empty>{t("merchant.logNone")}</Empty> : <AuditTimeline rows={rows} />}</Panel>;
 }

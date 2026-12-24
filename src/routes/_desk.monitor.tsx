@@ -29,8 +29,11 @@ function MonitorPage() {
   const th = p.thresholds;
   const all = search.all === true;
   const rows = p.active
-    .filter((v) => all || v.monitor.northwindEvents > 0)
+    .filter((v) => all || v.monitor.northwind !== "safe")
     .sort((a, b) => RANK[b.monitor.northwind] - RANK[a.monitor.northwind] || b.monitor.northwindEvents - a.monitor.northwindEvents || b.ratio12 - a.ratio12);
+  const events = p.active.filter((v) => v.monitor.northwindEvents > 0).length;
+  // Said once above the table instead of on every row.
+  const minimumsFar = !p.active.some((v) => v.monitor.visaEvents >= th.visaMinEvents || v.metrics.mc_chargebacks_mtd >= th.mcMinChargebacks);
   const alerts = p.active.filter((v) => v.cardTesting.alert);
   const head = "px-3 py-2 font-medium";
 
@@ -93,82 +96,77 @@ function MonitorPage() {
           </label>
         }
       >
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[68rem] text-left text-sm">
-            <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-              <tr>
-                <th className={head}>{t("monitor.col.merchant")}</th>
-                <th className={`${head} text-right`}>{t("monitor.col.visaEvents")}</th>
-                <th className={`${head} text-right`}>
-                  <span className="inline-flex items-center gap-1">
-                    {t("monitor.col.visaRatio")}
-                    <FormulaTip formulaKey="formula.visaRatio" label={t("monitor.col.visaRatio")} />
-                  </span>
-                </th>
-                <th className={head}>{t("monitor.col.visaLimit")}</th>
-                <th className={`${head} text-right`}>
-                  <span className="inline-flex items-center gap-1">
-                    {t("monitor.col.projected")}
-                    <FormulaTip formulaKey="formula.monthEnd" label={t("monitor.col.projected")} />
-                  </span>
-                </th>
-                <th className={`${head} text-right`}>{t("monitor.col.mcChargebacks")}</th>
-                <th className={`${head} text-right`}>
-                  <span className="inline-flex items-center gap-1">
-                    {t("monitor.col.mcRatio")}
-                    <FormulaTip formulaKey="formula.mcRatio" label={t("monitor.col.mcRatio")} />
-                  </span>
-                </th>
-                <th className={head}>{t("monitor.col.mcLimit")}</th>
-                <th className={head}>{t("monitor.col.northwind")}</th>
-                <th className={`${head} text-right`}>{t("monitor.col.ratio12")}</th>
-                <th className={`${head} text-right`}>
-                  <span className="inline-flex items-center gap-1">
-                    {t("monitor.col.fraudBps")}
-                    <FormulaTip formulaKey="formula.fraudBps" label={t("monitor.col.fraudBps")} />
-                  </span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {rows.map((v) => {
-                const m = v.monitor;
-                return (
-                  <tr key={v.m.id}>
-                    <td className="px-3 py-2">
-                      <Link to="/merchants/$merchantId" params={{ merchantId: v.m.id }} search={{ tab: "disputes" }} className="font-medium underline-offset-4 hover:underline">
-                        {v.m.name}
-                      </Link>
-                    </td>
-                    <td className="num px-3 py-2 text-right">
-                      {m.visaEvents} <span className="text-muted-foreground">/ {f.num(v.metrics.visa_online_mtd)}</span>
-                    </td>
-                    <td className="num px-3 py-2 text-right font-medium">{f.pct(m.visaRatio, 2)}</td>
-                    <td className="px-3 py-2">
-                      <Tag level={m.visaOverLimit ? "act" : "neutral"}>{t(m.visaOverLimit ? "monitor.over" : "monitor.notOver")}</Tag>
-                      {m.visaEvents < th.visaMinEvents ? <span className="mt-0.5 block text-xs text-muted-foreground">{t("monitor.belowMinimum", { min: f.num(th.visaMinEvents) })}</span> : null}
-                    </td>
-                    <td className="num px-3 py-2 text-right">{m.visaProjectedEvents === null ? "–" : t("monitor.projectedEvents", { n: f.num(m.visaProjectedEvents) })}</td>
-                    <td className="num px-3 py-2 text-right">
-                      {m.mcProjectedChargebacks === null ? v.metrics.mc_chargebacks_mtd : `${v.metrics.mc_chargebacks_mtd} → ${f.num(m.mcProjectedChargebacks)}`}
-                    </td>
-                    <td className="num px-3 py-2 text-right font-medium">{f.pct(m.mcRatio, 2)}</td>
-                    <td className="px-3 py-2">
-                      <Tag level={m.mcOverLimit ? "act" : "neutral"}>{t(m.mcOverLimit ? "monitor.over" : "monitor.notOver")}</Tag>
-                      {v.metrics.mc_chargebacks_mtd < th.mcMinChargebacks ? <span className="mt-0.5 block text-xs text-muted-foreground">{t("monitor.belowMinimum", { min: f.num(th.mcMinChargebacks) })}</span> : null}
-                    </td>
-                    <td className="px-3 py-2">
-                      <LevelTag level={m.northwind} />
-                      {m.northwindEvents > 0 && m.visaEvents < th.nwMinEvents && v.metrics.mc_chargebacks_mtd < th.nwMinEvents ? <span className="mt-0.5 block text-xs text-muted-foreground">{t("monitor.tooFew")}</span> : null}
-                    </td>
-                    <td className="num px-3 py-2 text-right">{f.pct(v.ratio12, 2)}</td>
-                    <td className="num px-3 py-2 text-right">{f.num(v.fraudBps, 1)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <p className="border-b px-4 py-3 text-sm">
+          {t("monitor.summary", { flagged: p.active.filter((v) => v.monitor.northwind !== "safe").length, events })}{" "}
+          {minimumsFar ? t("monitor.minimumsFar", { visa: f.num(th.visaMinEvents), mc: f.num(th.mcMinChargebacks) }) : null}
+        </p>
+        <table className="w-full text-left text-sm">
+          <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+            <tr>
+              <th className={head}>{t("monitor.col.merchant")}</th>
+              <th className={`${head} text-right`}>
+                <span className="inline-flex items-center gap-1">
+                  {t("monitor.col.visaRatio")}
+                  <FormulaTip formulaKey="formula.visaRatio" label={t("monitor.col.visaRatio")} />
+                </span>
+              </th>
+              <th className={`${head} hidden text-right @lg:table-cell`}>
+                <span className="inline-flex items-center gap-1">
+                  {t("monitor.col.mcRatio")}
+                  <FormulaTip formulaKey="formula.mcRatio" label={t("monitor.col.mcRatio")} />
+                </span>
+              </th>
+              <th className={`${head} hidden text-right @2xl:table-cell`}>
+                <span className="inline-flex items-center gap-1">
+                  {t("monitor.col.projected")}
+                  <FormulaTip formulaKey="formula.monthEnd" label={t("monitor.col.projected")} />
+                </span>
+              </th>
+              <th className={`${head} hidden text-right @4xl:table-cell`}>{t("monitor.col.ratio12")}</th>
+              <th className={`${head} hidden text-right @4xl:table-cell`}>
+                <span className="inline-flex items-center gap-1">
+                  {t("monitor.col.fraudBps")}
+                  <FormulaTip formulaKey="formula.fraudBps" label={t("monitor.col.fraudBps")} />
+                </span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {rows.map((v) => {
+              const m = v.monitor;
+              const cell = "num px-3 py-2.5 text-right";
+              const small = "block text-xs font-normal text-muted-foreground";
+              const over = <Tag level="act">{t("monitor.over")}</Tag>;
+              return (
+                <tr key={v.m.id} className="align-top">
+                  <td className="px-3 py-2.5">
+                    <Link to="/merchants/$merchantId" params={{ merchantId: v.m.id }} search={{ tab: "disputes" }} className="mr-2 font-medium underline-offset-4 hover:underline">
+                      {v.m.name}
+                    </Link>
+                    <LevelTag level={m.northwind} />
+                    {m.northwindEvents > 0 && m.visaEvents < th.nwMinEvents && v.metrics.mc_chargebacks_mtd < th.nwMinEvents ? <span className="mt-0.5 block text-xs text-muted-foreground">{t("monitor.tooFew")}</span> : null}
+                  </td>
+                  <td className={cell}>
+                    <span className="font-medium">{f.pct(m.visaRatio, 2)}</span>
+                    <span className={small}>{t("monitor.ofPayments", { n: f.num(m.visaEvents), total: f.num(v.metrics.visa_online_mtd) })}</span>
+                    {m.visaOverLimit ? over : null}
+                  </td>
+                  <td className={`${cell} hidden @lg:table-cell`}>
+                    <span className="font-medium">{f.pct(m.mcRatio, 2)}</span>
+                    <span className={small}>{t("monitor.ofPayments", { n: f.num(v.metrics.mc_chargebacks_mtd), total: f.num(v.metrics.mc_payments_last_month) })}</span>
+                    {m.mcOverLimit ? over : null}
+                  </td>
+                  <td className={`${cell} hidden @2xl:table-cell`}>
+                    <span className="block">Visa {m.visaProjectedEvents === null ? "–" : f.num(m.visaProjectedEvents)}</span>
+                    <span className="block">Mastercard {m.mcProjectedChargebacks === null ? "–" : f.num(m.mcProjectedChargebacks)}</span>
+                  </td>
+                  <td className={`${cell} hidden @4xl:table-cell`}>{f.pct(v.ratio12, 2)}</td>
+                  <td className={`${cell} hidden @4xl:table-cell`}>{f.num(v.fraudBps, 1)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
         {rows.length === 0 ? <Empty>{t("common.noRows")}</Empty> : null}
       </Panel>
     </>

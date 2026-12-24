@@ -375,6 +375,9 @@ export const fr: Dictionary = {
     notice: "Rédiger un avis au marchand",
   },
   monitor: {
+    summary: "{flagged} {flagged|marchand dépasse|marchands dépassent} un seuil Northwind, sur {events} avec un événement ce mois-ci.",
+    minimumsFar: "Aucun marchand n'atteint le minimum mensuel d'un réseau : {visa} événements pour Visa, {mc} chargebacks pour Mastercard.",
+    ofPayments: "{n} sur {total}",
     title: "Suivi des litiges",
     lead: "Les taux du mois face aux seuils des réseaux de cartes et aux seuils d'alerte précoce de Northwind.",
     month: "Mois : {month} · jour {elapsed} sur {total}",
@@ -405,7 +408,7 @@ export const fr: Dictionary = {
     belowMinimum: "Sous le minimum de {min} événements",
     tooFew: "Trop peu d'événements",
     projectedEvents: "{n} événements",
-    onlyFlagged: "Seulement les marchands avec des événements ce mois-ci",
+    onlyFlagged: "Seulement les marchands au-dessus d'un seuil Northwind",
     cardTestingTitle: "Alertes de test de cartes",
     cardTestingNone: "Aucune alerte de test de cartes sur les trois derniers jours.",
     cardTestingRow: "{name} : {failed} paiements échoués le {day}. La moyenne sur 30 jours est de {avg} par jour ({multiple}×).",

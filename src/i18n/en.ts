@@ -373,6 +373,9 @@ export const en = {
     notice: "Draft a notice to the merchant",
   },
   monitor: {
+    summary: "{flagged} {flagged|merchant is|merchants are} above a Northwind line, out of {events} with an event this month.",
+    minimumsFar: "No merchant reaches the monthly minimum of either scheme: {visa} events for Visa, {mc} chargebacks for Mastercard.",
+    ofPayments: "{n} of {total}",
     title: "Dispute monitor",
     lead: "This month's ratios against the card-scheme limits and Northwind's own earlier warning lines.",
     month: "Month: {month} · day {elapsed} of {total}",
@@ -403,7 +406,7 @@ export const en = {
     belowMinimum: "Below the {min}-event minimum",
     tooFew: "Too few events",
     projectedEvents: "{n} events",
-    onlyFlagged: "Only merchants with events this month",
+    onlyFlagged: "Only merchants above a Northwind line",
     cardTestingTitle: "Card-testing alerts",
     cardTestingNone: "No card-testing alert in the last three days.",
     cardTestingRow: "{name}: {failed} failed payments on {day}. The 30-day average is {avg} a day ({multiple}×).",

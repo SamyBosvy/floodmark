@@ -16,6 +16,12 @@ export type TKey = Leaves<typeof en>;
 const DICTS: Record<Locale, Dictionary> = { en, fr };
 const STORAGE_KEY = "fm.locale";
 
+/** "{n|day|days}" picks the word for the number. In French, everything below two is singular. */
+function isSingular(locale: Locale, v: string | number | undefined): boolean {
+  const n = typeof v === "number" ? v : Number(String(v).replace(/[^\d]/g, "") || NaN);
+  return locale === "fr" ? n < 2 : n === 1;
+}
+
 export function translate(locale: Locale, key: string, vars?: Record<string, string | number>): string {
   let node: unknown = DICTS[locale];
   for (const part of splitKey(key)) {
@@ -27,7 +33,9 @@ export function translate(locale: Locale, key: string, vars?: Record<string, str
   }
   if (typeof node !== "string") return key;
   if (!vars) return node;
-  return node.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m));
+  return node
+    .replace(/\{(\w+)\|([^|}]*)\|([^}]*)\}/g, (m, name: string, one: string, many: string) => (name in vars ? (isSingular(locale, vars[name]) ? one : many) : m))
+    .replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m));
 }
 
 /** Keys are dot paths; audit actions contain a dot themselves ("decision.created"), kept as one segment. */

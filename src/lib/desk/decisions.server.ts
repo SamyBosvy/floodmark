@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { addDays, diffDays, todayUtc } from "@/lib/format";
 import { SOURCE_FIELDS, checkDecision, proposalEffect, type Band, type Block, type Proposal } from "@/lib/risk";
 import { audit, canPropose, canReview, canWorkDisputes, type Actor } from "./actor.server";
+import { draftSources } from "./figures";
 import { loadPortfolio } from "./load";
 import { fail, ok, type Result } from "./result";
 import type { Db, DecisionKind, DecisionRow, ProposalJson } from "./types";
@@ -114,8 +115,8 @@ export async function saveDecision(db: Db, actor: Actor, input: SaveDecisionInpu
 async function blocksFor(db: Db, actor: Actor, d: DecisionRow, phase: "submit" | "approve", reviewReason?: string): Promise<Block[] | null> {
   const [merchant, evidence, draft, settings] = await Promise.all([
     db.from("merchants").select("legal_form").eq("id", d.merchant_id).maybeSingle(),
-    db.from("evidence").select("ref").eq("merchant_id", d.merchant_id),
-    d.ai_draft_id ? db.from("v_ai_drafts").select("text, edited_text, status, snapshot_date, merchant_id").eq("id", d.ai_draft_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    db.from("evidence").select("ref, text").eq("merchant_id", d.merchant_id),
+    d.ai_draft_id ? db.from("v_ai_drafts").select("text, edited_text, status, snapshot_date, snapshot, merchant_id").eq("id", d.ai_draft_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     db.from("v_settings").select("key, value").eq("workspace_id", actor.workspaceId),
   ]);
   if (merchant.error || evidence.error || draft.error || settings.error || !merchant.data) return null;
@@ -135,6 +136,7 @@ async function blocksFor(db: Db, actor: Actor, d: DecisionRow, phase: "submit" |
       reviewReason: reviewReason ?? null,
       draftText,
       draftSnapshotDate: draft.data?.snapshot_date ?? null,
+      draftFigures: draft.data ? draftSources(draft.data, evidence.data ?? [], t, d.proposal) : undefined,
       validEvidenceIds: new Set((evidence.data ?? []).map((e) => e.ref)),
       validFields: FIELDS,
       citedEvidenceIds: d.evidence_ids,

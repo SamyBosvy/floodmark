@@ -15,6 +15,7 @@ import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { generateDraftFn, saveDecisionFn, submitDecisionFn } from "@/lib/desk/desk.functions";
+import { draftSources } from "@/lib/desk/figures";
 import { decisionsQuery, draftsQuery, evidenceQuery, portfolioQuery } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { DecisionKind, ProposalJson } from "@/lib/desk/types";
@@ -140,7 +141,7 @@ function ProposeForm() {
   const valid = proposal?.kind === "rolling" ? proposal.daysHeld >= 1 && proposal.percentage > 0 : proposal?.kind === "payout_delay" ? proposal.days >= 1 && proposal.days <= 90 : true;
   // What the server will check on submit, shown before the click. Saving refreshes the snapshot to today.
   const draftText = draft && draft.status !== "rejected" ? (draft.edited_text ?? draft.text) : null;
-  const precheck = checkDecision({ phase: "submit", snapshotDate: p.today, today: p.today, makerId: "me", isSoleTrader: soleTrader, humanReason: reason, draftText, draftSnapshotDate: draft?.snapshot_date ?? null, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: picked }, p.thresholds);
+  const precheck = checkDecision({ phase: "submit", snapshotDate: p.today, today: p.today, makerId: "me", isSoleTrader: soleTrader, humanReason: reason, draftText, draftSnapshotDate: draft?.snapshot_date ?? null, draftFigures: draft ? draftSources(draft, merchantEvidence, p.thresholds, json) : undefined, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: picked }, p.thresholds);
   const staleExisting = existing ? checkDecision({ phase: "submit", snapshotDate: existing.snapshot_date, today: p.today, makerId: "me", isSoleTrader: false, humanReason: "placeholder reason", validEvidenceIds: refs }, p.thresholds).filter((b) => b.code === "stale_snapshot") : [];
 
   // An old draft brings two old things with it: the amount and the AI memo. Both are shown against today's figures.
@@ -354,7 +355,7 @@ function ProposeForm() {
 
         <Panel title={t("ai.kind.decision_memo")} hint={t("ai.humanDecides")}>
           <div className="space-y-3 px-4 py-4">
-            {draft ? <DraftCard draft={draft} evidenceRefs={refs} /> : <p className="text-sm text-muted-foreground">{t("ai.none")}</p>}
+            {draft ? <DraftCard draft={draft} evidenceRefs={refs} proposal={json} /> : <p className="text-sm text-muted-foreground">{t("ai.none")}</p>}
             <Button type="button" variant="outline" className="tap" disabled={busy} onClick={onDraft}>
               {busy ? t("ai.generating") : t("calc.draftMemo")}
             </Button>

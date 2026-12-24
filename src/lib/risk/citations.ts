@@ -1,3 +1,5 @@
+import { unsupportedFigures, type FigureSources } from "./figures";
+
 /**
  * Every sentence in an AI draft must cite an evidence ID such as [EV-0142]
  * or a source field such as [field:merchants.kyc_tier].
@@ -12,6 +14,8 @@ export interface DraftSentence {
   isMissingNote: boolean;
   /** Cited IDs or fields that do not exist or belong to another merchant. */
   unknown: string[];
+  /** Figures as written that the cited sources do not hold. Only filled in when the sources are given. */
+  wrongFigures: string[];
   ok: boolean;
 }
 
@@ -19,7 +23,9 @@ export interface DraftAnalysis {
   sentences: DraftSentence[];
   uncited: number;
   unknown: string[];
+  wrongFigures: string[];
   citedEvidenceIds: string[];
+  citedFields: string[];
   ok: boolean;
 }
 
@@ -42,6 +48,7 @@ export function analyseDraft(
   text: string,
   validEvidenceIds: ReadonlySet<string>,
   validFields: ReadonlySet<string>,
+  figures?: FigureSources,
 ): DraftAnalysis {
   const sentences: DraftSentence[] = splitSentences(text).map((s) => {
     const evidenceIds: string[] = [];
@@ -58,7 +65,8 @@ export function analyseDraft(
       ...fields.filter((f) => !validFields.has(f)).map((f) => `field:${f}`),
     ];
     const cited = evidenceIds.length + fields.length > 0;
-    return { text: s, evidenceIds, fields, isMissingNote, unknown, ok: (cited || isMissingNote) && unknown.length === 0 };
+    const wrongFigures = figures && cited && unknown.length === 0 ? unsupportedFigures(s, evidenceIds, fields, figures).map((x) => x.written) : [];
+    return { text: s, evidenceIds, fields, isMissingNote, unknown, wrongFigures, ok: (cited || isMissingNote) && unknown.length === 0 && wrongFigures.length === 0 };
   });
   const unknown = Array.from(new Set(sentences.flatMap((s) => s.unknown)));
   const uncited = sentences.filter((s) => !s.isMissingNote && s.evidenceIds.length + s.fields.length === 0).length;
@@ -66,6 +74,8 @@ export function analyseDraft(
     sentences,
     uncited,
     unknown,
+    wrongFigures: sentences.flatMap((s) => s.wrongFigures),
+    citedFields: Array.from(new Set(sentences.flatMap((s) => s.fields))),
     citedEvidenceIds: Array.from(new Set(sentences.flatMap((s) => s.evidenceIds))),
     ok: sentences.every((s) => s.ok),
   };

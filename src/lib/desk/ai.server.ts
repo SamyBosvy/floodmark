@@ -3,8 +3,9 @@ import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { translate, type Locale } from "@/i18n";
 import { todayUtc } from "@/lib/format";
-import { SOURCE_FIELDS, analyseDraft, sortedFactors, smallestChangeToLowerBand } from "@/lib/risk";
+import { SOURCE_FIELDS, analyseDraft, sortedFactors, smallestChangeToLowerBand, thresholdsFromSettings } from "@/lib/risk";
 import { audit, type Actor } from "./actor.server";
+import { draftSources } from "./figures";
 import { loadPortfolio } from "./load";
 import { fail, ok, type Result } from "./result";
 import type { Db, DraftKind, EvidenceRow, ProposalJson } from "./types";
@@ -84,6 +85,7 @@ export async function generateDraft(db: Db, actor: Actor, input: DraftInput): Pr
     if (move) facts.push(`[field:score_results.points] smallest change to reach band ${move.toBand}: ${move.changes.map((c) => `${c.factor} from ${c.from} to ${c.to} points`).join(" and ")}`);
   }
   const proposalLine = input.proposal ? `PROPOSAL (cite as [field:decisions.proposal]): ${JSON.stringify(input.proposal)}` : "PROPOSAL: none given.";
+  // Kept with the draft, so its figures can be checked later against what the sources held that day.
   const snapshot = { ...view.inputs, ead: e.ead, uncovered: e.uncovered, expectedLoss: e.expectedLoss, targetReserve: e.targetReserve };
   const validIds = new Set(evidence.map((x) => x.ref));
 
@@ -143,13 +145,17 @@ export async function generateDraft(db: Db, actor: Actor, input: DraftInput): Pr
 
 export async function resolveDraft(db: Db, actor: Actor, id: string, action: "accept" | "edit" | "reject", editedText?: string): Promise<Result<null>> {
   if (actor.role === "viewer") return fail("forbidden");
-  const { data: draft, error } = await db.from("ai_drafts").select("id, merchant_id, workspace_id, text, edited_text, status, kind").eq("id", id).maybeSingle();
+  const { data: draft, error } = await db.from("ai_drafts").select("id, merchant_id, workspace_id, text, edited_text, status, kind, snapshot").eq("id", id).maybeSingle();
   if (error || !draft || draft.workspace_id !== actor.workspaceId) return fail("not_found");
-  const { data: evidence, error: evError } = await db.from("evidence").select("ref").eq("merchant_id", draft.merchant_id);
-  if (evError) return fail("failed");
+  const [{ data: evidence, error: evError }, { data: settings, error: setError }] = await Promise.all([
+    db.from("evidence").select("ref, text").eq("merchant_id", draft.merchant_id),
+    db.from("v_settings").select("key, value").eq("workspace_id", actor.workspaceId),
+  ]);
+  if (evError || setError) return fail("failed");
+  const sources = draftSources(draft, evidence ?? [], thresholdsFromSettings((settings ?? []).map((x) => ({ key: x.key ?? "", value: Number(x.value) }))));
   const validIds = new Set((evidence ?? []).map((x) => x.ref));
   const current = draft.edited_text ?? draft.text;
-  if (action === "accept" && !analyseDraft(current, validIds, FIELDS).ok) return fail("uncited");
+  if (action === "accept" && !analyseDraft(current, validIds, FIELDS, sources).ok) return fail("uncited");
   if (action === "edit" && !editedText?.trim()) return fail("invalid");
   const next =
     action === "accept" ? { status: "accepted" } : action === "reject" ? { status: "rejected" } : { status: "edited", edited_text: (editedText ?? "").trim(), cited_evidence_ids: analyseDraft(editedText ?? "", validIds, FIELDS).citedEvidenceIds };

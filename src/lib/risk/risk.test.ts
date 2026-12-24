@@ -16,7 +16,12 @@ import {
   northwindLevel,
   overMastercardLimit,
   overVisaMerchantLimit,
+  analyseDraft as analyse,
   buildCheckpoints,
+  factsFromSnapshot,
+  figuresChanged,
+  figuresIn,
+  SOURCE_FIELDS,
   proposalEffect,
   reserveOnDay,
   refundExposure,
@@ -432,4 +437,32 @@ it("a citation on the next sentence cannot cover an uncited first sentence", () 
 it("the calculator never starts below the reserve already held", () => {
   expect(startingReserve({ targetReserve: 128257, reserveHeld: 30000 })).toBe(128300);
   expect(startingReserve({ targetReserve: 20000, reserveHeld: 30000 })).toBe(30000);
+});
+
+describe("figures in an AI draft", () => {
+  const snapshot = { avgDailyOnlineSales30: 3200, shareDeliveredLater: 0.6, avgDaysToDelivery: 45, reserveHeld: 12000, band: "D", ead: 86400, targetReserve: 43200 };
+  const src = { facts: factsFromSnapshot(snapshot), evidence: new Map([["EV-0001", "Sales feed snapshot: online sales averaged €3,200 a day over the 30 days to the snapshot date."]]) };
+  const check = (text: string) => analyse(text, new Set(["EV-0001"]), new Set(SOURCE_FIELDS), src);
+
+  it("reads amounts, percentages and days in English and French", () => {
+    const read = (s: string) => figuresIn(s).map((x) => [x.kind, x.value]);
+    expect(read("EUR 86,400 and €1,234.50, 60% within 45 days, over the last 30 days")).toEqual([["eur", 86400], ["eur", 1234.5], ["pct", 60], ["days", 45]]);
+    expect(read("86 400 € et 43\u202f200 €, soit 12,5 % sur 45 jours")).toEqual([["eur", 86400], ["eur", 43200], ["pct", 12.5], ["days", 45]]);
+    expect(read("€86.4k and [field:exposure.total]")).toEqual([["eur", 86400]]);
+  });
+  it("accepts the figures the sources held when the draft was written", () => {
+    expect(check("Online sales averaged €3,200 a day over 30 days [EV-0001]. Future-delivery exposure is €86,400 [field:exposure.future_delivery]. In band D the coverage target is 50% [field:score_results.band]. A reserve of €43,200 would meet it [field:exposure.target_reserve].").ok).toBe(true);
+  });
+  it("refuses a true citation next to a wrong or borrowed figure", () => {
+    expect(check("Future-delivery exposure is €68,400 [field:exposure.future_delivery].").wrongFigures).toEqual(["€68,400"]);
+    expect(check("The reserve held is €86,400 [field:reserves.balance].").ok).toBe(false);
+    expect(check("Online sales averaged €4,000 a day [EV-0001].").wrongFigures).toEqual(["€4,000"]);
+  });
+  it("says nothing about a source that was not recorded", () => {
+    expect(check("The expected loss is €9,600 [field:exposure.expected_loss].").ok).toBe(true);
+  });
+  it("lists what has moved since", () => {
+    const now = factsFromSnapshot({ ...snapshot, avgDailyOnlineSales30: 4000, ead: 108000, targetReserve: 54000 });
+    expect(figuresChanged(["exposure.future_delivery", "reserves.balance"], src.facts, now)).toEqual([{ field: "exposure.future_delivery", kind: "eur", then: 86400, now: 108000 }]);
+  });
 });

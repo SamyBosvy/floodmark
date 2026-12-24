@@ -7,6 +7,7 @@ export * from "./thresholds";
 export * from "./exposure";
 export * from "./score";
 export * from "./disputes";
+export * from "./figures";
 export * from "./citations";
 export * from "./decisions";
 export * from "./reserve";

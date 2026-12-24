@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -6,10 +7,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n, type TKey } from "@/i18n";
 import { resolveDraftFn } from "@/lib/desk/desk.functions";
+import { draftSources } from "@/lib/desk/figures";
+import { evidenceQuery, portfolioQuery } from "@/lib/desk/queries";
 import { permissions, useBlockText, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { AiDraftRow, AuditRow, DecisionRow, DecisionStatus, ProposalJson } from "@/lib/desk/types";
 import { addDays, diffDays } from "@/lib/format";
-import { SOURCE_FIELDS, analyseDraft, buildCheckpoints, reserveOnDay, type Block, type Level, type ProposalEffect } from "@/lib/risk";
+import { SOURCE_FIELDS, analyseDraft, buildCheckpoints, factsFromSnapshot, figuresChanged, reserveOnDay, type Block, type FigureChange, type Level, type ProposalEffect } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 import { Tag } from "./bits";
 
@@ -98,9 +101,9 @@ export function BlockList({ blocks, title }: { blocks: Block[]; title: TKey }) {
   );
 }
 
-/** An AI draft: labelled until a person accepts or edits it, with every uncited sentence marked. */
-export function DraftCard({ draft, evidenceRefs, compact }: { draft: AiDraftRow; evidenceRefs: ReadonlySet<string>; compact?: boolean }) {
-  const { t } = useI18n();
+/** An AI draft: labelled until a person accepts or edits it, with every uncited sentence and unsupported figure marked. */
+export function DraftCard({ draft, evidenceRefs, proposal, compact }: { draft: AiDraftRow; evidenceRefs: ReadonlySet<string>; proposal?: ProposalJson | undefined; compact?: boolean }) {
+  const { t, td } = useI18n();
   const f = useFmt();
   const desk = useDesk();
   const act = useDeskAction();
@@ -109,7 +112,17 @@ export function DraftCard({ draft, evidenceRefs, compact }: { draft: AiDraftRow;
   const [busy, setBusy] = useState(false);
   const text = draft.edited_text ?? draft.text;
   const [value, setValue] = useState(text);
-  const analysis = useMemo(() => analyseDraft(text, evidenceRefs, FIELDS), [text, evidenceRefs]);
+  // Figures are checked once the sources are loaded. Until then only the citations are.
+  const { data: evidence } = useQuery(evidenceQuery(desk.workspaceId));
+  const { data: portfolio } = useQuery(portfolioQuery(desk.workspaceId));
+  const sources = useMemo(
+    () => (evidence && portfolio ? draftSources(draft, evidence.filter((e) => e.merchant_id === draft.merchant_id), portfolio.thresholds, proposal) : undefined),
+    [draft, evidence, portfolio, proposal],
+  );
+  const analysis = useMemo(() => analyseDraft(text, evidenceRefs, FIELDS, sources), [text, evidenceRefs, sources]);
+  const view = portfolio?.merchants.find((x) => x.m.id === draft.merchant_id);
+  const changed = sources && view ? figuresChanged(analysis.citedFields, sources.facts, factsFromSnapshot({ ...view.inputs, ...view.exposure }, portfolio?.thresholds)) : [];
+  const show = (c: FigureChange, v: number) => (c.kind === "eur" ? f.eur(v) : c.kind === "pct" ? f.pct(v / 100) : f.days(Math.round(v)));
   const open = draft.status === "pending" || draft.status === "edited";
   const label: TKey = draft.status === "accepted" ? "ai.accepted" : draft.status === "edited" ? "ai.edited" : draft.status === "rejected" ? "ai.rejected" : draft.source === "template" ? "ai.template" : "ai.label";
   const run = async (action: "accept" | "edit" | "reject") => {
@@ -137,12 +150,28 @@ export function DraftCard({ draft, evidenceRefs, compact }: { draft: AiDraftRow;
             {analysis.sentences.map((s, i) => (
               <span key={i}>
                 <span className={cn(!s.ok && "bg-highlight px-0.5")}>{s.text}</span>
-                {!s.ok ? <span className="mx-1 border border-act px-1 text-[11px] font-medium text-act">{t(s.unknown.length ? "ai.unknownCitation" : "ai.uncited")}</span> : null}{" "}
+                {!s.ok ? <span className="mx-1 border border-act px-1 text-[11px] font-medium text-act">{s.wrongFigures.length ? t("ai.wrongFigure", { figures: s.wrongFigures.join(", ") }) : t(s.unknown.length ? "ai.unknownCitation" : "ai.uncited")}</span> : null}{" "}
               </span>
             ))}
           </p>
         )}
-        <p className={cn("mt-3 text-xs", analysis.ok ? "text-muted-foreground" : "font-medium text-act")}>{analysis.ok ? t("ai.allCited") : t("ai.uncitedCount", { n: analysis.sentences.filter((s) => !s.ok).length })}</p>
+        <p className={cn("mt-3 text-xs", analysis.ok ? "text-muted-foreground" : "font-medium text-act")}>
+          {analysis.ok
+            ? t(sources && draft.snapshot ? "ai.allChecked" : "ai.allCited", { date: f.date(draft.snapshot_date) })
+            : t("ai.uncitedCount", { n: analysis.sentences.filter((s) => !s.ok).length })}
+        </p>
+        {changed.length ? (
+          <div className="mt-2 border-l-2 border-watch pl-3 text-xs">
+            <p className="font-medium">{t("ai.changedSince")}</p>
+            <ul>
+              {changed.map((c) => (
+                <li key={c.field} className="num">
+                  {td(`ai.field.${c.field.replace(".", "_")}`)}: {t("calc.thenNow", { then: show(c, c.then), now: show(c, c.now) })}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </div>
       {open && permissions(desk).draft ? (
         <footer className="flex flex-wrap gap-2 border-t px-4 py-2">

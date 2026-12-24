@@ -1,5 +1,6 @@
 import { analyseDraft } from "./citations";
 import { daysUntil } from "./disputes";
+import type { FigureSources } from "./figures";
 import { DEFAULT_THRESHOLDS } from "./thresholds";
 import type { Thresholds } from "./types";
 
@@ -9,6 +10,7 @@ export type BlockCode =
   | "sole_trader_no_reason"
   | "uncited_sentence"
   | "unknown_evidence"
+  | "wrong_figure"
   | "review_reason_missing";
 
 export interface DecisionCheckInput {
@@ -28,6 +30,8 @@ export interface DecisionCheckInput {
   /** Text of the attached AI draft, if any. */
   draftText?: string | null;
   draftSnapshotDate?: string | null;
+  /** What the cited sources held when the draft was written, to check its figures. */
+  draftFigures?: FigureSources | undefined;
   validEvidenceIds?: ReadonlySet<string>;
   validFields?: ReadonlySet<string>;
   /** Evidence IDs listed on the proposal itself. */
@@ -65,9 +69,10 @@ export function checkDecision(i: DecisionCheckInput, t: Thresholds = DEFAULT_THR
   }
   const validIds = i.validEvidenceIds ?? new Set<string>();
   if (i.draftText && i.draftText.trim()) {
-    const a = analyseDraft(i.draftText, validIds, i.validFields ?? new Set<string>());
+    const a = analyseDraft(i.draftText, validIds, i.validFields ?? new Set<string>(), i.draftFigures);
     if (a.uncited > 0) blocks.push({ code: "uncited_sentence", detail: { count: a.uncited } });
     if (a.unknown.length > 0) blocks.push({ code: "unknown_evidence", detail: { ids: a.unknown.join(", ") } });
+    if (a.wrongFigures.length > 0) blocks.push({ code: "wrong_figure", detail: { figures: a.wrongFigures.join(", ") } });
   }
   const unknownListed = (i.citedEvidenceIds ?? []).filter((id) => !validIds.has(id));
   if (unknownListed.length > 0 && !blocks.some((b) => b.code === "unknown_evidence")) {

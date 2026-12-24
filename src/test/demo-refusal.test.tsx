@@ -66,3 +66,11 @@ it("one click brings the old draft up to date, and it then passes the checks", a
   await vi.waitFor(() => expect(toast.info).toHaveBeenCalledWith("Every check passed. The demo is read-only, so nothing was saved."));
   expect(toast.error).not.toHaveBeenCalled();
 });
+
+it("a true citation next to a wrong amount is marked and refused", async () => {
+  const memo = { id: "m1", merchant_id: "fjord", dispute_id: null, kind: "decision_memo", text: "Total exposure is €180,000 [field:exposure.total].", edited_text: null, cited_evidence_ids: [], snapshot_date: TODAY, snapshot: { ead: 100000 }, status: "pending", source: "ai", created_by_name: "Inès Carvalho", created_at: `${TODAY}T09:00:00Z` } satisfies AiDraftRow;
+  openScreen(DecisionsRoute, "decisions", { decisions: [decision({ ai_draft_id: "m1" })], drafts: [memo] }, { id: "d1", tab: "mine" });
+  expect(await screen.findByText("Not in the cited source: €180,000")).toBeInTheDocument();
+  expect(screen.getByText("Total exposure: €100,000 then, €108,000 today")).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("The AI draft gives figures its cited sources do not hold: €180,000.");
+});

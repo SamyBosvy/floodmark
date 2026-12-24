@@ -13,6 +13,7 @@ import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { generateDraftFn, reviewDecisionFn, submitDecisionFn } from "@/lib/desk/desk.functions";
 import type { Portfolio } from "@/lib/desk/portfolio";
+import { draftSources } from "@/lib/desk/figures";
 import { auditQuery, decisionsQuery, draftsQuery, evidenceQuery, portfolioQuery } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { DecisionRow, ProposalJson } from "@/lib/desk/types";
@@ -147,11 +148,12 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
   const editable = d.status === "Draft" || d.status === "Returned";
   const me = desk.userId ?? "demo-visitor";
   const draftText = draft && draft.status !== "rejected" ? (draft.edited_text ?? draft.text) : null;
+  const draftFigures = draft ? draftSources(draft, merchantEvidence, p.thresholds, d.proposal) : undefined;
   // The same rules the server applies, run here so the screen can say what would be refused and why.
   const precheck = editable
-    ? checkDecision({ phase: "submit", snapshotDate: d.snapshot_date, today: p.today, makerId: me, isSoleTrader: v?.m.legal_form === "sole_trader", humanReason: d.reason, draftText, draftSnapshotDate: draft?.snapshot_date ?? null, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: d.evidence_ids }, p.thresholds)
+    ? checkDecision({ phase: "submit", snapshotDate: d.snapshot_date, today: p.today, makerId: me, isSoleTrader: v?.m.legal_form === "sole_trader", humanReason: d.reason, draftText, draftSnapshotDate: draft?.snapshot_date ?? null, draftFigures, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: d.evidence_ids }, p.thresholds)
     : d.status === "Submitted" && can.review
-      ? checkDecision({ phase: "approve", snapshotDate: d.snapshot_date, today: p.today, makerId: d.maker_id, checkerId: me, isSoleTrader: v?.m.legal_form === "sole_trader", humanReason: d.reason, reviewReason: "pending", draftText, draftSnapshotDate: draft?.snapshot_date ?? null, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: d.evidence_ids }, p.thresholds)
+      ? checkDecision({ phase: "approve", snapshotDate: d.snapshot_date, today: p.today, makerId: d.maker_id, checkerId: me, isSoleTrader: v?.m.legal_form === "sole_trader", humanReason: d.reason, reviewReason: "pending", draftText, draftSnapshotDate: draft?.snapshot_date ?? null, draftFigures, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: d.evidence_ids }, p.thresholds)
       : [];
   const proposal = toProposal(d.proposal);
   const effect = v && proposal && d.status !== "Approved" && d.status !== "Rejected" ? proposalEffect(v.inputs, v.payout, proposal, p.thresholds) : null;
@@ -249,7 +251,7 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
         {draft ? (
           <section>
             <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("decisions.attachedDraft")}</h3>
-            <DraftCard draft={draft} evidenceRefs={refs} />
+            <DraftCard draft={draft} evidenceRefs={refs} proposal={d.proposal} />
           </section>
         ) : null}
 
@@ -312,7 +314,7 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
 
         {d.status === "Approved" && d.kind !== "dispute_reply" && d.kind !== "score_override" ? (
           <section className="space-y-3 border-t pt-4">
-            {notice ? <DraftCard draft={notice} evidenceRefs={refs} compact /> : null}
+            {notice ? <DraftCard draft={notice} evidenceRefs={refs} proposal={d.proposal} compact /> : null}
             {can.draft ? (
               <Button
                 type="button"

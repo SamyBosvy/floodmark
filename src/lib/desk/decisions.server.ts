@@ -1,16 +1,16 @@
 import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { addDays, diffDays, todayUtc } from "@/lib/format";
-import { SOURCE_FIELDS, checkDecision, proposalEffect, reserveOnDay, type Band, type Block, type Proposal } from "@/lib/risk";
+import { MAX_BULK_LOSSES, SOURCE_FIELDS, checkDecision, type Block } from "@/lib/risk";
 import { audit, canPropose, canReview, canWorkDisputes, type Actor } from "./actor.server";
+import { approvedReserve, figuresOf } from "./effects";
 import { draftSources } from "./figures";
 import { loadPortfolio } from "./load";
+import { toProposal } from "./memo";
 import { fail, ok, type Result } from "./result";
 import type { Db, DecisionKind, DecisionRow, ProposalJson } from "./types";
 
 const FIELDS = new Set(SOURCE_FIELDS);
-/** Without payouts to hold it from, a reserve has no end date; the desk plans for a year. */
-const MAX_BUILD_DAYS = 365;
 
 export interface SaveDecisionInput {
   id?: string | undefined;
@@ -39,21 +39,7 @@ async function snapshotFor(db: Db, actor: Actor, merchantId: string) {
   const portfolio = await loadPortfolio(db, actor.workspaceId);
   const view = portfolio.merchants.find((v) => v.m.id === merchantId);
   if (!view) return null;
-  const e = view.exposure;
-  return {
-    portfolio,
-    view,
-    snapshot: {
-      ...view.inputs,
-      ead: e.ead,
-      uncovered: e.uncovered,
-      expectedLoss: e.expectedLoss,
-      targetReserve: e.targetReserve,
-      avgDailyCardSales30: view.payout.avgDailyCardSales30,
-      avgDailyRefunds30: view.payout.avgDailyRefunds30,
-      payoutDelayDays: view.payout.payoutDelayDays ?? 0,
-    },
-  };
+  return { portfolio, view, snapshot: figuresOf(view) };
 }
 
 /** Creates a draft, or updates a draft or returned proposal. The snapshot is refreshed to today's data. */
@@ -172,36 +158,12 @@ export async function submitDecision(db: Db, actor: Actor, id: string): Promise<
   return ok({ ref: d.ref });
 }
 
-function toProposal(p: ProposalJson): Proposal | null {
-  if ("type" in p) return p.type === "fixed" ? { kind: "fixed", amount: p.amount } : { kind: "rolling", percentage: p.percentage, daysHeld: p.daysHeld };
-  if ("monthlySalesLimit" in p) return { kind: "limit", monthlySalesLimit: p.monthlySalesLimit };
-  if ("days" in p) return { kind: "payout_delay", days: p.days };
-  return null;
-}
-
 /** Computes reserve effects without writing; the database commits effects and audit together. */
 async function reserveEffect(db: Db, actor: Actor, d: DecisionRow): Promise<Json | null> {
-  const proposal = toProposal(d.proposal);
-  if (!proposal) return null;
+  if (!toProposal(d.proposal)) return null;
   const snap = await snapshotFor(db, actor, d.merchant_id);
   if (!snap) throw new Error("merchant not found");
-  const effect = proposalEffect(snap.view.inputs, snap.view.payout, proposal, snap.portfolio.thresholds);
-  const current = snap.view.reserve;
-  // A reserve still filling up keeps doing so when the new decision only adds a delay or a sales limit.
-  const pending = proposal.kind === "limit" || proposal.kind === "payout_delay" ? Math.max(0, (current?.target_balance ?? 0) - (current?.balance ?? 0)) : 0;
-  const pendingDays = pending > 0 && current?.full_on ? diffDays(current.full_on, todayUtc()) : 0;
-  const cents = (n: number) => Math.round(n * 100) / 100;
-  return {
-    type: proposal.kind === "rolling" ? "rolling" : proposal.kind === "fixed" ? "fixed" : current?.type ?? "fixed",
-    percentage: proposal.kind === "rolling" ? proposal.percentage : current?.percentage ?? 0,
-    days_held: proposal.kind === "rolling" ? proposal.daysHeld : current?.days_held ?? 0,
-    // Approval holds nothing by itself: the balance starts from what is held today and fills up from payouts.
-    balance: cents(reserveOnDay(effect, 0)),
-    target_balance: cents(effect.reserveAfter + pending),
-    build_days: Math.max(pendingDays, Math.min(MAX_BUILD_DAYS, effect.buildDays)),
-    payout_delay_days: proposal.kind === "payout_delay" ? proposal.days : current?.payout_delay_days ?? 0,
-    monthly_sales_limit: proposal.kind === "limit" ? proposal.monthlySalesLimit : current?.monthly_sales_limit ?? null,
-  };
+  return approvedReserve(snap.view, d.proposal, snap.portfolio.thresholds, todayUtc()) as unknown as Json;
 }
 
 export async function reviewDecision(db: Db, actor: Actor, id: string, action: "approve" | "return" | "reject", reason: string): Promise<Result<{ ref: string }>> {
@@ -225,6 +187,53 @@ export async function reviewDecision(db: Db, actor: Actor, id: string, action: "
   });
   if (error) return fail("failed", { detail: error.message });
   return ok({ ref: d.ref });
+}
+
+export interface GroupResult {
+  /** References of the decisions that went through. */
+  done: string[];
+  failed: number;
+}
+
+/**
+ * Proposes accepting several small losses. Each dispute gets its own decision, its own checks and its own log entries,
+ * exactly as if they had been proposed one by one; only the reason is shared.
+ */
+export async function acceptLosses(db: Db, actor: Actor, disputeIds: string[], reason: string): Promise<Result<GroupResult>> {
+  if (!canWorkDisputes(actor)) return fail("forbidden");
+  const ids = [...new Set(disputeIds)].slice(0, MAX_BULK_LOSSES);
+  const { data, error } = await db.from("v_disputes").select("id, ref, merchant_id, status, type").eq("workspace_id", actor.workspaceId).in("id", ids);
+  if (error) return fail("failed", { detail: error.message });
+  const { data: waiting, error: waitingError } = await db.from("decisions").select("dispute_id").eq("workspace_id", actor.workspaceId).eq("status", "Submitted").in("dispute_id", ids);
+  if (waitingError) return fail("failed", { detail: waitingError.message });
+  const taken = new Set((waiting ?? []).map((d) => d.dispute_id));
+  const out: GroupResult = { done: [], failed: 0 };
+  for (const id of ids) {
+    const d = (data ?? []).find((x) => x.id === id);
+    if (!d?.ref || !d.merchant_id || d.type !== "dispute" || d.status !== "open" || taken.has(id)) {
+      out.failed += 1;
+      continue;
+    }
+    const saved = await saveDecision(db, actor, { merchantId: d.merchant_id, kind: "dispute_reply", proposal: { action: "accept_loss", disputeRef: d.ref }, evidenceIds: [], reason, disputeId: id });
+    const sent = saved.ok ? await submitDecision(db, actor, saved.data.id) : saved;
+    if (sent.ok) out.done.push(sent.data.ref);
+    else out.failed += 1;
+  }
+  return ok(out);
+}
+
+/** Approves several accepted losses with one reason. Anything else has to be reviewed on its own. */
+export async function approveLosses(db: Db, actor: Actor, decisionIds: string[], reason: string): Promise<Result<GroupResult>> {
+  if (!canReview(actor)) return fail("forbidden");
+  const out: GroupResult = { done: [], failed: 0 };
+  for (const id of [...new Set(decisionIds)].slice(0, MAX_BULK_LOSSES)) {
+    const d = await readDecision(db, id, actor.workspaceId);
+    const isLoss = d?.kind === "dispute_reply" && "action" in d.proposal && d.proposal.action === "accept_loss";
+    const res = isLoss ? await reviewDecision(db, actor, id, "approve", reason) : null;
+    if (res?.ok) out.done.push(res.data.ref);
+    else out.failed += 1;
+  }
+  return ok(out);
 }
 
 export async function addEvidence(db: Db, actor: Actor, input: { disputeId: string; type: string; datedOn: string; text: string }): Promise<Result<{ ref: string }>> {

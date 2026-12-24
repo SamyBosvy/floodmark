@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { addDays, todayUtc } from "@/lib/format";
 import { TREND_WEEKS } from "@/lib/risk";
 import { loadAudit, loadDaily, loadDecisions, loadDisputes, loadDrafts, loadEvidence, loadPortfolio, loadPortfolioTrend, loadSettingChanges } from "./load";
+import { withSandbox } from "./sandbox";
 import type { Db } from "./types";
 
 const db = supabase as unknown as Db;
@@ -28,13 +29,13 @@ export function startLoading(qc: QueryClient, ws: string, queries: ReadonlyArray
   for (const q of queries) void qc.prefetchQuery(q(ws));
 }
 
-export const portfolioQuery = (ws: string) => queryOptions({ queryKey: ["portfolio", ws], queryFn: timed(() => loadPortfolio(db, ws)), staleTime: STALE });
-export const disputesQuery = (ws: string) => queryOptions({ queryKey: ["disputes", ws], queryFn: timed(() => loadDisputes(db, ws)), staleTime: STALE });
-export const evidenceQuery = (ws: string) => queryOptions({ queryKey: ["evidence", ws], queryFn: timed(() => loadEvidence(db, ws)), staleTime: STALE });
-export const decisionsQuery = (ws: string) => queryOptions({ queryKey: ["decisions", ws], queryFn: timed(() => loadDecisions(db, ws)), staleTime: STALE });
-export const draftsQuery = (ws: string) => queryOptions({ queryKey: ["drafts", ws], queryFn: timed(() => loadDrafts(db, ws)), staleTime: STALE });
-export const auditQuery = (ws: string) => queryOptions({ queryKey: ["audit", ws], queryFn: timed(() => loadAudit(db, ws)), staleTime: STALE });
-export const settingChangesQuery = (ws: string) => queryOptions({ queryKey: ["setting-changes", ws], queryFn: timed(() => loadSettingChanges(db, ws)), staleTime: STALE });
+export const portfolioQuery = (ws: string) => queryOptions({ queryKey: ["portfolio", ws], queryFn: timed(async () => withSandbox("portfolio", ws, await loadPortfolio(db, ws))), staleTime: STALE });
+export const disputesQuery = (ws: string) => queryOptions({ queryKey: ["disputes", ws], queryFn: timed(async () => withSandbox("disputes", ws, await loadDisputes(db, ws))), staleTime: STALE });
+export const evidenceQuery = (ws: string) => queryOptions({ queryKey: ["evidence", ws], queryFn: timed(async () => withSandbox("evidence", ws, await loadEvidence(db, ws))), staleTime: STALE });
+export const decisionsQuery = (ws: string) => queryOptions({ queryKey: ["decisions", ws], queryFn: timed(async () => withSandbox("decisions", ws, await loadDecisions(db, ws))), staleTime: STALE });
+export const draftsQuery = (ws: string) => queryOptions({ queryKey: ["drafts", ws], queryFn: timed(async () => withSandbox("drafts", ws, await loadDrafts(db, ws))), staleTime: STALE });
+export const auditQuery = (ws: string) => queryOptions({ queryKey: ["audit", ws], queryFn: timed(async () => withSandbox("audit", ws, await loadAudit(db, ws))), staleTime: STALE });
+export const settingChangesQuery = (ws: string) => queryOptions({ queryKey: ["setting-changes", ws], queryFn: timed(async () => withSandbox("setting-changes", ws, await loadSettingChanges(db, ws))), staleTime: STALE });
 /** The trends are extra: a screen shows its figures without waiting for them. */
 export const portfolioTrendQuery = (ws: string) => queryOptions({ queryKey: ["portfolio-trend", ws], queryFn: timed(() => loadPortfolioTrend(db, ws)), staleTime: 10 * STALE });
 export const merchantYearQuery = (merchantId: string, today: string) =>

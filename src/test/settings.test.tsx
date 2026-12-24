@@ -14,7 +14,7 @@ it("a Risk Lead reviews a waiting threshold change, always with a reason", async
   expect(screen.getByText("Approve")).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Review reason"), { target: { value: "Checked last quarter" } });
   fireEvent.click(screen.getByText("Approve"));
-  await vi.waitFor(() => expect(toast.info).toHaveBeenCalledWith("Every check passed. The demo is read-only, so nothing was saved."));
+  await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("Change approved. The new value applies now."));
 });
 
 it("an analyst sees the change but cannot review it", async () => {

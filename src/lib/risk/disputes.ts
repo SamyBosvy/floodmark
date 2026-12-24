@@ -212,16 +212,32 @@ export function winRateByReason(
   return out;
 }
 
-export type ReplyAdvice =
-  | { action: "reply"; why: "evidence_complete" }
-  | { action: "accept_loss"; why: "evidence_missing" | "evidence_misdated" | "low_win_rate" };
+/** What one reply costs: about 20 minutes of a specialist at 45 euros an hour. A Northwind assumption. */
+export const REPLY_COST_EUR = 15;
+/** Losses accepted together in one go. A checker still has to read the list. */
+export const MAX_BULK_LOSSES = 25;
 
-/** Weak evidence means accepting the loss; the reason is always given. */
-export function replyAdvice(check: ChecklistResult, reasonWinRate: number | null): ReplyAdvice {
-  if (check.missing.length > 0) return { action: "accept_loss", why: "evidence_missing" };
-  if (check.datedBeforePayment.length > 0) return { action: "accept_loss", why: "evidence_misdated" };
-  if (reasonWinRate !== null && reasonWinRate < 0.2) return { action: "accept_loss", why: "low_win_rate" };
-  return { action: "reply", why: "evidence_complete" };
+export interface ReplyAdvice {
+  action: "reply" | "get_evidence" | "accept_loss";
+  why: "worth_it" | "evidence_missing" | "evidence_misdated" | "too_small" | "too_late";
+  /** What a reply brings back on average: the amount times the win rate. */
+  recovery: number;
+  /** The amount above which a reply is worth its cost. Null when no reply of this kind was ever won. */
+  breakEven: number | null;
+}
+
+/**
+ * Weighs what a reply brings back against what it costs. A dispute worth replying to is only given up when its
+ * deadline has passed; when evidence is missing, the advice is to get it.
+ */
+export function replyAdvice(i: { amount: number; check: ChecklistResult; winRate: number | null; daysLeft: number }): ReplyAdvice {
+  const rate = i.winRate ?? 0;
+  const recovery = i.amount * rate;
+  const base = { recovery, breakEven: rate > 0 ? REPLY_COST_EUR / rate : null };
+  if (i.daysLeft < 0) return { ...base, action: "accept_loss", why: "too_late" };
+  if (recovery <= REPLY_COST_EUR) return { ...base, action: "accept_loss", why: "too_small" };
+  if (i.check.canReply) return { ...base, action: "reply", why: "worth_it" };
+  return { ...base, action: "get_evidence", why: i.check.missing.length > 0 ? "evidence_missing" : "evidence_misdated" };
 }
 
 /** Days until the reply deadline; negative when it has passed. */

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,27 +9,42 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Empty, PageHeader, Panel, Tag } from "@/components/desk/bits";
+import { plain } from "@/components/desk/CommandSearch";
+import { LossGroup } from "@/components/desk/LossGroup";
 import { BlockList, DraftCard } from "@/components/desk/parts";
 import { useDesktop } from "@/hooks/use-desktop";
+import { useRowKeys } from "@/hooks/use-row-keys";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
+import { draftNotice, useDeskFn } from "@/lib/desk/actions";
 import { en } from "@/i18n/en";
-import { addEvidenceFn, generateDraftFn, markDisputeSentFn, saveDecisionFn, submitDecisionFn } from "@/lib/desk/desk.functions";
 import { decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { DisputeRow, EvidenceRow } from "@/lib/desk/types";
 import { diffDays, todayUtc } from "@/lib/format";
-import { EVIDENCE_CHECKLIST, checkEvidence, replyAdvice, winRateByReason, type Block, type DisputeReason } from "@/lib/risk";
+import { EVIDENCE_CHECKLIST, REPLY_COST_EUR, checkEvidence, replyAdvice, winRateByReason, type Block, type DisputeReason, type ReplyAdvice } from "@/lib/risk";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_desk/disputes")({
-  validateSearch: z.object({ d: z.string().optional(), show: z.string().optional() }),
+  validateSearch: z.object({
+    d: z.string().optional(),
+    show: z.string().optional(),
+    q: z.string().optional(),
+    reason: z.string().optional(),
+    network: z.string().optional(),
+    evidence: z.string().optional(),
+    sort: z.string().optional(),
+    small: z.boolean().optional().catch(undefined),
+  }),
   head: () => ({ meta: [{ title: `${en.desk.title} · ${en.app.name}` }, { name: "description", content: en.desk.lead }] }),
   loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, disputesQuery, evidenceQuery, draftsQuery, decisionsQuery]),
   component: DisputesPage,
 });
 
 const REASONS: DisputeReason[] = ["fraud", "not_received", "not_as_described", "cancelled_subscription", "duplicate"];
+const SORTS = ["deadline", "amount", "recovery"] as const;
+type Sort = (typeof SORTS)[number];
 const LIMIT = 150;
 
 function DisputesPage() {
@@ -50,14 +64,46 @@ function DisputesPage() {
     list.push(e);
     byDispute.set(e.dispute_id, list);
   }
+  const { data: decisions } = useSuspenseQuery(decisionsQuery(desk.workspaceId));
+  const act = useDeskAction();
+  const acceptLosses = useDeskFn("acceptLosses");
   const replies = disputes.filter((d) => d.type === "dispute");
+  const winRates = winRateByReason(replies);
+  const check = (d: DisputeRow) => checkEvidence(d.reason, (byDispute.get(d.id) ?? []).map((e) => ({ type: e.type, date: e.dated_on })), d.payment_date);
+  const advise = (d: DisputeRow) => replyAdvice({ amount: d.amount, check: check(d), winRate: winRates[d.reason].rate, daysLeft: diffDays(d.reply_deadline, p.today) });
+
   const showAll = search.show === "all";
   const toWork = replies.filter((d) => d.status === "open" || d.status === "ready_to_send");
-  const rows = (showAll ? [...replies].sort((a, b) => b.reply_deadline.localeCompare(a.reply_deadline)) : toWork).slice(0, LIMIT);
-  const total = showAll ? replies.length : toWork.length;
-  // Side by side, the most urgent dispute is open from the start. On a narrow window the queue comes first.
+  const words = plain((search.q ?? "").trim());
+  const sort = SORTS.includes(search.sort as Sort) ? (search.sort as Sort) : "deadline";
+  const found = (showAll ? replies : toWork).filter((d) => {
+    if (words && !plain(`${d.ref} ${names.get(d.merchant_id) ?? ""}`).includes(words)) return false;
+    if (search.reason && d.reason !== search.reason) return false;
+    if (search.network && d.network !== search.network) return false;
+    if (!search.evidence) return true;
+    const c = check(d);
+    return search.evidence === "complete" ? c.canReply : search.evidence === "misdated" ? c.datedBeforePayment.length > 0 : c.missing.length > 0;
+  });
+  if (sort === "deadline" && showAll) found.sort((a, b) => b.reply_deadline.localeCompare(a.reply_deadline));
+  if (sort === "amount") found.sort((a, b) => b.amount - a.amount);
+  if (sort === "recovery") {
+    const worth = new Map(found.map((d) => [d.id, advise(d).recovery]));
+    found.sort((a, b) => (worth.get(b.id) ?? 0) - (worth.get(a.id) ?? 0));
+  }
+  const rows = found.slice(0, LIMIT);
+  const total = found.length;
+  const filtered = Boolean(search.q || search.reason || search.network || search.evidence);
+  const set = (patch: Partial<typeof search>) => navigate({ to: ".", search: (prev) => ({ ...prev, d: undefined, small: undefined, ...patch }), replace: true });
+
+  // Losses that cost more to argue about than they bring back, and that nobody has proposed yet.
+  const proposed = new Set(decisions.filter((x) => x.status === "Submitted").map((x) => x.dispute_id));
+  const small = permissions(desk).disputes ? toWork.filter((d) => d.status === "open" && !proposed.has(d.id) && advise(d).why === "too_small") : [];
+
+  // Side by side, the first dispute is open from the start. On a narrow window the queue comes first.
   const desktop = useDesktop();
-  const selected = search.d ? replies.find((d) => d.id === search.d) : desktop ? rows[0] : undefined;
+  const grouping = search.small === true && small.length > 0;
+  const selected = grouping ? undefined : search.d ? replies.find((d) => d.id === search.d) : desktop ? rows[0] : undefined;
+  useRowKeys(rows.map((d) => d.id), selected?.id, (d) => navigate({ to: ".", search: (prev) => ({ ...prev, d, small: undefined }), replace: true, resetScroll: false }));
   const detail = useRef<HTMLDivElement>(null);
   // A newly opened dispute is read from its top. On a phone it takes the queue's place, so the page goes back up too.
   useEffect(() => {
@@ -65,8 +111,24 @@ function DisputesPage() {
     if (detail.current) detail.current.scrollTop = 0;
     if (!window.matchMedia("(min-width: 1024px)").matches) window.scrollTo(0, 0);
   }, [search.d]);
-  const winRates = winRateByReason(replies);
-  const check = (d: DisputeRow) => checkEvidence(d.reason, (byDispute.get(d.id) ?? []).map((e) => ({ type: e.type, date: e.dated_on })), d.payment_date);
+
+  const choose = (key: "reason" | "network" | "evidence", label: string, options: ReadonlyArray<readonly [string, string]>) => (
+    <Select value={search[key] ?? "all"} onValueChange={(v) => set({ [key]: v === "all" ? undefined : v })}>
+      <SelectTrigger className="tap bg-card" aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">
+          {label}: {t("common.all")}
+        </SelectItem>
+        {options.map(([value, text]) => (
+          <SelectItem key={value} value={value}>
+            {text}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 
   return (
     <>
@@ -89,9 +151,35 @@ function DisputesPage() {
           </div>
         }
       />
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]">
+        <Input value={search.q ?? ""} onChange={(e) => set({ q: e.target.value || undefined })} placeholder={t("desk.find")} aria-label={t("desk.find")} className="tap bg-card" />
+        {choose("reason", t("desk.col.reason"), REASONS.map((r) => [r, t(`disputeReason.${r}`)]))}
+        {choose("network", t("desk.network"), (["visa", "mastercard"] as const).map((n) => [n, t(`network.${n}`)]))}
+        {choose("evidence", t("desk.col.evidence"), (["complete", "missing", "misdated"] as const).map((k) => [k, t(`desk.has.${k}`)]))}
+        <Select value={sort} onValueChange={(v) => set({ sort: v === "deadline" ? undefined : v })}>
+          <SelectTrigger className="tap bg-card" aria-label={t("desk.sort.label")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SORTS.map((k) => (
+              <SelectItem key={k} value={k}>
+                {t(`desk.sort.${k}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {small.length > 0 ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-watch bg-watch-soft px-4 py-2 text-sm">
+          <p>{t("desk.smallNote", { n: small.length, total: f.eur(small.reduce((x, d) => x + d.amount, 0)), cost: f.eur(REPLY_COST_EUR) })}</p>
+          <Button type="button" variant="outline" size="sm" className="tap bg-card" aria-pressed={grouping} onClick={() => navigate({ to: ".", search: (prev) => ({ ...prev, d: undefined, small: grouping ? undefined : true }), resetScroll: false })}>
+            {t(grouping ? "common.close" : "desk.smallOpen")}
+          </Button>
+        </div>
+      ) : null}
       <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-[28rem_minmax(0,1fr)] 2xl:grid-cols-[32rem_minmax(0,1fr)]">
-        <div className={cn("min-w-0 space-y-6", selected && "hidden lg:block")}>
-          <Panel title={t("desk.queue")} {...(total > rows.length ? { hint: t("common.showing", { n: rows.length, total }) } : {})}>
+        <div className={cn("min-w-0 space-y-6", (selected || grouping) && "hidden lg:block")} data-tour="queue">
+          <Panel title={t("desk.queue")} {...(total > rows.length ? { hint: t("common.showing", { n: rows.length, total }) } : filtered ? { hint: t("desk.found", { n: total }) } : {})}>
             {rows.length === 0 ? (
               <Empty>{t("common.noRows")}</Empty>
             ) : (
@@ -102,10 +190,10 @@ function DisputesPage() {
                   const c = check(d);
                   const missing = c.missing.length + c.datedBeforePayment.length;
                   return (
-                    <li key={d.id}>
+                    <li key={d.id} data-row={d.id}>
                       <Link
                         to="/disputes"
-                        search={(prev) => ({ ...prev, d: d.id })}
+                        search={(prev) => ({ ...prev, d: d.id, small: undefined })}
                         aria-current={selected?.id === d.id ? "true" : undefined}
                         resetScroll={false}
                         className={cn("block border-l-2 border-transparent px-4 py-2.5 hover:bg-accent", selected?.id === d.id && "border-primary bg-accent")}
@@ -137,35 +225,53 @@ function DisputesPage() {
         </div>
         {/* The opened dispute stays beside the queue while the queue scrolls, and scrolls by itself when it is taller than the window. */}
         <div ref={detail} className={cn("min-w-0 lg:sticky lg:self-start lg:overflow-y-auto", desk.mode === "demo" ? "lg:top-11 lg:max-h-[calc(100dvh-3.75rem)]" : "lg:top-4 lg:max-h-[calc(100dvh-2rem)]")}>
-          {selected ? (
+          {grouping ? (
+            <LossGroup
+              kind="accept"
+              losses={small.map((d) => ({ id: d.id, ref: d.ref, merchant: names.get(d.merchant_id) ?? "", detail: `${t(`disputeReason.${d.reason}`)} · ${t("desk.winsBack", { amount: f.eur(advise(d).recovery, 2) })}`, amount: d.amount }))}
+              onSend={async (ids, reason) => {
+                const res = await act(() => acceptLosses({ data: { ids, reason } }));
+                if (!res) return false;
+                if (res.done.length) toast.success(t("losses.accept.done", { n: res.done.length }));
+                if (res.failed) toast.error(t("losses.failed", { n: res.failed }));
+                return res.failed === 0;
+              }}
+            />
+          ) : selected ? (
             <>
               <Link to="/disputes" search={(prev) => ({ ...prev, d: undefined })} className="mb-3 inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:underline lg:hidden">
                 ← {t("desk.queue")}
               </Link>
               <div className="space-y-6">
-              <DisputeDetail key={selected.id} d={selected} merchantName={names.get(selected.merchant_id) ?? ""} evidence={byDispute.get(selected.id) ?? []} winRate={winRates[selected.reason].rate} today={p.today} />
-          <Panel title={t("desk.winRateTitle")} hint={t("desk.fraudReportNote")}>
-            <table className="w-full text-left text-sm">
-              <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2 font-medium">{t("desk.winRateCol.reason")}</th>
-                  <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.won")}</th>
-                  <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.lost")}</th>
-                  <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.rate")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {REASONS.map((r) => (
-                  <tr key={r}>
-                    <td className="px-4 py-2">{t(`disputeReason.${r}`)}</td>
-                    <td className="num px-4 py-2 text-right">{winRates[r].won}</td>
-                    <td className="num px-4 py-2 text-right">{winRates[r].lost}</td>
-                    <td className="num px-4 py-2 text-right font-medium">{winRates[r].rate === null ? "–" : f.pct(winRates[r].rate)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Panel>
+                <DisputeDetail key={selected.id} d={selected} merchantName={names.get(selected.merchant_id) ?? ""} evidence={byDispute.get(selected.id) ?? []} advice={advise(selected)} winRate={winRates[selected.reason].rate} today={p.today} />
+                <Panel title={t("desk.winRateTitle")} hint={t("desk.fraudReportNote")}>
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+                      <tr>
+                        <th className="px-4 py-2 font-medium">{t("desk.winRateCol.reason")}</th>
+                        <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.won")}</th>
+                        <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.lost")}</th>
+                        <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.rate")}</th>
+                        <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.above")}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {REASONS.map((r) => {
+                        const w = winRates[r];
+                        return (
+                          <tr key={r}>
+                            <td className="px-4 py-2">{t(`disputeReason.${r}`)}</td>
+                            <td className="num px-4 py-2 text-right">{w.won}</td>
+                            <td className="num px-4 py-2 text-right">{w.lost}</td>
+                            <td className="num px-4 py-2 text-right font-medium">{w.rate === null ? "–" : f.pct(w.rate)}</td>
+                            <td className="num px-4 py-2 text-right">{w.rate ? f.eur(REPLY_COST_EUR / w.rate) : "–"}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  <p className="border-t px-4 py-2 text-xs text-muted-foreground">{t("desk.costNote", { cost: f.eur(REPLY_COST_EUR) })}</p>
+                </Panel>
               </div>
             </>
           ) : (
@@ -179,17 +285,17 @@ function DisputesPage() {
   );
 }
 
-function DisputeDetail({ d, merchantName, evidence, winRate, today }: { d: DisputeRow; merchantName: string; evidence: EvidenceRow[]; winRate: number | null; today: string }) {
+function DisputeDetail({ d, merchantName, evidence, advice, winRate, today }: { d: DisputeRow; merchantName: string; evidence: EvidenceRow[]; advice: ReplyAdvice; winRate: number | null; today: string }) {
   const desk = useDesk();
   const can = permissions(desk);
   const { t, td, locale } = useI18n();
   const f = useFmt();
   const act = useDeskAction();
-  const addEvidence = useServerFn(addEvidenceFn);
-  const makeDraft = useServerFn(generateDraftFn);
-  const save = useServerFn(saveDecisionFn);
-  const submit = useServerFn(submitDecisionFn);
-  const markSent = useServerFn(markDisputeSentFn);
+  const addEvidence = useDeskFn("addEvidence");
+  const makeDraft = useDeskFn("generateDraft");
+  const save = useDeskFn("saveDecision");
+  const submit = useDeskFn("submitDecision");
+  const markSent = useDeskFn("markSent");
   const { data: drafts } = useSuspenseQuery(draftsQuery(desk.workspaceId));
   const { data: decisions } = useSuspenseQuery(decisionsQuery(desk.workspaceId));
   const [busy, setBusy] = useState(false);
@@ -200,7 +306,6 @@ function DisputeDetail({ d, merchantName, evidence, winRate, today }: { d: Dispu
   const [evText, setEvText] = useState("");
 
   const check = checkEvidence(d.reason, evidence.map((e) => ({ type: e.type, date: e.dated_on })), d.payment_date);
-  const advice = replyAdvice(check, winRate);
   const draft = drafts.find((x) => x.dispute_id === d.id && x.kind === "dispute_reply" && x.status !== "rejected");
   const pending = decisions.find((x) => x.dispute_id === d.id && x.status === "Submitted");
   const refs = new Set(evidence.map((e) => e.ref));
@@ -241,7 +346,7 @@ function DisputeDetail({ d, merchantName, evidence, winRate, today }: { d: Dispu
           <div className="num text-xs text-muted-foreground">{t("desk.openedOn", { date: f.date(d.opened_on) })}</div>
         </dl>
 
-        <section>
+        <section data-tour="checklist">
           <h3 className="text-sm font-semibold">{t("desk.checklist")}</h3>
           <ul className="mt-2 divide-y border">
             {check.items.map((item) => (
@@ -279,9 +384,14 @@ function DisputeDetail({ d, merchantName, evidence, winRate, today }: { d: Dispu
           )}
         </section>
 
-        <section className={cn("border-l-2 px-3 py-2 text-sm", advice.action === "reply" ? "border-safe bg-safe-soft" : "border-watch bg-watch-soft")}>
+        <section data-tour="advice" className={cn("border-l-2 px-3 py-2 text-sm", advice.action === "reply" ? "border-safe bg-safe-soft" : "border-watch bg-watch-soft")}>
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("desk.advice")}</p>
-          <p className="mt-0.5 font-medium">{advice.action === "reply" ? t("desk.adviceReply") : td(`desk.adviceAccept_${advice.why}`, { rate: winRate === null ? "–" : f.pct(winRate) })}</p>
+          <p className="mt-0.5 font-medium">{t(`desk.why.${advice.why}`, { recovery: f.eur(advice.recovery, 2), cost: f.eur(REPLY_COST_EUR) })}</p>
+          {winRate !== null && advice.breakEven !== null ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              <span className="num">{`${f.eur(d.amount, 2)} × ${f.pct(winRate)} = ${f.eur(advice.recovery, 2)}`}</span>. {t("desk.breakEven", { amount: f.eur(advice.breakEven) })}
+            </p>
+          ) : null}
         </section>
 
         {draft ? <DraftCard draft={draft} evidenceRefs={refs} compact /> : null}
@@ -352,14 +462,14 @@ function DisputeDetail({ d, merchantName, evidence, winRate, today }: { d: Dispu
                   variant="outline"
                   className="tap"
                   disabled={busy || !check.canReply}
-                  onClick={() => wrap(() => act(() => makeDraft({ data: { kind: "dispute_reply", merchantId: d.merchant_id, disputeId: d.id, locale } }), { success: (r) => t(r.source === "template" ? "ai.unavailable" : "ai.created") }))}
+                  onClick={() => wrap(() => act(() => makeDraft({ data: { kind: "dispute_reply", merchantId: d.merchant_id, disputeId: d.id, locale } }), { success: (r) => t(draftNotice(r.source)) }))}
                 >
                   {busy ? t("ai.generating") : t("desk.draftReply")}
                 </Button>
                 <p className="text-xs text-muted-foreground">{check.canReply ? t("desk.draftReplyHint") : t("desk.replyDisabled")}</p>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="reply-reason">{t(advice.action === "reply" ? "desk.replyReason" : "desk.acceptReason")}</Label>
+                <Label htmlFor="reply-reason">{t(advice.action === "reply" ? "desk.replyReason" : advice.action === "accept_loss" ? "desk.acceptReason" : "desk.decisionReason")}</Label>
                 <Textarea id="reply-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={2000} />
               </div>
               <div className="flex flex-wrap gap-2">

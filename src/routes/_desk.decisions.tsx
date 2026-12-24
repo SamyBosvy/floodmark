@@ -1,25 +1,27 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { FileText } from "lucide-react";
+import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Empty, PageHeader, Panel, Tag } from "@/components/desk/bits";
 import { AuditTimeline } from "@/components/desk/AuditTimeline";
+import { LossGroup } from "@/components/desk/LossGroup";
 import { BlockList, BuildUp, DecisionStatusTag, DraftCard, decisionAgeDays, useProposalText } from "@/components/desk/parts";
 import { useDesktop } from "@/hooks/use-desktop";
+import { useRowKeys } from "@/hooks/use-row-keys";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
+import { draftNotice, useDeskFn } from "@/lib/desk/actions";
 import { en } from "@/i18n/en";
-import { generateDraftFn, reviewDecisionFn, submitDecisionFn } from "@/lib/desk/desk.functions";
 import type { Portfolio } from "@/lib/desk/portfolio";
 import { toProposal } from "@/lib/desk/memo";
 import { draftSources } from "@/lib/desk/figures";
-import { auditQuery, decisionsQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
-import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
+import { auditQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
+import { makerOf, permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { DecisionRow } from "@/lib/desk/types";
 import { SOURCE_FIELDS, checkDecision, proposalEffect, type Block } from "@/lib/risk";
 import { cn } from "@/lib/utils";
@@ -27,7 +29,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_desk/decisions")({
   validateSearch: z.object({ tab: z.string().optional(), id: z.string().optional() }),
   head: () => ({ meta: [{ title: `${en.decisions.title} · ${en.app.name}` }, { name: "description", content: en.decisions.lead }] }),
-  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, decisionsQuery, evidenceQuery, draftsQuery, auditQuery]),
+  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, decisionsQuery, disputesQuery, evidenceQuery, draftsQuery, auditQuery]),
   component: DecisionsPage,
 });
 
@@ -48,7 +50,14 @@ function DecisionsPage() {
   const tab: Tab = search.tab === "review" || search.tab === "mine" || search.tab === "all" ? search.tab : can.review ? "review" : "all";
   const rows = decisions.filter((d) => (tab === "review" ? d.status === "Submitted" : tab === "mine" ? d.status === "Draft" || d.status === "Returned" : true));
   const desktop = useDesktop();
+  const { data: disputes } = useSuspenseQuery(disputesQuery(desk.workspaceId));
+  const act = useDeskAction();
+  const approveLosses = useDeskFn("approveLosses");
+  // Small losses proposed by someone else can be approved together. One on its own is reviewed like any decision.
+  const waiting = tab === "review" && can.review ? rows.filter((d) => "action" in d.proposal && d.proposal.action === "accept_loss" && makerOf(desk, d) !== desk.userId) : [];
   const selected = search.id ? decisions.find((d) => d.id === search.id) : desktop ? rows[0] : undefined;
+
+  useRowKeys(rows.map((d) => d.id), selected?.id, (id) => navigate({ to: ".", search: (prev) => ({ ...prev, id }), replace: true, resetScroll: false }));
 
   return (
     <>
@@ -78,14 +87,33 @@ function DecisionsPage() {
           </button>
         ))}
       </div>
+      {waiting.length > 1 ? (
+        <details className="mb-4 border border-watch bg-watch-soft">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-medium">{t("losses.waiting", { n: waiting.length })}</summary>
+          <LossGroup
+            kind="approve"
+            losses={waiting.map((d) => {
+              const dispute = disputes.find((x) => x.id === d.dispute_id);
+              return { id: d.id, ref: d.ref, merchant: names.get(d.merchant_id) ?? "", detail: `${dispute ? `${dispute.ref} · ${td(`disputeReason.${dispute.reason}`)}` : ""} · ${d.maker_name}`, amount: dispute?.amount ?? 0 };
+            })}
+            onSend={async (ids, reason) => {
+              const res = await act(() => approveLosses({ data: { ids, reason } }));
+              if (!res) return false;
+              if (res.done.length) toast.success(t("losses.approve.done", { n: res.done.length }));
+              if (res.failed) toast.error(t("losses.failed", { n: res.failed }));
+              return res.failed === 0;
+            }}
+          />
+        </details>
+      ) : null}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,5fr)] xl:grid-cols-[28rem_minmax(0,1fr)] 2xl:grid-cols-[32rem_minmax(0,1fr)]">
-        <Panel className={cn("min-w-0 self-start", selected && "hidden lg:block")}>
+        <Panel className={cn("min-w-0 self-start lg:sticky lg:overflow-y-auto", desk.mode === "demo" ? "lg:top-11 lg:max-h-[calc(100dvh-3.75rem)]" : "lg:top-4 lg:max-h-[calc(100dvh-2rem)]", selected && "hidden lg:block")}>
           {rows.length === 0 ? (
             <Empty>{t("decisions.none")}</Empty>
           ) : (
             <ul className="divide-y">
               {rows.map((d) => (
-                <li key={d.id}>
+                <li key={d.id} data-row={d.id}>
                   <Link
                     to="/decisions"
                     search={(prev) => ({ ...prev, id: d.id })}
@@ -127,9 +155,9 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
   const f = useFmt();
   const text = useProposalText();
   const act = useDeskAction();
-  const submit = useServerFn(submitDecisionFn);
-  const review = useServerFn(reviewDecisionFn);
-  const makeDraft = useServerFn(generateDraftFn);
+  const submit = useDeskFn("submitDecision");
+  const review = useDeskFn("reviewDecision");
+  const makeDraft = useDeskFn("generateDraft");
   const { data: evidence } = useSuspenseQuery(evidenceQuery(desk.workspaceId));
   const { data: drafts } = useSuspenseQuery(draftsQuery(desk.workspaceId));
   const { data: audit } = useSuspenseQuery(auditQuery(desk.workspaceId));
@@ -145,14 +173,14 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
   const age = decisionAgeDays(d, p.today);
   const stale = age > p.thresholds.snapshotMaxAgeDays;
   const editable = d.status === "Draft" || d.status === "Returned";
-  const me = desk.userId ?? "demo-visitor";
+  const me = desk.userId ?? "";
   const draftText = draft && draft.status !== "rejected" ? (draft.edited_text ?? draft.text) : null;
   const draftFigures = draft ? draftSources(draft, merchantEvidence, p.thresholds, d.proposal) : undefined;
   // The same rules the server applies, run here so the screen can say what would be refused and why.
   const precheck = editable
     ? checkDecision({ phase: "submit", snapshotDate: d.snapshot_date, today: p.today, makerId: me, isSoleTrader: v?.m.legal_form === "sole_trader", humanReason: d.reason, draftText, draftSnapshotDate: draft?.snapshot_date ?? null, draftFigures, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: d.evidence_ids }, p.thresholds)
     : d.status === "Submitted" && can.review
-      ? checkDecision({ phase: "approve", snapshotDate: d.snapshot_date, today: p.today, makerId: d.maker_id, checkerId: me, isSoleTrader: v?.m.legal_form === "sole_trader", humanReason: d.reason, reviewReason: "pending", draftText, draftSnapshotDate: draft?.snapshot_date ?? null, draftFigures, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: d.evidence_ids }, p.thresholds)
+      ? checkDecision({ phase: "approve", snapshotDate: d.snapshot_date, today: p.today, makerId: makerOf(desk, d), checkerId: me, isSoleTrader: v?.m.legal_form === "sole_trader", humanReason: d.reason, reviewReason: "pending", draftText, draftSnapshotDate: draft?.snapshot_date ?? null, draftFigures, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: d.evidence_ids }, p.thresholds)
       : [];
   const proposal = toProposal(d.proposal);
   const effect = v && proposal && d.status !== "Approved" && d.status !== "Rejected" ? proposalEffect(v.inputs, v.payout, proposal, p.thresholds) : null;
@@ -190,7 +218,7 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
         </section>
 
         {effect ? (
-          <div className="border">
+          <div className="border" data-tour="effect">
           <table className="w-full text-left text-sm">
             <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
@@ -268,11 +296,13 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
           </section>
         ) : null}
 
-        <BlockList blocks={serverBlocks.length ? serverBlocks : precheck} title={serverBlocks.length ? "block.title" : editable ? "block.titleWould" : "block.title"} />
+        <div data-tour="refusal">
+          <BlockList blocks={serverBlocks.length ? serverBlocks : precheck} title={serverBlocks.length ? "block.title" : editable ? "block.titleWould" : "block.title"} />
+        </div>
 
         {editable && can.propose ? (
-          <div className="flex flex-wrap gap-2 border-t pt-4">
-            <Button type="button" className="tap" disabled={busy} onClick={() => run(() => act(() => submit({ data: { id: d.id } }), { success: t("decisions.submittedOk"), onBlocked: setServerBlocks, demoChecks: precheck }))}>
+          <div className="flex flex-wrap gap-2 border-t pt-4" data-tour="submit">
+            <Button type="button" className="tap" disabled={busy} onClick={() => run(() => act(() => submit({ data: { id: d.id } }), { success: t("decisions.submittedOk"), onBlocked: setServerBlocks }))}>
               {t("decisions.submit")}
             </Button>
             <Button asChild variant="outline" className="tap">
@@ -285,7 +315,7 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
 
         {d.status === "Submitted" ? (
           can.review ? (
-            <div className="space-y-3 border-t pt-4">
+            <div className="space-y-3 border-t pt-4" data-tour="review">
               <div className="space-y-1.5">
                 <Label htmlFor="review-reason">{t("decisions.reviewReason")}</Label>
                 <Textarea id="review-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={2000} placeholder={t("decisions.reviewReasonPlaceholder")} />
@@ -300,7 +330,7 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
                     disabled={busy || reason.trim().length < 3}
                     onClick={() =>
                       run(async () => {
-                        const done = await act(() => review({ data: { id: d.id, action: a, reason } }), { success: t(a === "approve" ? "decisions.approved" : a === "return" ? "decisions.returned" : "decisions.rejected"), onBlocked: setServerBlocks, demoChecks: a === "approve" ? precheck : precheck.filter((b) => b.code === "same_person") });
+                        const done = await act(() => review({ data: { id: d.id, action: a, reason } }), { success: t(a === "approve" ? "decisions.approved" : a === "return" ? "decisions.returned" : "decisions.rejected"), onBlocked: setServerBlocks });
                         if (done) setReason("");
                       })
                     }
@@ -324,7 +354,7 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
                 variant="outline"
                 className="tap"
                 disabled={busy}
-                onClick={() => run(() => act(() => makeDraft({ data: { kind: "merchant_notice", merchantId: d.merchant_id, proposal: d.proposal, locale } }), { success: (r) => t(r.source === "template" ? "ai.unavailable" : "ai.created") }))}
+                onClick={() => run(() => act(() => makeDraft({ data: { kind: "merchant_notice", merchantId: d.merchant_id, proposal: d.proposal, locale } }), { success: (r) => t(draftNotice(r.source)) }))}
               >
                 {busy ? t("ai.generating") : t("merchant.notice")}
               </Button>

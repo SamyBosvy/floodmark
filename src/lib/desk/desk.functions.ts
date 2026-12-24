@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { MAX_BULK_LOSSES } from "@/lib/risk";
 import { fail, type Result } from "./result";
 
 const uuid = z.string().uuid();
@@ -95,6 +96,17 @@ export const reviewDecisionFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: uuid, action: z.enum(["approve", "return", "reject"]), reason: z.string().max(2000) }).parse(d))
   .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).reviewDecision(context.supabase, a, data.id, data.action, data.reason)));
+
+const group = z.object({ ids: z.array(uuid).min(1).max(MAX_BULK_LOSSES), reason: z.string().trim().min(10).max(2000) });
+export const acceptLossesFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => group.parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).acceptLosses(context.supabase, a, data.ids, data.reason)));
+
+export const approveLossesFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => group.parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).approveLosses(context.supabase, a, data.ids, data.reason)));
 
 export const addEvidenceFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

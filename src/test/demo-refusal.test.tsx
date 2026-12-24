@@ -3,13 +3,17 @@ import { toast } from "sonner";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { addDays } from "@/lib/format";
+import { sandbox } from "@/lib/desk/sandbox";
 import type { AiDraftRow, DecisionRow } from "@/lib/desk/types";
 import { Route as DecisionsRoute } from "@/routes/_desk.decisions";
 import { Route as ProposeRoute } from "@/routes/_desk.propose";
 import { openScreen } from "./desk-fixture";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  sandbox.reset();
+});
 
 const TODAY = "2026-12-22"; // the day the fixture portfolio is read
 const decision = (over: Partial<DecisionRow>): DecisionRow => ({
@@ -25,7 +29,7 @@ it("the demo refuses the 11-day-old draft with the real reason", async () => {
   expect(title).toBe("This cannot go ahead");
   expect((options as { description: string }).description).toContain("The data snapshot is 11 days old. The limit is 7 days.");
   expect(await screen.findByRole("alert")).toHaveTextContent("This cannot go ahead");
-  expect(toast.info).not.toHaveBeenCalled();
+  expect(sandbox.get().audit.map((a) => [a.action, a.entity_id, a.actor_name])).toEqual([["decision.blocked", "DEC-0016", "Inès Carvalho"]]);
 });
 
 it.each([
@@ -38,10 +42,10 @@ it.each([
   await vi.waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
 });
 
-it("a sound proposal passes the checks, and the demo says nothing was saved", async () => {
+it("a sound proposal is submitted in the visitor's own tab", async () => {
   openScreen(DecisionsRoute, "decisions", { decisions: [decision({})] }, { id: "d1", tab: "mine" });
   fireEvent.click(await screen.findByText("Submit for review"));
-  await vi.waitFor(() => expect(toast.info).toHaveBeenCalledWith("Every check passed. The demo is read-only, so nothing was saved."));
+  await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("Submitted for review."));
   expect(toast.error).not.toHaveBeenCalled();
 });
 
@@ -52,7 +56,7 @@ it("a checker in the demo cannot approve on old data", async () => {
   await vi.waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
   await vi.waitFor(() => expect(screen.getByText("Return")).toBeEnabled());
   fireEvent.click(screen.getByText("Return"));
-  await vi.waitFor(() => expect(toast.info).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("Returned to the maker."));
 });
 
 it("one click brings the old draft up to date, and it then passes the checks", async () => {
@@ -63,7 +67,7 @@ it("one click brings the old draft up to date, and it then passes the checks", a
   fireEvent.click(screen.getByText("Use today's amount (€54,000) and remove the old memo"));
   expect(screen.getByLabelText("Reserve amount")).toHaveValue(54000);
   fireEvent.click(screen.getByText("Submit for review"));
-  await vi.waitFor(() => expect(toast.info).toHaveBeenCalledWith("Every check passed. The demo is read-only, so nothing was saved."));
+  await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("Submitted for review."));
   expect(toast.error).not.toHaveBeenCalled();
 });
 

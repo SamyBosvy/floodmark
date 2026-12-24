@@ -1,12 +1,11 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n, type TKey } from "@/i18n";
-import { resolveDraftFn } from "@/lib/desk/desk.functions";
+import { useDeskFn } from "@/lib/desk/actions";
 import { draftSources } from "@/lib/desk/figures";
 import { decisionsQuery, evidenceQuery, portfolioQuery } from "@/lib/desk/queries";
 import { permissions, useBlockText, useDesk, useDeskAction } from "@/lib/desk/session";
@@ -107,7 +106,7 @@ export function DraftCard({ draft, evidenceRefs, proposal, compact }: { draft: A
   const f = useFmt();
   const desk = useDesk();
   const act = useDeskAction();
-  const resolve = useServerFn(resolveDraftFn);
+  const resolve = useDeskFn("resolveDraft");
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const text = draft.edited_text ?? draft.text;

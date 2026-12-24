@@ -1,0 +1,68 @@
+import { fireEvent, screen, within } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+
+import { plain } from "@/components/desk/CommandSearch";
+import { sandbox } from "@/lib/desk/sandbox";
+import type { DisputeRow } from "@/lib/desk/types";
+import { Route } from "@/routes/_desk.disputes";
+import { openScreen } from "./desk-fixture";
+
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
+vi.mock("@/hooks/use-desktop", () => ({ useDesktop: () => true }));
+beforeEach(() => {
+  sandbox.reset();
+  // jsdom has no layout, so it cannot scroll.
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
+let n = 0;
+const dispute = (over: Partial<DisputeRow>): DisputeRow => ({ id: `d${++n}`, merchant_id: "fjord", ref: `DP-${n}`, network: "visa", type: "dispute", reason: "duplicate", amount: 100, payment_date: "2026-11-01", opened_on: "2026-12-01", reply_deadline: "2026-12-30", status: "open", outcome: null, sent_at: null, sent_by_name: null, ...over });
+const all = [
+  dispute({ ref: "DP-0001", reply_deadline: "2026-12-24" }),
+  dispute({ ref: "DP-0002", amount: 900, merchant_id: "lumen", network: "mastercard" }),
+  dispute({ ref: "DP-0003", amount: 20 }),
+  dispute({ ref: "DP-0004", amount: 18 }),
+  // Half of the decided ones were won, so a reply is worth it above 30.
+  dispute({ ref: "DP-0005", status: "closed", outcome: "won" }),
+  dispute({ ref: "DP-0006", status: "closed", outcome: "lost" }),
+];
+const queue = async () => {
+  await screen.findByText("Queue");
+  return [...document.querySelectorAll("[data-row]")].map((x) => x.textContent!.match(/DP-\d+/)![0]);
+};
+
+it("filters by merchant, network and evidence, and sorts by value", async () => {
+  const { go } = openScreen(Route, "disputes", { disputes: all }, {}, "disputes_specialist");
+  expect(await queue()).toEqual(["DP-0001", "DP-0002", "DP-0003", "DP-0004"]);
+  await go({ sort: "amount" });
+  expect(await queue()).toEqual(["DP-0002", "DP-0001", "DP-0003", "DP-0004"]);
+  await go({ q: "LUMEN" });
+  expect(await queue()).toEqual(["DP-0002"]);
+  await go({ network: "visa", q: "0003" });
+  expect(await queue()).toEqual(["DP-0003"]);
+  await go({ evidence: "complete" });
+  expect(document.querySelectorAll("[data-row]")).toHaveLength(0);
+});
+
+it("offers the losses not worth a reply together, and proposes the ones left ticked", async () => {
+  openScreen(Route, "disputes", { disputes: all }, {}, "disputes_specialist");
+  fireEvent.click(await screen.findByText("Handle them together"));
+  const table = (await screen.findByText("Losses not worth a reply")).closest("section")!;
+  expect(within(table).getByText("2 selected")).toBeInTheDocument();
+  fireEvent.click(within(table).getByLabelText("Include DP-0004"));
+  fireEvent.change(within(table).getByRole("textbox"), { target: { value: "Costs more than it recovers" } });
+  fireEvent.click(within(table).getByText("Propose accepting 1 loss"));
+  await vi.waitFor(() => expect([...sandbox.get().decisions.values()].map((d) => [d.status, d.proposal])).toEqual([["Submitted", { action: "accept_loss", disputeRef: "DP-0003" }]]));
+});
+
+it("J and K move through the queue, but not while typing", async () => {
+  openScreen(Route, "disputes", { disputes: all }, {}, "disputes_specialist");
+  await screen.findByText("Dispute DP-0001");
+  fireEvent.keyDown(document.body, { key: "j" });
+  expect(await screen.findByText("Dispute DP-0002")).toBeInTheDocument();
+  fireEvent.keyDown(screen.getByLabelText("Search by merchant or reference"), { key: "j" });
+  fireEvent.keyDown(document.body, { key: "k" });
+  expect(await screen.findByText("Dispute DP-0001")).toBeInTheDocument();
+});
+
+it("search ignores accents and capitals", () => expect(plain("Solène MOREAU")).toBe("solene moreau"));

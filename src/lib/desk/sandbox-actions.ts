@@ -1,0 +1,290 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { translate, type Locale } from "@/i18n";
+import { addDays, todayUtc } from "@/lib/format";
+import { MAX_BULK_LOSSES, SOURCE_FIELDS, analyseDraft, checkDecision, checkEvidence, type Block } from "@/lib/risk";
+import type { SaveDecisionInput } from "./decisions.server";
+import { approvedReserve, figuresOf } from "./effects";
+import { draftSources } from "./figures";
+import { decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, settingChangesQuery } from "./queries";
+import { fail, ok, type Result } from "./result";
+import { SANDBOX_QUERIES, sandbox, withSandbox } from "./sandbox";
+import { makerOf, permissions, type Desk } from "./session";
+import { LOCKING_STATUSES, type AiDraftRow, type AuditRow, type DecisionRow, type DraftKind, type EvidenceRow, type ProposalJson } from "./types";
+
+/**
+ * The desk's actions for a demo visitor. They follow the same steps, the same shared rules and the same log wording as
+ * the server's own (decisions.server.ts), but change only this tab's memory. Nothing here can reach the database.
+ */
+export interface DemoContext {
+  qc: QueryClient;
+  desk: Desk;
+}
+const FIELDS = new Set(SOURCE_FIELDS);
+const me = (c: DemoContext) => c.desk.userId ?? "demo";
+const now = () => new Date().toISOString();
+
+async function read(c: DemoContext) {
+  const ws = c.desk.workspaceId;
+  const [portfolio, decisions, disputes, evidence, drafts, settingChanges] = await Promise.all([
+    c.qc.ensureQueryData(portfolioQuery(ws)),
+    c.qc.ensureQueryData(decisionsQuery(ws)),
+    c.qc.ensureQueryData(disputesQuery(ws)),
+    c.qc.ensureQueryData(evidenceQuery(ws)),
+    c.qc.ensureQueryData(draftsQuery(ws)),
+    c.qc.ensureQueryData(settingChangesQuery(ws)),
+  ]);
+  return { portfolio, decisions, disputes, evidence, drafts, settingChanges };
+}
+
+/** Records a change with its log entry, and lays it over whatever the screens have loaded. */
+function commit(c: DemoContext, entry: Pick<AuditRow, "action" | "entity" | "entity_id"> & Partial<AuditRow>, edit: Parameters<typeof sandbox.change>[0] = () => {}) {
+  sandbox.change((x) => {
+    edit(x);
+    const id = Math.max(1_000_000_000, ...x.audit.map((a) => a.id)) + 1;
+    x.audit = [{ id, at: now(), actor_id: me(c), actor_name: c.desk.name, actor_role: c.desk.role, merchant_id: null, before: null, after: null, reason: null, ...entry }, ...x.audit];
+  });
+  refresh(c.qc, c.desk.workspaceId);
+}
+function refresh(qc: QueryClient, ws: string) {
+  for (const q of SANDBOX_QUERIES) qc.setQueryData([q, ws], (old: unknown) => (old === undefined ? undefined : withSandbox(q, ws, old)));
+}
+
+/** Forgets the visitor's changes and loads the public demo data again. */
+export async function resetSandbox(qc: QueryClient) {
+  sandbox.reset();
+  await qc.invalidateQueries();
+}
+
+const nextRef = (prefix: string, refs: string[]) => `${prefix}-${String(Math.max(0, ...refs.map((r) => Number(r.slice(prefix.length + 1)) || 0)) + 1).padStart(4, "0")}`;
+const mayPropose = (c: DemoContext, kind: DecisionRow["kind"]) => (kind === "dispute_reply" ? permissions(c.desk).disputes : permissions(c.desk).propose);
+
+async function saveDecision(c: DemoContext, input: SaveDecisionInput): Promise<Result<{ id: string; ref: string }>> {
+  if (!mayPropose(c, input.kind)) return fail("forbidden");
+  const { portfolio, decisions } = await read(c);
+  const view = portfolio.merchants.find((v) => v.m.id === input.merchantId);
+  if (!view) return fail("not_found");
+  const old = input.id ? decisions.find((d) => d.id === input.id) : undefined;
+  if (input.id && (!old || (old.status !== "Draft" && old.status !== "Returned"))) return fail("invalid");
+  const reason = input.reason.trim() || null;
+  const row: DecisionRow = {
+    id: old?.id ?? crypto.randomUUID(),
+    ref: old?.ref ?? nextRef("DEC", decisions.map((d) => d.ref)),
+    merchant_id: input.merchantId,
+    dispute_id: input.disputeId ?? null,
+    ai_draft_id: input.aiDraftId ?? null,
+    rel: false,
+    kind: input.kind,
+    proposal: input.proposal,
+    evidence_ids: input.evidenceIds,
+    snapshot_date: view.metrics.last_loaded_at?.slice(0, 10) ?? "1970-01-01",
+    snapshot: figuresOf(view),
+    reason,
+    maker_id: me(c),
+    maker_name: c.desk.name,
+    checker_id: null,
+    checker_name: null,
+    status: "Draft",
+    review_reason: null,
+    created_at: old?.created_at ?? now(),
+    submitted_at: null,
+    decided_at: null,
+  };
+  commit(
+    c,
+    old
+      ? { action: "decision.updated", entity: "decision", entity_id: row.ref, merchant_id: row.merchant_id, before: { proposal: old.proposal, status: old.status }, after: { proposal: row.proposal, status: "Draft" }, reason }
+      : { action: "decision.created", entity: "decision", entity_id: row.ref, merchant_id: row.merchant_id, after: { status: "Draft", kind: row.kind, proposal: row.proposal }, reason },
+    (x) => x.decisions.set(row.id, row),
+  );
+  return ok({ id: row.id, ref: row.ref });
+}
+
+async function blocksFor(c: DemoContext, d: DecisionRow, phase: "submit" | "approve", reviewReason?: string): Promise<Block[]> {
+  const { portfolio, disputes, evidence, drafts } = await read(c);
+  const view = portfolio.merchants.find((v) => v.m.id === d.merchant_id);
+  const own = evidence.filter((e) => e.merchant_id === d.merchant_id);
+  const draft = drafts.find((x) => x.id === d.ai_draft_id);
+  const blocks = checkDecision(
+    {
+      phase,
+      snapshotDate: d.snapshot_date,
+      today: portfolio.today,
+      makerId: phase === "submit" ? me(c) : makerOf(c.desk, d),
+      checkerId: phase === "approve" ? me(c) : null,
+      isSoleTrader: view?.m.legal_form === "sole_trader",
+      humanReason: d.reason,
+      reviewReason: reviewReason ?? null,
+      draftText: draft && draft.status !== "rejected" ? (draft.edited_text ?? draft.text) : null,
+      draftSnapshotDate: draft?.snapshot_date ?? null,
+      draftFigures: draft ? draftSources(draft, own, portfolio.thresholds, d.proposal) : undefined,
+      validEvidenceIds: new Set(own.map((e) => e.ref)),
+      validFields: FIELDS,
+      citedEvidenceIds: d.evidence_ids,
+    },
+    portfolio.thresholds,
+  );
+  if ("action" in d.proposal && d.proposal.action === "reply") {
+    const dispute = disputes.find((x) => x.id === d.dispute_id);
+    const items = evidence.filter((e) => e.dispute_id === d.dispute_id).map((e) => ({ type: e.type, date: e.dated_on }));
+    if (!dispute || !checkEvidence(dispute.reason, items, dispute.payment_date).canReply) blocks.push({ code: "unknown_evidence", detail: { ids: "Required dispute evidence is missing or dated before the payment" } });
+  }
+  return blocks;
+}
+function logBlocked(c: DemoContext, d: DecisionRow, attempted: string, blocks: Block[]) {
+  commit(c, { action: "decision.blocked", entity: "decision", entity_id: d.ref, merchant_id: d.merchant_id, before: { status: d.status }, after: { attempted, blocks: blocks.map((b) => b.code), detail: blocks.map((b) => b.detail) } });
+}
+
+async function submitDecision(c: DemoContext, input: { id: string }): Promise<Result<{ ref: string }>> {
+  const d = (await read(c)).decisions.find((x) => x.id === input.id);
+  if (!d) return fail("not_found");
+  if (!mayPropose(c, d.kind)) return fail("forbidden");
+  if (d.status !== "Draft" && d.status !== "Returned") return fail("invalid");
+  const blocks = await blocksFor(c, d, "submit");
+  if (blocks.length) {
+    logBlocked(c, d, "submit", blocks);
+    return fail("blocked", { blocks });
+  }
+  const next: DecisionRow = { ...d, status: "Submitted", maker_id: me(c), maker_name: c.desk.name, rel: false, submitted_at: now(), checker_id: null, checker_name: null, review_reason: null, decided_at: null };
+  commit(c, { action: "decision.submitted", entity: "decision", entity_id: d.ref, merchant_id: d.merchant_id, before: { status: d.status }, after: { status: "Submitted", evidence: d.evidence_ids }, reason: d.reason }, (x) => x.decisions.set(d.id, next));
+  return ok({ ref: d.ref });
+}
+
+async function reviewDecision(c: DemoContext, input: { id: string; action: "approve" | "return" | "reject"; reason: string }): Promise<Result<{ ref: string }>> {
+  if (!permissions(c.desk).review) return fail("forbidden");
+  const { decisions, disputes, portfolio } = await read(c);
+  const d = decisions.find((x) => x.id === input.id);
+  if (!d) return fail("not_found");
+  if (d.status !== "Submitted") return fail("invalid");
+  let blocks = await blocksFor(c, d, "approve", input.reason);
+  if (input.action !== "approve") blocks = blocks.filter((b) => b.code === "same_person" || b.code === "review_reason_missing");
+  if (blocks.length) {
+    logBlocked(c, d, input.action, blocks);
+    return fail("blocked", { blocks });
+  }
+  const status = input.action === "approve" ? "Approved" : input.action === "return" ? "Returned" : "Rejected";
+  const reason = input.reason.trim();
+  const view = portfolio.merchants.find((v) => v.m.id === d.merchant_id);
+  const approved = status === "Approved" ? d.proposal : null;
+  const terms = approved && view ? approvedReserve(view, approved, portfolio.thresholds, portfolio.today) : null;
+  const effect = terms ?? (approved && "action" in approved ? (approved.action === "close_account" ? { merchant_status: "closed" } : { dispute_action: approved.action }) : approved);
+  commit(
+    c,
+    { action: `decision.${status.toLowerCase()}`, entity: "decision", entity_id: d.ref, merchant_id: d.merchant_id, before: { status: d.status, effect: terms ? (view?.reserve ?? null) : null }, after: { status, effect }, reason },
+    (x) => {
+      x.decisions.set(d.id, { ...d, status, checker_id: me(c), checker_name: c.desk.name, review_reason: reason, decided_at: now(), rel: false });
+      if (!approved || !view) return;
+      if (terms) {
+        const { build_days: days, ...kept } = terms;
+        const base = view.reserve ?? { id: crypto.randomUUID(), merchant_id: d.merchant_id };
+        x.reserves.set(d.merchant_id, { ...base, ...kept, updated_at: now(), full_on: days > 0 ? addDays(portfolio.today, days) : null, balance: days > 0 ? kept.balance : kept.target_balance });
+      } else if ("band" in approved) {
+        if (view.score) x.scores.set(view.score.id, { ...view.score, override_band: approved.band, override_reason: d.reason });
+      } else if ("action" in approved) {
+        const dispute = disputes.find((r) => r.id === d.dispute_id);
+        if (approved.action === "close_account") x.merchants.set(d.merchant_id, "closed");
+        else if (dispute) x.disputes.set(dispute.id, approved.action === "accept_loss" ? { ...dispute, status: "accepted", outcome: "lost" } : { ...dispute, status: "ready_to_send" });
+      }
+    },
+  );
+  return ok({ ref: d.ref });
+}
+
+async function acceptLosses(c: DemoContext, input: { ids: string[]; reason: string }): Promise<Result<{ done: string[]; failed: number }>> {
+  const out = { done: [] as string[], failed: 0 };
+  for (const id of input.ids.slice(0, MAX_BULK_LOSSES)) {
+    const { disputes, decisions } = await read(c);
+    const d = disputes.find((x) => x.id === id);
+    const free = d?.status === "open" && !decisions.some((x) => x.dispute_id === id && x.status === "Submitted");
+    const saved = free ? await saveDecision(c, { merchantId: d.merchant_id, kind: "dispute_reply", proposal: { action: "accept_loss", disputeRef: d.ref }, evidenceIds: [], reason: input.reason, disputeId: id }) : null;
+    const sent = saved?.ok ? await submitDecision(c, { id: saved.data.id }) : null;
+    if (sent?.ok) out.done.push(sent.data.ref);
+    else out.failed += 1;
+  }
+  return ok(out);
+}
+async function approveLosses(c: DemoContext, input: { ids: string[]; reason: string }): Promise<Result<{ done: string[]; failed: number }>> {
+  const out = { done: [] as string[], failed: 0 };
+  for (const id of input.ids.slice(0, MAX_BULK_LOSSES)) {
+    const res = await reviewDecision(c, { id, action: "approve", reason: input.reason });
+    if (res.ok) out.done.push(res.data.ref);
+    else out.failed += 1;
+  }
+  return ok(out);
+}
+
+async function addEvidence(c: DemoContext, input: { disputeId: string; type: string; datedOn: string; text: string }): Promise<Result<{ ref: string }>> {
+  if (!permissions(c.desk).disputes) return fail("forbidden");
+  const { disputes, evidence } = await read(c);
+  const d = disputes.find((x) => x.id === input.disputeId);
+  if (!d) return fail("not_found");
+  if (input.datedOn > addDays(todayUtc(), 1)) return fail("invalid");
+  const row: EvidenceRow = { id: crypto.randomUUID(), merchant_id: d.merchant_id, dispute_id: d.id, ref: nextRef("EV", evidence.map((e) => e.ref)), type: input.type, dated_on: input.datedOn, text: input.text.trim() };
+  commit(c, { action: "dispute.evidence_added", entity: "dispute", entity_id: d.ref, merchant_id: d.merchant_id, after: { evidence: row.ref, type: row.type, dated_on: row.dated_on } }, (x) => x.evidence.set(row.id, row));
+  return ok({ ref: row.ref });
+}
+
+async function markSent(c: DemoContext, input: { disputeId: string }): Promise<Result<{ ref: string }>> {
+  if (!permissions(c.desk).disputes) return fail("forbidden");
+  const d = (await read(c)).disputes.find((x) => x.id === input.disputeId);
+  if (d?.status !== "ready_to_send") return fail("invalid");
+  commit(c, { action: "dispute.sent", entity: "dispute", entity_id: d.ref, merchant_id: d.merchant_id, before: { status: "ready_to_send" }, after: { status: "sent" } }, (x) => x.disputes.set(d.id, { ...d, status: "sent", sent_at: now(), sent_by_name: c.desk.name }));
+  return ok({ ref: d.ref });
+}
+
+async function proposeSetting(c: DemoContext, input: { key: string; value: number; reason: string }): Promise<Result<null>> {
+  if (!permissions(c.desk).review) return fail("forbidden");
+  const { portfolio, settingChanges } = await read(c);
+  const s = portfolio.settings.find((x) => x.key === input.key);
+  if (!s || s.value === input.value) return fail("invalid");
+  if (settingChanges.some((x) => x.key === input.key)) return fail("pending");
+  const id = crypto.randomUUID();
+  commit(c, { action: "setting.proposed", entity: "setting", entity_id: s.key, before: { value: s.value }, after: { value: input.value }, reason: input.reason.trim() }, (x) =>
+    x.settingChanges.set(id, { id, key: s.key, old_value: s.value, new_value: input.value, reason: input.reason.trim(), maker_id: me(c), maker_name: c.desk.name, status: "Submitted", created_at: now() }),
+  );
+  return ok(null);
+}
+async function reviewSetting(c: DemoContext, input: { id: string; approve: boolean; reason: string }): Promise<Result<null>> {
+  if (!permissions(c.desk).review) return fail("forbidden");
+  const change = (await read(c)).settingChanges.find((x) => x.id === input.id);
+  if (!change) return fail("invalid");
+  if (makerOf(c.desk, change) === me(c)) return fail("blocked", { blocks: [{ code: "same_person", detail: {} }] });
+  commit(
+    c,
+    { action: input.approve ? "setting.approved" : "setting.rejected", entity: "setting", entity_id: change.key, before: { value: change.old_value }, after: { value: input.approve ? change.new_value : change.old_value }, reason: input.reason.trim() },
+    (x) => {
+      x.settingChanges.set(change.id, { ...change, status: input.approve ? "Approved" : "Rejected" });
+      if (input.approve) x.settings.set(change.key, change.new_value);
+    },
+  );
+  return ok(null);
+}
+
+/** AI costs money per draft, so the public demo gets the desk's own fallback: a blank template that lists the gaps. */
+async function generateDraft(c: DemoContext, input: { kind: DraftKind; merchantId: string; disputeId?: string | undefined; proposal?: ProposalJson | undefined; locale: Locale }): Promise<Result<{ id: string; source: "demo" }>> {
+  if (!permissions(c.desk).draft) return fail("forbidden");
+  const view = (await read(c)).portfolio.merchants.find((v) => v.m.id === input.merchantId);
+  if (!view) return fail("not_found");
+  const row: AiDraftRow = {
+    id: crypto.randomUUID(), merchant_id: input.merchantId, dispute_id: input.disputeId ?? null, kind: input.kind, text: translate(input.locale, `ai.tpl.${input.kind}`), edited_text: null, cited_evidence_ids: [],
+    snapshot_date: view.metrics.last_loaded_at?.slice(0, 10) ?? "1970-01-01", snapshot: figuresOf(view), status: "pending", source: "template", created_by_name: c.desk.name, created_at: now(),
+  };
+  commit(c, { action: "ai_draft.created", entity: "ai_draft", entity_id: view.m.name, merchant_id: row.merchant_id, after: { kind: row.kind, source: "template" } }, (x) => x.drafts.set(row.id, row));
+  return ok({ id: row.id, source: "demo" });
+}
+async function resolveDraft(c: DemoContext, input: { id: string; action: "accept" | "edit" | "reject"; editedText?: string | undefined }): Promise<Result<null>> {
+  if (!permissions(c.desk).draft) return fail("forbidden");
+  const { drafts, decisions, evidence, portfolio } = await read(c);
+  const d = drafts.find((x) => x.id === input.id);
+  if (!d) return fail("not_found");
+  if (decisions.some((x) => x.ai_draft_id === d.id && LOCKING_STATUSES.includes(x.status))) return fail("locked");
+  const own = evidence.filter((e) => e.merchant_id === d.merchant_id);
+  const ids = new Set(own.map((e) => e.ref));
+  const text = input.editedText?.trim() ?? "";
+  if (input.action === "accept" && !analyseDraft(d.edited_text ?? d.text, ids, FIELDS, draftSources(d, own, portfolio.thresholds)).ok) return fail("uncited");
+  if (input.action === "edit" && !text) return fail("invalid");
+  const next: AiDraftRow = input.action === "accept" ? { ...d, status: "accepted" } : input.action === "reject" ? { ...d, status: "rejected" } : { ...d, status: "edited", edited_text: text, cited_evidence_ids: analyseDraft(text, ids, FIELDS).citedEvidenceIds };
+  commit(c, { action: `ai_draft.${next.status}`, entity: "ai_draft", entity_id: d.kind, merchant_id: d.merchant_id, before: { status: d.status }, after: { status: next.status } }, (x) => x.drafts.set(d.id, next));
+  return ok(null);
+}
+
+export const DEMO_ACTIONS = { saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, proposeSetting, reviewSetting, generateDraft, resolveDraft };

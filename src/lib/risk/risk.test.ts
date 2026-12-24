@@ -264,10 +264,23 @@ describe("dispute evidence", () => {
     expect(early.datedBeforePayment).toEqual(["delivery_record"]);
     expect(checkEvidence("not_received", [{ type: "delivery_record", date: "2026-11-04" }], "2026-11-01").canReply).toBe(true);
   });
-  it("weak evidence means accepting the loss, with the reason", () => {
+  it("the advice weighs what a reply brings back against what it costs", () => {
     const c = checkEvidence("cancelled_subscription", [{ type: "terms_accepted", date: "2026-01-01" }], "2026-11-01");
     expect(c.missing).toEqual(["cancellation_log"]);
-    expect(replyAdvice(c, 0.5)).toEqual({ action: "accept_loss", why: "evidence_missing" });
+    const full = checkEvidence("cancelled_subscription", [{ type: "terms_accepted", date: "2026-01-01" }, { type: "cancellation_log", date: "2026-11-02" }], "2026-11-01");
+    // 100 at a 50% win rate brings back 50, for 15 of work. Worth it above 30.
+    expect(replyAdvice({ amount: 100, check: full, winRate: 0.5, daysLeft: 3 })).toEqual({ action: "reply", why: "worth_it", recovery: 50, breakEven: 30 });
+    expect(replyAdvice({ amount: 100, check: c, winRate: 0.5, daysLeft: 3 })).toMatchObject({ action: "get_evidence", why: "evidence_missing" });
+    expect(replyAdvice({ amount: 30, check: full, winRate: 0.5, daysLeft: 3 })).toMatchObject({ action: "accept_loss", why: "too_small" });
+    expect(replyAdvice({ amount: 100, check: full, winRate: 0.5, daysLeft: -1 })).toMatchObject({ action: "accept_loss", why: "too_late" });
+    expect(replyAdvice({ amount: 100, check: full, winRate: null, daysLeft: 3 })).toMatchObject({ why: "too_small", breakEven: null });
+    const early = checkEvidence("not_received", [{ type: "delivery_record", date: "2026-10-30" }], "2026-11-01");
+    expect(replyAdvice({ amount: 100, check: early, winRate: 0.5, daysLeft: 3 })).toMatchObject({ action: "get_evidence", why: "evidence_misdated" });
+  });
+  it("a large fraud dispute is worth a reply even at a low win rate", () => {
+    const c = checkEvidence("fraud", [{ type: "authentication_record", date: "2026-11-01" }], "2026-11-01");
+    expect(replyAdvice({ amount: 600, check: c, winRate: 0.18, daysLeft: 3 }).action).toBe("reply");
+    expect(replyAdvice({ amount: 40, check: c, winRate: 0.18, daysLeft: 3 }).action).toBe("accept_loss");
   });
   it("win rate by reason", () => {
     const w = winRateByReason([

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -15,8 +14,8 @@ import { BlockList, DecisionStatusTag, DraftCard, useProposalText } from "@/comp
 import { TrendChart } from "@/components/desk/TrendChart";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n, type TKey } from "@/i18n";
+import { draftNotice, useDeskFn } from "@/lib/desk/actions";
 import { en } from "@/i18n/en";
-import { generateDraftFn, saveDecisionFn, submitDecisionFn } from "@/lib/desk/desk.functions";
 import type { MerchantView, Portfolio } from "@/lib/desk/portfolio";
 import { auditQuery, dailyQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
@@ -544,9 +543,9 @@ function ScoreTab({ v, p }: { v: MerchantView; p: Portfolio }) {
   const { t, td, locale } = useI18n();
   const f = useFmt();
   const act = useDeskAction();
-  const save = useServerFn(saveDecisionFn);
-  const submit = useServerFn(submitDecisionFn);
-  const draft = useServerFn(generateDraftFn);
+  const save = useDeskFn("saveDecision");
+  const submit = useDeskFn("submitDecision");
+  const draft = useDeskFn("generateDraft");
   const { data: drafts } = useSuspenseQuery(draftsQuery(desk.workspaceId));
   const { data: evidence } = useSuspenseQuery(evidenceQuery(desk.workspaceId));
   const [band, setBand] = useState<Band>(v.band);
@@ -572,7 +571,7 @@ function ScoreTab({ v, p }: { v: MerchantView; p: Portfolio }) {
   };
   const explain = async () => {
     setBusy(true);
-    await act(() => draft({ data: { kind: "score_explanation", merchantId: v.m.id, locale } }), { success: (d) => t(d.source === "template" ? "ai.unavailable" : "ai.created") });
+    await act(() => draft({ data: { kind: "score_explanation", merchantId: v.m.id, locale } }), { success: (d) => t(draftNotice(d.source)) });
     setBusy(false);
   };
 

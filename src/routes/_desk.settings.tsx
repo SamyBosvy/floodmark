@@ -15,12 +15,13 @@ import { InstallButton } from "@/components/desk/InstallButton";
 import { LanguageSwitch, ThemeToggle } from "@/components/desk/Prefs";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
+import { useDeskFn } from "@/lib/desk/actions";
 import { en } from "@/i18n/en";
 import { supabase } from "@/integrations/supabase/client";
-import { logExportFn, proposeSettingFn, reviewSettingFn } from "@/lib/desk/desk.functions";
+import { logExportFn } from "@/lib/desk/desk.functions";
 import { fetchAll } from "@/lib/desk/load";
 import { portfolioQuery, settingChangesQuery, startLoading } from "@/lib/desk/queries";
-import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
+import { makerOf, permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { SettingChangeRow, SettingRow } from "@/lib/desk/types";
 import { downloadBlob, toCsv } from "@/lib/download";
 
@@ -77,8 +78,8 @@ function SettingsPage() {
   const { t, td } = useI18n();
   const f = useFmt();
   const act = useDeskAction();
-  const propose = useServerFn(proposeSettingFn);
-  const review = useServerFn(reviewSettingFn);
+  const propose = useDeskFn("proposeSetting");
+  const review = useDeskFn("reviewSetting");
   const logExport = useServerFn(logExportFn);
   const { data: p } = useSuspenseQuery(portfolioQuery(desk.workspaceId));
   const { data: changes } = useSuspenseQuery(settingChangesQuery(desk.workspaceId));
@@ -92,8 +93,8 @@ function SettingsPage() {
   const show = (s: SettingRow, value = s.value) => (s.unit === "pct" ? f.pct(value, value < 0.1 ? 2 : 0) : s.unit === "days" ? f.days(value) : s.unit === "x" ? `${f.num(value, 1)}×` : f.num(value));
   const decide = async (c: SettingChangeRow, approve: boolean) => {
     setBusy(true);
-    const own = c.maker_id === desk.userId;
-    await act(() => review({ data: { id: c.id, approve, reason: reviewReason[c.id] ?? "" } }), { success: t(approve ? "settings.changeApproved" : "settings.changeRejected"), demoChecks: own ? [{ code: "same_person", detail: {} }] : [] });
+    const own = makerOf(desk, c) === desk.userId;
+    await act(() => review({ data: { id: c.id, approve, reason: reviewReason[c.id] ?? "" } }), { success: t(approve ? "settings.changeApproved" : "settings.changeRejected") });
     setBusy(false);
   };
   const taken = new Set<string>();
@@ -205,7 +206,7 @@ function SettingsPage() {
           <ul className="divide-y">
             {changes.map((c) => {
               const s = p.settings.find((x) => x.key === c.key);
-              const own = c.maker_id === desk.userId;
+              const own = makerOf(desk, c) === desk.userId;
               return (
                 <li key={c.id} className="space-y-2 px-4 py-3 text-sm">
                   <p className="font-medium">

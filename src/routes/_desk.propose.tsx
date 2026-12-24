@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,8 +12,8 @@ import { BandTag, Empty, PageHeader, Panel, Tag } from "@/components/desk/bits";
 import { BlockList, BuildUp, DraftCard } from "@/components/desk/parts";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
+import { draftNotice, useDeskFn } from "@/lib/desk/actions";
 import { en } from "@/i18n/en";
-import { generateDraftFn, saveDecisionFn, submitDecisionFn } from "@/lib/desk/desk.functions";
 import { draftSources } from "@/lib/desk/figures";
 import { decisionsQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
@@ -49,9 +48,9 @@ function ProposeForm() {
   const { t, td, locale } = useI18n();
   const f = useFmt();
   const act = useDeskAction();
-  const save = useServerFn(saveDecisionFn);
-  const submit = useServerFn(submitDecisionFn);
-  const makeDraft = useServerFn(generateDraftFn);
+  const save = useDeskFn("saveDecision");
+  const submit = useDeskFn("submitDecision");
+  const makeDraft = useDeskFn("generateDraft");
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: p } = useSuspenseQuery(portfolioQuery(desk.workspaceId));
@@ -171,14 +170,14 @@ function ProposeForm() {
     });
   const onSubmit = () =>
     run(async () => {
-      const saved = await act(() => save({ data: payload() }), { onBlocked: setBlocks, demoChecks: precheck });
+      const saved = await act(() => save({ data: payload() }), { onBlocked: setBlocks });
       if (!saved) return;
       const done = await act(() => submit({ data: { id: saved.id } }), { success: t("decisions.submittedOk"), onBlocked: setBlocks });
       navigate({ to: "/decisions", search: { id: saved.id, tab: done ? "all" : "mine" } });
     });
   const onDraft = () =>
     run(async () => {
-      const made = await act(() => makeDraft({ data: { kind: "decision_memo", merchantId: v.m.id, proposal: json, locale } }), { success: (r) => t(r.source === "template" ? "ai.unavailable" : "ai.created") });
+      const made = await act(() => makeDraft({ data: { kind: "decision_memo", merchantId: v.m.id, proposal: json, locale } }), { success: (r) => t(draftNotice(r.source)) });
       if (made) setDraftId(made.id);
     });
 

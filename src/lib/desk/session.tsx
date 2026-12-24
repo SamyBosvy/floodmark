@@ -16,8 +16,8 @@ export interface Desk {
   name: string;
 }
 const DEMO_KEY = "fm.demoRole";
-const DEMO_ROLES: DemoRole[] = ["risk_analyst", "risk_lead", "disputes_specialist", "auditor"];
-const DEMO_NAMES: Record<DemoRole, string> = {
+export const DEMO_ROLES: DemoRole[] = ["risk_analyst", "risk_lead", "disputes_specialist", "auditor"];
+export const DEMO_NAMES: Record<DemoRole, string> = {
   risk_analyst: "Inès Carvalho",
   risk_lead: "Tomasz Wrona",
   disputes_specialist: "Aoife Brennan",
@@ -41,7 +41,7 @@ export function writeDemoRole(role: DemoRole | null) {
   }
 }
 export function demoDesk(role: DemoRole): Desk {
-  return { mode: "demo", role: role === "auditor" ? "viewer" : role, roleLabel: role, workspaceId: DEMO_WORKSPACE_ID, userId: null, name: DEMO_NAMES[role] };
+  return { mode: "demo", role: role === "auditor" ? "viewer" : role, roleLabel: role, workspaceId: DEMO_WORKSPACE_ID, userId: `demo:${role}`, name: DEMO_NAMES[role] };
 }
 
 const DeskContext = createContext<Desk | null>(null);
@@ -61,30 +61,25 @@ export function permissions(d: Desk) {
   };
 }
 
+/** Who made something. The demo's roles are people in its history, so a visitor playing one of them owns that person's past work. */
+export const makerOf = (d: Desk, row: { maker_id: string; maker_name: string }): string => (d.mode === "demo" && d.userId && row.maker_name === d.name ? d.userId : row.maker_id);
+
 export function useBlockText() {
   const { td } = useI18n();
   return useCallback((b: Block) => td(`block.${b.code}`, b.detail), [td]);
 }
 
 /**
- * Runs a write. In the demo nothing is sent. An action that passes `demoChecks` (the blocks the shared rules
- * found) shows the visitor the refusal a real user would get; otherwise they are told the demo is read-only.
- * A failure always shows a failure message; success is only reported when the server confirms it.
+ * Runs an action from useDeskFn. A failure always shows a failure message; success is only reported when the action
+ * confirms it. In the demo the action has already updated the screens, so nothing is loaded again.
  */
 export function useDeskAction() {
   const desk = useDesk();
   const { t, td } = useI18n();
   const qc = useQueryClient();
   return useCallback(
-    async <T,>(run: () => Promise<Result<T>>, opts: { success?: string | ((data: T) => string); onBlocked?: (blocks: Block[]) => void; demoChecks?: Block[] } = {}): Promise<T | null> => {
-      if (desk.mode === "demo") {
-        const first = opts.demoChecks?.[0];
-        if (first) {
-          opts.onBlocked?.(opts.demoChecks ?? []);
-          toast.error(t("block.title"), { description: `${td(`block.${first.code}`, first.detail)} ${t("block.demoNotLogged")}` });
-        } else toast.info(t(opts.demoChecks ? "app.demoChecksPassed" : "app.demoReadOnly"));
-        return null;
-      }
+    async <T,>(run: () => Promise<Result<T>>, opts: { success?: string | ((data: T) => string); onBlocked?: (blocks: Block[]) => void } = {}): Promise<T | null> => {
+      const reload = () => (desk.mode === "live" ? qc.invalidateQueries() : undefined);
       let result: Result<T>;
       try {
         result = await run();
@@ -104,10 +99,10 @@ export function useDeskAction() {
         else if (result.error === "pending") toast.error(t("settings.alreadyPending"));
         else if (result.error === "locked") toast.error(t("ai.lockedError"));
         else toast.error(t("errors.generic"));
-        await qc.invalidateQueries();
+        await reload();
         return null;
       }
-      await qc.invalidateQueries();
+      await reload();
       if (opts.success) toast.success(typeof opts.success === "function" ? opts.success(result.data) : opts.success);
       return result.data;
     },

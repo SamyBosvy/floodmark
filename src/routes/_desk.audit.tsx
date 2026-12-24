@@ -28,6 +28,7 @@ const GROUPS = {
   ai: (a: string) => a.startsWith("ai_draft."),
   setting: (a: string) => a.startsWith("setting."),
   access: (a: string) => a.startsWith("access.") || a.startsWith("export."),
+  review: (a: string) => a.startsWith("review."),
   dispute: (a: string) => a.startsWith("dispute."),
   score: (a: string) => a.startsWith("score."),
 } as const;

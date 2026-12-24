@@ -17,12 +17,14 @@ import { Route as DemoRouteImport } from './routes/demo'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as DeskAccessRouteImport } from './routes/_desk.access'
 import { Route as DeskAuditRouteImport } from './routes/_desk.audit'
+import { Route as DeskCompareRouteImport } from './routes/_desk.compare'
 import { Route as DeskDecisionsRouteImport } from './routes/_desk.decisions'
 import { Route as DeskDisputesRouteImport } from './routes/_desk.disputes'
 import { Route as DeskDrillRouteImport } from './routes/_desk.drill'
 import { Route as DeskExposureRouteImport } from './routes/_desk.exposure'
 import { Route as DeskMonitorRouteImport } from './routes/_desk.monitor'
 import { Route as DeskProposeRouteImport } from './routes/_desk.propose'
+import { Route as DeskReviewsRouteImport } from './routes/_desk.reviews'
 import { Route as DeskScoreRouteImport } from './routes/_desk.score'
 import { Route as DeskSettingsRouteImport } from './routes/_desk.settings'
 import { Route as DeskSqlRouteImport } from './routes/_desk.sql'
@@ -69,6 +71,11 @@ const DeskAuditRoute = DeskAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => DeskRoute,
 } as any)
+const DeskCompareRoute = DeskCompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
+  getParentRoute: () => DeskRoute,
+} as any)
 const DeskDecisionsRoute = DeskDecisionsRouteImport.update({
   id: '/decisions',
   path: '/decisions',
@@ -97,6 +104,11 @@ const DeskMonitorRoute = DeskMonitorRouteImport.update({
 const DeskProposeRoute = DeskProposeRouteImport.update({
   id: '/propose',
   path: '/propose',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskReviewsRoute = DeskReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
   getParentRoute: () => DeskRoute,
 } as any)
 const DeskScoreRoute = DeskScoreRouteImport.update({
@@ -138,12 +150,14 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/access': typeof DeskAccessRoute
   '/audit': typeof DeskAuditRoute
+  '/compare': typeof DeskCompareRoute
   '/decisions': typeof DeskDecisionsRoute
   '/disputes': typeof DeskDisputesRoute
   '/drill': typeof DeskDrillRoute
   '/exposure': typeof DeskExposureRoute
   '/monitor': typeof DeskMonitorRoute
   '/propose': typeof DeskProposeRoute
+  '/reviews': typeof DeskReviewsRoute
   '/score': typeof DeskScoreRoute
   '/settings': typeof DeskSettingsRoute
   '/sql': typeof DeskSqlRoute
@@ -159,12 +173,14 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/access': typeof DeskAccessRoute
   '/audit': typeof DeskAuditRoute
+  '/compare': typeof DeskCompareRoute
   '/decisions': typeof DeskDecisionsRoute
   '/disputes': typeof DeskDisputesRoute
   '/drill': typeof DeskDrillRoute
   '/exposure': typeof DeskExposureRoute
   '/monitor': typeof DeskMonitorRoute
   '/propose': typeof DeskProposeRoute
+  '/reviews': typeof DeskReviewsRoute
   '/score': typeof DeskScoreRoute
   '/settings': typeof DeskSettingsRoute
   '/sql': typeof DeskSqlRoute
@@ -182,12 +198,14 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_desk/access': typeof DeskAccessRoute
   '/_desk/audit': typeof DeskAuditRoute
+  '/_desk/compare': typeof DeskCompareRoute
   '/_desk/decisions': typeof DeskDecisionsRoute
   '/_desk/disputes': typeof DeskDisputesRoute
   '/_desk/drill': typeof DeskDrillRoute
   '/_desk/exposure': typeof DeskExposureRoute
   '/_desk/monitor': typeof DeskMonitorRoute
   '/_desk/propose': typeof DeskProposeRoute
+  '/_desk/reviews': typeof DeskReviewsRoute
   '/_desk/score': typeof DeskScoreRoute
   '/_desk/settings': typeof DeskSettingsRoute
   '/_desk/sql': typeof DeskSqlRoute
@@ -205,12 +223,14 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/access'
     | '/audit'
+    | '/compare'
     | '/decisions'
     | '/disputes'
     | '/drill'
     | '/exposure'
     | '/monitor'
     | '/propose'
+    | '/reviews'
     | '/score'
     | '/settings'
     | '/sql'
@@ -226,12 +246,14 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/access'
     | '/audit'
+    | '/compare'
     | '/decisions'
     | '/disputes'
     | '/drill'
     | '/exposure'
     | '/monitor'
     | '/propose'
+    | '/reviews'
     | '/score'
     | '/settings'
     | '/sql'
@@ -248,12 +270,14 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_desk/access'
     | '/_desk/audit'
+    | '/_desk/compare'
     | '/_desk/decisions'
     | '/_desk/disputes'
     | '/_desk/drill'
     | '/_desk/exposure'
     | '/_desk/monitor'
     | '/_desk/propose'
+    | '/_desk/reviews'
     | '/_desk/score'
     | '/_desk/settings'
     | '/_desk/sql'
@@ -329,6 +353,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskAuditRouteImport
       parentRoute: typeof DeskRoute
     }
+    '/_desk/compare': {
+      id: '/_desk/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof DeskCompareRouteImport
+      parentRoute: typeof DeskRoute
+    }
     '/_desk/decisions': {
       id: '/_desk/decisions'
       path: '/decisions'
@@ -369,6 +400,13 @@ declare module '@tanstack/react-router' {
       path: '/propose'
       fullPath: '/propose'
       preLoaderRoute: typeof DeskProposeRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/reviews': {
+      id: '/_desk/reviews'
+      path: '/reviews'
+      fullPath: '/reviews'
+      preLoaderRoute: typeof DeskReviewsRouteImport
       parentRoute: typeof DeskRoute
     }
     '/_desk/score': {
@@ -419,12 +457,14 @@ declare module '@tanstack/react-router' {
 interface DeskRouteChildren {
   DeskAccessRoute: typeof DeskAccessRoute
   DeskAuditRoute: typeof DeskAuditRoute
+  DeskCompareRoute: typeof DeskCompareRoute
   DeskDecisionsRoute: typeof DeskDecisionsRoute
   DeskDisputesRoute: typeof DeskDisputesRoute
   DeskDrillRoute: typeof DeskDrillRoute
   DeskExposureRoute: typeof DeskExposureRoute
   DeskMonitorRoute: typeof DeskMonitorRoute
   DeskProposeRoute: typeof DeskProposeRoute
+  DeskReviewsRoute: typeof DeskReviewsRoute
   DeskScoreRoute: typeof DeskScoreRoute
   DeskSettingsRoute: typeof DeskSettingsRoute
   DeskSqlRoute: typeof DeskSqlRoute
@@ -436,12 +476,14 @@ interface DeskRouteChildren {
 const DeskRouteChildren: DeskRouteChildren = {
   DeskAccessRoute: DeskAccessRoute,
   DeskAuditRoute: DeskAuditRoute,
+  DeskCompareRoute: DeskCompareRoute,
   DeskDecisionsRoute: DeskDecisionsRoute,
   DeskDisputesRoute: DeskDisputesRoute,
   DeskDrillRoute: DeskDrillRoute,
   DeskExposureRoute: DeskExposureRoute,
   DeskMonitorRoute: DeskMonitorRoute,
   DeskProposeRoute: DeskProposeRoute,
+  DeskReviewsRoute: DeskReviewsRoute,
   DeskScoreRoute: DeskScoreRoute,
   DeskSettingsRoute: DeskSettingsRoute,
   DeskSqlRoute: DeskSqlRoute,

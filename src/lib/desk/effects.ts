@@ -1,5 +1,5 @@
 import { diffDays } from "@/lib/format";
-import { proposalEffect, reserveOnDay, type Thresholds } from "@/lib/risk";
+import { latestReview, proposalEffect, reserveOnDay, type ReviewTrigger, type Thresholds } from "@/lib/risk";
 import { toProposal } from "./memo";
 import type { MerchantView } from "./portfolio";
 import type { ProposalJson } from "./types";
@@ -30,6 +30,18 @@ export function figuresOf(view: MerchantView) {
     avgDailyCardSales30: view.payout.avgDailyCardSales30,
     avgDailyRefunds30: view.payout.avgDailyRefunds30,
     payoutDelayDays: view.payout.payoutDelayDays ?? 0,
+  };
+}
+
+/** What the log keeps of a completed review, or null when the date asked for is not allowed. */
+export function reviewEntry(view: MerchantView, nextOn: string, today: string, triggers: readonly ReviewTrigger[]) {
+  if (view.m.status !== "active" || nextOn <= today || nextOn > latestReview(view.band, today)) return null;
+  return {
+    action: "review.completed",
+    entity: "merchant",
+    entityId: view.m.name,
+    merchantId: view.m.id,
+    after: { next_review: nextOn, band: view.band, uncovered: Math.round(view.exposure.uncovered), triggers: triggers.map((x) => x.kind) },
   };
 }
 

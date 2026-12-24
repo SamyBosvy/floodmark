@@ -3,10 +3,11 @@ import { translate, type Locale } from "@/i18n";
 import { addDays, todayUtc } from "@/lib/format";
 import { MAX_BULK_LOSSES, SOURCE_FIELDS, analyseDraft, checkDecision, checkEvidence, type Block } from "@/lib/risk";
 import type { SaveDecisionInput } from "./decisions.server";
-import { approvedReserve, figuresOf } from "./effects";
+import { approvedReserve, figuresOf, reviewEntry } from "./effects";
 import { draftSources } from "./figures";
-import { decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, settingChangesQuery } from "./queries";
+import { auditQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, portfolioTrendQuery, settingChangesQuery } from "./queries";
 import { fail, ok, type Result } from "./result";
+import { planFor } from "./review-plan";
 import { SANDBOX_QUERIES, sandbox, withSandbox } from "./sandbox";
 import { makerOf, permissions, type Desk } from "./session";
 import { LOCKING_STATUSES, type AiDraftRow, type AuditRow, type DecisionRow, type DraftKind, type EvidenceRow, type ProposalJson } from "./types";
@@ -189,6 +190,19 @@ async function reviewDecision(c: DemoContext, input: { id: string; action: "appr
   return ok({ ref: d.ref });
 }
 
+async function recordReview(c: DemoContext, input: { merchantId: string; note: string; nextOn: string }): Promise<Result<{ next: string }>> {
+  if (!permissions(c.desk).propose) return fail("forbidden");
+  const { portfolio, decisions } = await read(c);
+  const [log, trends] = await Promise.all([c.qc.ensureQueryData(auditQuery(c.desk.workspaceId)), c.qc.ensureQueryData(portfolioTrendQuery(c.desk.workspaceId))]);
+  const view = portfolio.merchants.find((v) => v.m.id === input.merchantId);
+  if (!view) return fail("not_found");
+  const plan = planFor(view, portfolio.today, decisions, log, trends?.find((x) => x.merchant_id === view.m.id));
+  const entry = reviewEntry(view, input.nextOn, portfolio.today, plan.triggers);
+  if (!entry || input.note.trim().length < 10) return fail("invalid");
+  commit(c, { action: entry.action, entity: entry.entity, entity_id: entry.entityId, merchant_id: entry.merchantId, after: entry.after, reason: input.note.trim() });
+  return ok({ next: input.nextOn });
+}
+
 async function acceptLosses(c: DemoContext, input: { ids: string[]; reason: string }): Promise<Result<{ done: string[]; failed: number }>> {
   const out = { done: [] as string[], failed: 0 };
   for (const id of input.ids.slice(0, MAX_BULK_LOSSES)) {
@@ -287,4 +301,4 @@ async function resolveDraft(c: DemoContext, input: { id: string; action: "accept
   return ok(null);
 }
 
-export const DEMO_ACTIONS = { saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, proposeSetting, reviewSetting, generateDraft, resolveDraft };
+export const DEMO_ACTIONS = { recordReview, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, proposeSetting, reviewSetting, generateDraft, resolveDraft };

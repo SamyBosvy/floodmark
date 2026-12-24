@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import type { TKey } from "@/i18n";
-import { acceptLossesFn, addEvidenceFn, approveLossesFn, generateDraftFn, markDisputeSentFn, proposeSettingFn, resolveDraftFn, reviewDecisionFn, reviewSettingFn, saveDecisionFn, submitDecisionFn } from "./desk.functions";
+import { acceptLossesFn, addEvidenceFn, approveLossesFn, generateDraftFn, markDisputeSentFn, proposeSettingFn, recordReviewFn, resolveDraftFn, reviewDecisionFn, reviewSettingFn, saveDecisionFn, submitDecisionFn } from "./desk.functions";
 import type { Result } from "./result";
 import { DEMO_ACTIONS } from "./sandbox-actions";
 import { useDesk } from "./session";
@@ -13,6 +13,7 @@ const LIVE = {
   reviewDecision: reviewDecisionFn,
   acceptLosses: acceptLossesFn,
   approveLosses: approveLossesFn,
+  recordReview: recordReviewFn,
   addEvidence: addEvidenceFn,
   markSent: markDisputeSentFn,
   proposeSetting: proposeSettingFn,

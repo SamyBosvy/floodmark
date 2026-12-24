@@ -3,11 +3,12 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { addDays, diffDays, todayUtc } from "@/lib/format";
 import { MAX_BULK_LOSSES, SOURCE_FIELDS, checkDecision, type Block } from "@/lib/risk";
 import { audit, canPropose, canReview, canWorkDisputes, type Actor } from "./actor.server";
-import { approvedReserve, figuresOf } from "./effects";
+import { approvedReserve, figuresOf, reviewEntry } from "./effects";
 import { draftSources } from "./figures";
-import { loadPortfolio } from "./load";
+import { loadAudit, loadDecisions, loadPortfolio, loadPortfolioTrend } from "./load";
 import { toProposal } from "./memo";
 import { fail, ok, type Result } from "./result";
+import { planFor } from "./review-plan";
 import type { Db, DecisionKind, DecisionRow, ProposalJson } from "./types";
 
 const FIELDS = new Set(SOURCE_FIELDS);
@@ -187,6 +188,20 @@ export async function reviewDecision(db: Db, actor: Actor, id: string, action: "
   });
   if (error) return fail("failed", { detail: error.message });
   return ok({ ref: d.ref });
+}
+
+/** Records that a person looked at a merchant. It lives in the append-only log, so it can be neither edited nor removed. */
+export async function recordReview(db: Db, actor: Actor, input: { merchantId: string; note: string; nextOn: string }): Promise<Result<{ next: string }>> {
+  if (!canPropose(actor)) return fail("forbidden");
+  const [portfolio, decisions, log, trends] = await Promise.all([loadPortfolio(db, actor.workspaceId), loadDecisions(db, actor.workspaceId), loadAudit(db, actor.workspaceId), loadPortfolioTrend(db, actor.workspaceId)]);
+  const view = portfolio.merchants.find((v) => v.m.id === input.merchantId);
+  if (!view) return fail("not_found");
+  const today = todayUtc();
+  const plan = planFor(view, today, decisions, log, trends?.find((x) => x.merchant_id === view.m.id));
+  const entry = reviewEntry(view, input.nextOn, today, plan.triggers);
+  if (!entry) return fail("invalid");
+  await audit(actor, { ...entry, reason: input.note.trim() });
+  return ok({ next: input.nextOn });
 }
 
 export interface GroupResult {

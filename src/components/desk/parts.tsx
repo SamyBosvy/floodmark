@@ -249,7 +249,12 @@ export function useAuditChange() {
       else if (k === "evidence" || k === "cited") {
         if (list(v)) out.push(`${t("audit.evidence")}: ${list(v)}`);
       } else if (k === "role") out.push(change(old ? td(`roles.${String(old)}`) : null, td(`roles.${String(v)}`)));
-      else if (k === "dated_on") out.push(f.date(String(v)));
+      else if (k === "next_review") out.push(`${t("reviews.next")}: ${f.date(String(v))}`);
+      else if (k === "uncovered" && typeof v === "number") out.push(`${t("term.uncovered")}: ${f.eur(v)}`);
+      else if (k === "band") out.push(td(`band.${String(v)}`));
+      else if (k === "triggers") {
+        if (Array.isArray(v) && v.length) out.push(v.map((x) => td(`reviews.kind.${String(x)}`)).join(", "));
+      } else if (k === "dated_on") out.push(f.date(String(v)));
       else out.push(`${k.replaceAll("_", " ")}: ${change(old === undefined || isFields(old) ? null : value(old), isFields(v) || Array.isArray(v) ? JSON.stringify(v) : value(v))}`);
     }
     return out;

@@ -18,7 +18,7 @@ function line(values: number[], max: number): string {
  * One measure over time. Pointing at the chart, dragging on it or using the arrow keys reads any week;
  * otherwise the figure shown is today's.
  */
-export function TrendChart({ title, points, format, note }: { title: string; points: Reading[]; format: (v: number) => string; note?: string | undefined }) {
+export function TrendChart({ title, points, format, note, top }: { title: string; points: Reading[]; format: (v: number) => string; note?: string | undefined; /** The value at the top of the chart, to draw two charts on one scale. */ top?: number }) {
   const { t } = useI18n();
   const f = useFmt();
   const [at, setAt] = useState<number | null>(null);
@@ -27,7 +27,8 @@ export function TrendChart({ title, points, format, note }: { title: string; poi
   const i = Math.min(at ?? last, last);
   const now = points[i] as Reading;
   const first = points[0] as Reading;
-  const max = Math.max(...points.map((p) => p.value));
+  const highest = Math.max(...points.map((p) => p.value));
+  const max = Math.max(top ?? 0, highest);
   const path = line(points.map((p) => p.value), max);
   const when = i === last ? t("common.today") : f.date(now.date);
   return (
@@ -64,7 +65,7 @@ export function TrendChart({ title, points, format, note }: { title: string; poi
       </div>
       <p className="num mt-1.5 flex justify-between gap-2 text-xs text-muted-foreground">
         <span>{f.date(first.date)}</span>
-        <span>{t("trend.highest", { value: format(max) })}</span>
+        <span>{t("trend.highest", { value: format(highest) })}</span>
       </p>
       {note ? <p className="mt-1 text-xs text-muted-foreground">{note}</p> : null}
     </figure>

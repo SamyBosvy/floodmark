@@ -108,6 +108,11 @@ export const approveLossesFn = createServerFn({ method: "POST" })
   .inputValidator((d) => group.parse(d))
   .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).approveLosses(context.supabase, a, data.ids, data.reason)));
 
+export const recordReviewFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ merchantId: uuid, note: z.string().trim().min(10).max(2000), nextOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).recordReview(context.supabase, a, data)));
+
 export const addEvidenceFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ disputeId: uuid, type: z.string().min(2).max(40).regex(/^[a-z_]+$/), datedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), text: z.string().min(3).max(400) }).parse(d))

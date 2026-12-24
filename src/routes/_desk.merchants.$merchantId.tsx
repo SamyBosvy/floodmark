@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { BandBadge, BandTag, Empty, ExposureBar, FormulaTip, PageLoading, Panel, Tag, useTerm } from "@/components/desk/bits";
+import { useTriggerText } from "@/components/desk/ReviewText";
 import { AuditTimeline } from "@/components/desk/AuditTimeline";
 import { BlockList, DecisionStatusTag, DraftCard, useProposalText } from "@/components/desk/parts";
 import { TrendChart } from "@/components/desk/TrendChart";
@@ -19,6 +20,7 @@ import { en } from "@/i18n/en";
 import type { MerchantView, Portfolio } from "@/lib/desk/portfolio";
 import { auditQuery, dailyQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
+import { useReviews } from "@/lib/desk/reviews";
 import { useMerchantTrend } from "@/lib/desk/trends";
 import { addDays, diffDays } from "@/lib/format";
 import { BANDS, BAND_RANGES, buildCheckpoints, levelCondition, releaseSchedule, smallestChangeToLowerBand, sortedFactors, trendRatio, type Band, type Block, type Explained } from "@/lib/risk";
@@ -112,6 +114,7 @@ function MerchantPage() {
             </Fact>
           </dl>
         </div>
+        <NextReview v={v} p={p} />
         {highRiskGoodCustomer ? (
           <p role="note" className="mt-3 border border-watch bg-watch-soft px-4 py-2 text-sm font-medium">
             {t("merchant.goodCustomerHighRisk")}
@@ -155,6 +158,24 @@ function MerchantPage() {
         </TabsContent>
       </Tabs>
     </>
+  );
+}
+
+/** When this merchant is next looked at, with the way to do it. */
+function NextReview({ v, p }: { v: MerchantView; p: Portfolio }) {
+  const { t } = useI18n();
+  const f = useFmt();
+  const text = useTriggerText();
+  const r = useReviews(p)?.find((x) => x.v.m.id === v.m.id);
+  if (!r) return null;
+  const why = r.triggers.length ? r.triggers.map(text).join(" ") : r.state === "overdue" ? t("reviews.overdue", { when: f.rel(r.due, p.today) }) : t("reviews.every", { days: f.days(r.every) });
+  return (
+    <p className={cn("mt-3 border px-4 py-2 text-sm", r.state === "planned" ? "bg-card" : "border-act bg-act-soft")}>
+      <span className="font-medium">{r.state === "planned" ? `${t("reviews.next")}: ${f.date(r.due)}` : t("reviews.needed")}</span> · {why}{" "}
+      <Link to="/reviews" search={{ m: v.m.id }} className="font-medium underline underline-offset-4">
+        {t("reviews.open")}
+      </Link>
+    </p>
   );
 }
 

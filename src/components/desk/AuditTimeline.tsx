@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Ban, BadgeCheck, CalendarCheck, Check, ClipboardCheck, Download, FilePlus, Gavel, KeyRound, ListTodo, Paperclip, Pencil, Send, SlidersHorizontal, Sparkles, StickyNote, Undo2, X, type LucideIcon } from "lucide-react";
+import { Ban, BadgeCheck, CalendarCheck, Check, ClipboardCheck, Download, FilePlus, Gavel, Landmark, KeyRound, ListTodo, Paperclip, Pencil, Send, SlidersHorizontal, Sparkles, StickyNote, Undo2, X, type LucideIcon } from "lucide-react";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import type { AuditRow } from "@/lib/desk/types";
@@ -35,6 +35,8 @@ const LOOK: Record<string, [LucideIcon, Level | "neutral"]> = {
   "dispute.sent": [Send, "safe"],
   "dispute.step": [Gavel, "neutral"],
   "dispute.evidence_added": [Paperclip, "neutral"],
+  "credit.submitted": [Landmark, "neutral"],
+  "credit.decided": [Gavel, "neutral"],
   "quality.scored": [ClipboardCheck, "neutral"],
   "quality.agreed": [BadgeCheck, "safe"],
   "access.revoked": [KeyRound, "act"],
@@ -79,6 +81,7 @@ export function AuditTimeline({ rows, merchantName, decisionId }: Props) {
     if (r.entity === "ai_draft") return typeof after["kind"] === "string" ? td(`audit.draft.${after["kind"]}`) : t("audit.draft.any");
     if (r.entity === "note") return t("audit.aNote");
     if (r.entity === "task") return <span className="font-medium">“{r.entity_id}”</span>;
+    if (r.entity === "credit") return t("audit.aCredit");
     if (r.entity === "merchant") return t("audit.aReview");
     const ref = r.entity_id ?? "";
     const id = r.entity === "decision" || r.entity === "score" ? decisionId?.(ref) : undefined;

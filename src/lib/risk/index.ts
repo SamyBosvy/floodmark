@@ -18,3 +18,4 @@ export * from "./scheme";
 export * from "./ce3";
 export * from "./prevention";
 export * from "./quality";
+export * from "./credit";

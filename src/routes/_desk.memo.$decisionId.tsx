@@ -1,12 +1,9 @@
-import type { ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Printer } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Empty, ExposureBar, Logo, Panel } from "@/components/desk/bits";
+import { Empty, ExposureBar, Panel } from "@/components/desk/bits";
+import { Paper, PaperSection } from "@/components/desk/Paper";
 import { decisionAgeDays, useProposalText } from "@/components/desk/parts";
 import { useFmt } from "@/hooks/use-fmt";
-import { usePrintAs } from "@/hooks/use-print-as";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { memoFigures } from "@/lib/desk/memo";
@@ -18,15 +15,6 @@ export const Route = createFileRoute("/_desk/memo/$decisionId")({
   loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, decisionsQuery, evidenceQuery, draftsQuery]),
   component: MemoPage,
 });
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-5 break-inside-avoid print:mt-4">
-      <h2 className="border-b pb-1 text-xs font-semibold uppercase tracking-wide">{title}</h2>
-      <div className="mt-2">{children}</div>
-    </section>
-  );
-}
 
 /** One decision on one A4 page: what, why, on which evidence, with what effect, and who proposed and reviewed it. */
 function MemoPage() {
@@ -41,7 +29,6 @@ function MemoPage() {
   const { data: drafts } = useSuspenseQuery(draftsQuery(desk.workspaceId));
   const d = decisions.find((x) => x.id === decisionId);
   const v = p.merchants.find((x) => x.m.id === d?.merchant_id);
-  usePrintAs(`Floodmark ${d?.ref ?? ""} ${v?.m.name ?? ""}`.trim());
   if (!d) {
     return (
       <Panel>
@@ -66,33 +53,21 @@ function MemoPage() {
   const max = e ? Math.max(e.before.ead, e.after.ead) : 0;
 
   return (
-    <>
-      <div className="mx-auto mb-4 flex max-w-[190mm] flex-wrap items-center justify-between gap-3 print:hidden">
+    <Paper
+      file={`Floodmark ${d.ref} ${v?.m.name ?? ""}`.trim()}
+      title={t("memo.title")}
+      back={
         <Link to="/decisions" search={{ id: d.id, tab: "all" }} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:underline">
           ← {t("decisions.detail", { ref: d.ref })}
         </Link>
-        <Button type="button" className="tap gap-2" onClick={() => window.print()}>
-          <Printer className="size-4" aria-hidden="true" />
-          {t("memo.save")}
-        </Button>
-      </div>
-      <p className="mx-auto mb-4 max-w-[190mm] text-xs text-muted-foreground print:hidden">{t("memo.saveHint")}</p>
-
-      <article className="paper mx-auto max-w-[190mm] border bg-card p-5 text-sm text-foreground sm:p-8 print:max-w-none print:border-0 print:p-0 print:text-[10.5pt]">
-        <header className="flex items-start justify-between gap-4 border-b-2 border-foreground pb-3">
-          <div className="flex items-center gap-2">
-            <Logo />
-            <div>
-              <p className="text-xs text-muted-foreground">{t("app.company")}</p>
-              <h1 className="text-lg font-semibold leading-tight">{t("memo.title")}</h1>
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="num font-medium">{d.ref}</p>
-            <p className="font-semibold">{t(`decisionStatus.${d.status}`)}</p>
-          </div>
-        </header>
-
+      }
+      corner={
+        <>
+          <p className="num font-medium">{d.ref}</p>
+          <p className="font-semibold">{t(`decisionStatus.${d.status}`)}</p>
+        </>
+      }
+    >
         <div className="mt-4">
           <p className="text-xl font-semibold leading-snug">{text(d.proposal)}</p>
           {v ? (
@@ -102,11 +77,11 @@ function MemoPage() {
           ) : null}
         </div>
 
-        <Section title={t("memo.why")}>
+        <PaperSection title={t("memo.why")}>
           <p>{d.reason ?? t("decisions.noReason")}</p>
-        </Section>
+        </PaperSection>
 
-        <Section title={t("memo.effect")}>
+        <PaperSection title={t("memo.effect")}>
           {figures && e ? (
             <>
               <table className="w-full text-left">
@@ -142,9 +117,9 @@ function MemoPage() {
           ) : (
             <p className="text-muted-foreground">{t(closed ? "memo.noFigures" : "memo.noEffect")}</p>
           )}
-        </Section>
+        </PaperSection>
 
-        <Section title={t("decisions.evidence")}>
+        <PaperSection title={t("decisions.evidence")}>
           {d.evidence_ids.length === 0 ? (
             <p>{t("common.none")}</p>
           ) : (
@@ -164,7 +139,7 @@ function MemoPage() {
             </ul>
           )}
           {draft ? <p className="mt-2 text-xs text-muted-foreground">{t(draft.status === "accepted" || draft.status === "edited" ? "memo.aiChecked" : "memo.aiUnchecked")}</p> : null}
-        </Section>
+        </PaperSection>
 
         <div className="mt-6 grid break-inside-avoid gap-4 sm:grid-cols-2 print:grid-cols-2">
           <div className="border-t-2 border-foreground pt-2">
@@ -191,7 +166,6 @@ function MemoPage() {
         <footer className="mt-6 border-t pt-2 text-xs text-muted-foreground">
           {t("decisions.snapshot", { date: f.date(d.snapshot_date), age: f.days(age) })} · {t("memo.printed", { date: f.date(p.today) })}. {t("app.simulator")}
         </footer>
-      </article>
-    </>
+    </Paper>
   );
 }

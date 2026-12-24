@@ -41,6 +41,9 @@ use the editor.
 - Privileged actions live in server-only helpers called by validated server functions; financial decision reviews and access changes commit atomically with their audit entry.
 - Visible interface text belongs in `src/i18n/en.ts` and `fr.ts`; proper names and stored evidence are data, not interface copy.
 - Design for laptop and desktop first (1366 to 1920 px wide). Narrower windows must stay usable, but they never decide the layout.
+- Credit reviews have no table: `credit.submitted` and `credit.decided` are audit entries, read by `src/lib/desk/credit-log.ts`. The desk's figures, the result and the standard terms are worked out on the server, never taken from the caller. The log cannot be emptied and a sole trader's accounts are personal data, so real accounts would need a table with a deletion date first.
+- The ratio lines, limits and validity in `src/lib/risk/credit.ts` are Northwind assumptions; the supervisors cited on the page set none.
+- An approved credit review does not change a reserve. It links to the calculator, where the usual two people decide.
 - Quality checks have no table: `quality.scored` and `quality.agreed` are audit entries, read by `src/lib/desk/quality-log.ts`. Keep a reviewer's marks and note out of every screen, the audit log included, until the second reviewer is done. The hiding is on screen only: the rows themselves are readable by the workspace.
 - The quality sample is drawn from the month and the reference (`drawSample`), so it can be repeated. Never use `Math.random` there.
 - Notes and tasks have no table either: `note.added`, `task.added`, `task.changed` and `task.done` are append-only audit entries, and `src/lib/desk/task-log.ts` derives what a task looks like now. Server and demo build the entries with the same functions there.

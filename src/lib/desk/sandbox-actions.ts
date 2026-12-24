@@ -4,6 +4,7 @@ import { addDays, todayUtc } from "@/lib/format";
 import { MAX_BULK_LOSSES, SOURCE_FIELDS, analyseDraft, ce3Text, checkCe3, checkDecision, checkEvidence, scoreOf, type Block, type Ce3Input, type Flag, type Marks, type StepEvent } from "@/lib/risk";
 import type { SaveDecisionInput } from "./decisions.server";
 import { approvedReserve, figuresOf, reviewEntry } from "./effects";
+import { creditReviews, decideEntry, submitEntry, type DecideCreditInput, type SubmitCreditInput } from "./credit-log";
 import { endsWith, stateOf, stepEntry, stepsByDispute } from "./dispute-steps";
 import { draftSources } from "./figures";
 import { auditQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, portfolioTrendQuery, settingChangesQuery } from "./queries";
@@ -314,6 +315,27 @@ async function recordStep(c: DemoContext, input: { disputeId: string; step: Step
   return ok({ ref: d.ref });
 }
 
+async function submitCredit(c: DemoContext, input: SubmitCreditInput): Promise<Result<{ id: string }>> {
+  if (!permissions(c.desk).propose) return fail("forbidden");
+  const p = (await read(c)).portfolio;
+  const v = p.merchants.find((x) => x.m.id === input.merchantId);
+  if (!v) return fail("not_found");
+  const id = crypto.randomUUID();
+  const entry = submitEntry(id, v, creditReviews(await c.qc.ensureQueryData(auditQuery(c.desk.workspaceId))).find((r) => r.merchantId === v.m.id), input, p.today, p.thresholds);
+  if ("refused" in entry) return fail(entry.refused);
+  log(c, entry);
+  return ok({ id });
+}
+async function decideCredit(c: DemoContext, input: DecideCreditInput): Promise<Result<{ id: string }>> {
+  const r = creditReviews(await c.qc.ensureQueryData(auditQuery(c.desk.workspaceId))).find((x) => x.id === input.reviewId);
+  const v = (await read(c)).portfolio.merchants.find((x) => x.m.id === r?.merchantId);
+  if (!r || !v) return fail("not_found");
+  const entry = decideEntry({ id: me(c), mayDecide: permissions(c.desk).review }, v, r, input);
+  if ("refused" in entry) return fail(entry.refused);
+  log(c, entry);
+  return ok({ id: r.id });
+}
+
 async function scoreCase(c: DemoContext, input: QualityInput): Promise<Result<{ ref: string }>> {
   return quality(c, "score", input);
 }
@@ -414,4 +436,4 @@ async function resolveDraft(c: DemoContext, input: { id: string; action: "accept
   return ok(null);
 }
 
-export const DEMO_ACTIONS = { recordReview, addPurchaseHistory, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, scoreCase, agreeCase, proposeSetting, reviewSetting, generateDraft, resolveDraft };
+export const DEMO_ACTIONS = { recordReview, addPurchaseHistory, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, scoreCase, agreeCase, submitCredit, decideCredit, proposeSetting, reviewSetting, generateDraft, resolveDraft };

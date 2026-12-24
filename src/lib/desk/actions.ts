@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import type { TKey } from "@/i18n";
-import { agreeCaseFn, scoreCaseFn, acceptLossesFn, addEvidenceFn, addNoteFn, addPurchaseHistoryFn, addTaskFn, approveLossesFn, changeTaskFn, finishTaskFn, generateDraftFn, markDisputeSentFn, proposeSettingFn, recordReviewFn, recordStepFn, resolveDraftFn, reviewDecisionFn, reviewSettingFn, saveDecisionFn, submitDecisionFn } from "./desk.functions";
+import { decideCreditFn, submitCreditFn, agreeCaseFn, scoreCaseFn, acceptLossesFn, addEvidenceFn, addNoteFn, addPurchaseHistoryFn, addTaskFn, approveLossesFn, changeTaskFn, finishTaskFn, generateDraftFn, markDisputeSentFn, proposeSettingFn, recordReviewFn, recordStepFn, resolveDraftFn, reviewDecisionFn, reviewSettingFn, saveDecisionFn, submitDecisionFn } from "./desk.functions";
 import type { Result } from "./result";
 import { DEMO_ACTIONS } from "./sandbox-actions";
 import { useDesk } from "./session";
@@ -22,6 +22,8 @@ const LIVE = {
   addPurchaseHistory: addPurchaseHistoryFn,
   markSent: markDisputeSentFn,
   recordStep: recordStepFn,
+  submitCredit: submitCreditFn,
+  decideCredit: decideCreditFn,
   scoreCase: scoreCaseFn,
   agreeCase: agreeCaseFn,
   proposeSetting: proposeSettingFn,

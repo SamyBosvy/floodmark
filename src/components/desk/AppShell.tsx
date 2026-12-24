@@ -1,7 +1,7 @@
 import { Suspense, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, Activity, CalendarCheck, ClipboardCheck, Database, Gauge, Info, KeyRound, ListChecks, ListTodo, LogOut, Menu, ScrollText, Settings, Store, TableProperties, Waves } from "lucide-react";
+import { BadgeCheck, Landmark, Activity, CalendarCheck, ClipboardCheck, Database, Gauge, Info, KeyRound, ListChecks, ListTodo, LogOut, Menu, ScrollText, Settings, Store, TableProperties, Waves } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n, type TKey } from "@/i18n";
@@ -18,7 +18,7 @@ import { LanguageSwitch, ThemeToggle } from "./Prefs";
 import { Tour } from "./Tour";
 import { setTourStep } from "./tour-state";
 
-type NavTo = "/exposure" | "/merchants" | "/disputes" | "/decisions" | "/drill" | "/tasks" | "/reviews" | "/monitor" | "/quality" | "/score" | "/sql" | "/audit" | "/settings" | "/about" | "/access";
+type NavTo = "/exposure" | "/merchants" | "/disputes" | "/decisions" | "/drill" | "/tasks" | "/reviews" | "/monitor" | "/credit" | "/quality" | "/score" | "/sql" | "/audit" | "/settings" | "/about" | "/access";
 interface NavItem {
   to: NavTo;
   label: TKey;
@@ -34,6 +34,7 @@ const MAIN: NavItem[] = [
 const MORE: NavItem[] = [
   { to: "/tasks", label: "nav.tasks", icon: ListTodo },
   { to: "/reviews", label: "nav.reviews", icon: CalendarCheck },
+  { to: "/credit", label: "nav.credit", icon: Landmark },
   { to: "/monitor", label: "nav.monitor", icon: Activity },
   { to: "/quality", label: "nav.quality", icon: BadgeCheck },
   { to: "/score", label: "nav.score", icon: TableProperties },

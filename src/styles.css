@@ -208,6 +208,10 @@
   .paper {
     background: white;
   }
+  /* A message that is still on screen must not land on the page. */
+  [data-sonner-toaster] {
+    display: none !important;
+  }
   .paper {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;

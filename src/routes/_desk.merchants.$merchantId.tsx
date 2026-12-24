@@ -82,6 +82,13 @@ function MerchantPage() {
                 {t("merchant.runDrill")}
               </Link>
             </Button>
+            {v.m.status === "active" ? (
+              <Button asChild variant="outline" className="tap">
+                <Link to="/credit" search={{ m: v.m.id }}>
+                  {t("credit.one")}
+                </Link>
+              </Button>
+            ) : null}
             {can.propose && v.m.status === "active" ? (
               <Button asChild className="tap">
                 <Link to="/propose" search={{ merchant: v.m.id }}>

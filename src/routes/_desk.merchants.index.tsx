@@ -4,11 +4,13 @@ import { z } from "zod";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BandTag, Empty, PageHeader, Tag } from "@/components/desk/bits";
+import { Spark } from "@/components/desk/TrendChart";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { useDesk } from "@/lib/desk/session";
+import { usePortfolioTrends } from "@/lib/desk/trends";
 import { BANDS } from "@/lib/risk";
 
 export const Route = createFileRoute("/_desk/merchants/")({
@@ -27,6 +29,7 @@ function MerchantsPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: p } = useSuspenseQuery(portfolioQuery(desk.workspaceId));
+  const trends = usePortfolioTrends(p);
   const q = (search.q ?? "").trim().toLowerCase();
   const status = search.status ?? "active";
   const rows = p.merchants
@@ -95,6 +98,7 @@ function MerchantsPage() {
               <th className="hidden px-3 py-2 font-medium xl:table-cell">{t("merchants.col.country")}</th>
               <th className="px-3 py-2 font-medium">{t("merchants.col.band")}</th>
               <th className="hidden px-3 py-2 text-right font-medium md:table-cell">{t("merchants.col.exposure")}</th>
+              {trends ? <th className="hidden px-3 py-2 font-medium lg:table-cell">{t("trend.column")}</th> : null}
               <th className="hidden px-3 py-2 text-right font-medium md:table-cell">{t("merchants.col.reserve")}</th>
               <th className="px-3 py-2 text-right font-medium">{t("merchants.col.uncovered")}</th>
               <th className="hidden px-3 py-2 text-right font-medium lg:table-cell">{t("merchants.col.loss")}</th>
@@ -122,6 +126,7 @@ function MerchantsPage() {
                   {v.m.status !== "active" ? <Tag className="ml-1">{td(`merchantStatus.${v.m.status}`)}</Tag> : null}
                 </td>
                 <td className="num hidden px-3 py-2 text-right md:table-cell">{f.eur(v.exposure.ead)}</td>
+                {trends ? <td className="hidden px-3 py-2 lg:table-cell">{trends.has(v.m.id) ? <Spark values={(trends.get(v.m.id) ?? []).map((x) => x.exposure)} /> : null}</td> : null}
                 <td className="num hidden px-3 py-2 text-right md:table-cell">{f.eur(v.exposure.reserveHeld)}</td>
                 <td className="num px-3 py-2 text-right font-medium">{f.eur(v.exposure.uncovered)}</td>
                 <td className="num hidden px-3 py-2 text-right lg:table-cell">{f.eur(v.exposure.expectedLoss)}</td>

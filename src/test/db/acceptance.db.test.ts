@@ -5,7 +5,7 @@
  * the way someone calling the database directly would. Skipped when no local Postgres can start.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const MIGRATIONS = "drizzle/migrations";
@@ -68,6 +68,35 @@ describe.skipIf(!psql)("database acceptance tests (local Postgres, real migratio
 
   afterAll(() => {
     spawnSync("bash", ["-c", "nix shell nixpkgs#postgresql_16 -c pg_ctl -D /tmp/floodmark-pg-test/data stop -m immediate"], { stdio: "ignore" });
+  });
+
+  describe("Weekly totals for the trend charts", () => {
+    beforeAll(() => {
+      expect(sql(readFileSync("db/portfolio-trend.sql", "utf8")).ok).toBe(true);
+      expect(sql(readFileSync("db/portfolio-trend.sql", "utf8")).ok).toBe(true); // safe to run twice
+      const add = (ws: string, m: string) => `insert into daily_totals (workspace_id, merchant_id, day, channel, payment_count, sales_eur, refunds_eur, failed_payments, share_delivered_later, avg_days_to_delivery, loaded_at)
+        select '${ws}', '${m}', current_date - n, c, 5 + n % 7, 100 + n, n % 9, 0, 0.5, 10 + n % 20, now() from generate_series(1, 330) n, unnest(array['online','card_reader']) c`;
+      expect(sql(add(DEMO, M_DEMO)).ok).toBe(true);
+      expect(sql(add(LIVE, M_LIVE)).ok).toBe(true);
+    });
+    afterAll(() => void sql(`delete from daily_totals`));
+    const trend = (ws: string, pick: string) => `select ${pick} from portfolio_trend('${ws}')`;
+    it("the last point is what merchant_metrics counts today", () => {
+      const now = sql(`select online_sales_30 || ' ' || online_count_30 || ' ' || sales_30 || ' ' || refunds_30 || ' ' || round(online_sales_30 * share_later * days_to_delivery) from merchant_metrics('${DEMO}')`, { role: "anon" });
+      const last = sql(trend(DEMO, "online_sales_30[40] || ' ' || online_count_30[40] || ' ' || sales_30[40] || ' ' || refunds_30[40] || ' ' || round(late_days_30[40])"), { role: "anon" });
+      const n = (x: string) => x.split(" ").map(Number);
+      expect(last.err).toBe("");
+      n(last.out).forEach((x, i) => expect(Math.abs(x - (n(now.out)[i] ?? NaN))).toBeLessThanOrEqual(1)); // whole-euro rounding
+      expect(n(last.out)[0]).toBeGreaterThan(0);
+    });
+    it("each earlier point covers the 30 days before its own date", () => {
+      expect(Number(one(trend(DEMO, "sales_30[39]")))).toBe(Number(one(`select sum(sales_eur) from daily_totals where merchant_id = '${M_DEMO}' and day >= current_date - 37 and day < current_date - 7`)));
+      expect(one(trend(DEMO, "cardinality(sales_30)"))).toBe("40");
+    });
+    it("a visitor without an account gets the demo and nothing of the private workspace", () => {
+      expect(sql(trend(DEMO, "count(*)"), { role: "anon" }).out).toBe("1");
+      expect(sql(trend(LIVE, "count(*)"), { role: "anon" }).out).toBe("0");
+    });
   });
 
   describe("Acceptance 3: a user cannot approve their own proposal, even by calling the database directly", () => {

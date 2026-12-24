@@ -4,9 +4,9 @@ import { act, render } from "@testing-library/react";
 
 import { I18nProvider } from "@/i18n";
 import { buildPortfolio, type PortfolioRaw } from "@/lib/desk/portfolio";
-import { auditQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, settingChangesQuery } from "@/lib/desk/queries";
+import { auditQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, portfolioTrendQuery, settingChangesQuery } from "@/lib/desk/queries";
 import { DeskProvider, demoDesk } from "@/lib/desk/session";
-import type { AiDraftRow, DecisionRow, EvidenceRow, SettingChangeRow } from "@/lib/desk/types";
+import type { AiDraftRow, DecisionRow, EvidenceRow, SettingChangeRow, TrendRow } from "@/lib/desk/types";
 import "@/routeTree.gen";
 
 const desk = demoDesk("risk_analyst");
@@ -29,7 +29,7 @@ export function portfolio() {
 }
 
 /** Opens one desk screen as a demo visitor, with fixed data and no network. */
-export function openScreen(route: AnyRoute, path: string, data: { decisions?: DecisionRow[]; evidence?: EvidenceRow[]; drafts?: AiDraftRow[]; changes?: SettingChangeRow[] } = {}, search: Record<string, unknown> = {}, role: Parameters<typeof demoDesk>[0] = "risk_analyst", pattern = path) {
+export function openScreen(route: AnyRoute, path: string, data: { decisions?: DecisionRow[]; evidence?: EvidenceRow[]; trend?: TrendRow[]; drafts?: AiDraftRow[]; changes?: SettingChangeRow[] } = {}, search: Record<string, unknown> = {}, role: Parameters<typeof demoDesk>[0] = "risk_analyst", pattern = path) {
   const qc = new QueryClient();
   const ws = desk.workspaceId;
   qc.setQueryData(portfolioQuery(ws).queryKey, portfolio());
@@ -37,6 +37,7 @@ export function openScreen(route: AnyRoute, path: string, data: { decisions?: De
   qc.setQueryData(draftsQuery(ws).queryKey, data.drafts ?? []);
   qc.setQueryData(settingChangesQuery(ws).queryKey, data.changes ?? []);
   qc.setQueryData(disputesQuery(ws).queryKey, []);
+  qc.setQueryData(portfolioTrendQuery(ws).queryKey, data.trend ?? null);
   qc.setQueryData(evidenceQuery(ws).queryKey, data.evidence ?? []);
   qc.setQueryData(auditQuery(ws).queryKey, []);
 

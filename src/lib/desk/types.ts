@@ -118,6 +118,16 @@ export interface DailyRow {
   avg_days_to_delivery: number;
   loaded_at: string;
 }
+/** Weekly totals of one merchant, oldest first, from portfolio_trend. */
+export interface TrendRow {
+  merchant_id: string;
+  sales_30: number[];
+  online_sales_30: number[];
+  online_count_30: number[];
+  late_sales_30: number[];
+  late_days_30: number[];
+  refunds_30: number[];
+}
 export interface DisputeRow {
   id: string;
   merchant_id: string;

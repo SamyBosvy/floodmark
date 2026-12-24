@@ -1,13 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { BandTag, Empty, ExposureBar, FormulaTip, PageHeader, Panel, Stat } from "@/components/desk/bits";
+import { TrendChart } from "@/components/desk/TrendChart";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { decisionsQuery, disputesQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk } from "@/lib/desk/session";
+import { usePortfolioTrends } from "@/lib/desk/trends";
 import { diffDays } from "@/lib/format";
-import { snapshotAgeDays } from "@/lib/risk";
+import { snapshotAgeDays, sumTrends, trendRatio } from "@/lib/risk";
 
 export const Route = createFileRoute("/_desk/exposure")({
   head: () => ({ meta: [{ title: `${en.exposure.title} · ${en.app.name}` }, { name: "description", content: en.exposure.lead }] }),
@@ -29,6 +31,8 @@ function ExposurePage() {
   const { data: p } = useSuspenseQuery(portfolioQuery(desk.workspaceId));
   const { data: disputes } = useSuspenseQuery(disputesQuery(desk.workspaceId));
   const { data: decisions } = useSuspenseQuery(decisionsQuery(desk.workspaceId));
+  const trends = usePortfolioTrends(p);
+  const total = trends ? sumTrends([...trends.values()]) : null;
   const byId = new Map(p.merchants.map((v) => [v.m.id, v]));
   const top = [...p.active].sort((a, b) => b.exposure.uncovered - a.exposure.uncovered).slice(0, 10);
   const max = Math.max(1, ...top.map((v) => v.exposure.ead));
@@ -200,6 +204,15 @@ function ExposurePage() {
           )}
         </Panel>
       </div>
+      {total ? (
+        <Panel className="mt-6" title={t("trend.title")} hint={`${t("trend.portfolioHint")} ${t("trend.hint")}`}>
+          <div className="grid divide-y @2xl:grid-cols-3 @2xl:divide-x @2xl:divide-y-0">
+            <TrendChart title={t("term.ead")} points={total.map((x) => ({ date: x.date, value: x.exposure }))} format={f.eur} />
+            <TrendChart title={t("trend.sales")} points={total.map((x) => ({ date: x.date, value: x.sales }))} format={f.eur} />
+            <TrendChart title={t("trend.ratio")} points={total.map((x) => ({ date: x.date, value: trendRatio(x) }))} format={(x) => f.pct(x, 2)} />
+          </div>
+        </Panel>
+      ) : null}
     </>
   );
 }

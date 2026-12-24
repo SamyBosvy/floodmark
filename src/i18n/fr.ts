@@ -633,6 +633,15 @@ export const fr: Dictionary = {
     notReviewed: "Pas encore revu",
     printed: "Note du {date}",
   },
+  trend: {
+    title: "Neuf derniers mois",
+    hint: "Un point par semaine. Pointez un graphique, ou glissez dessus, pour lire une date. Le taux de succès et le solde négatif n'ont pas d'historique : ceux d'aujourd'hui servent partout.",
+    portfolioHint: "Les marchands actifs aujourd'hui, ensemble.",
+    sales: "Ventes, 30 jours",
+    ratio: "Litiges ÷ paiements en ligne, 30 jours",
+    highest: "Maximum {value}",
+    column: "Neuf mois",
+  },
   drill: {
     group: {
       tabOne: "Un marchand",

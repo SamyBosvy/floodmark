@@ -631,6 +631,15 @@ export const en = {
     notReviewed: "Not reviewed yet",
     printed: "Memo of {date}",
   },
+  trend: {
+    title: "Last nine months",
+    hint: "One point a week. Point at a chart, or drag along it, to read a date. Win rate and negative balance have no history, so today's are used throughout.",
+    portfolioHint: "Today's active merchants together.",
+    sales: "Sales, 30 days",
+    ratio: "Disputes ÷ online payments, 30 days",
+    highest: "Highest {value}",
+    column: "Nine months",
+  },
   drill: {
     group: {
       tabOne: "One merchant",

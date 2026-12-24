@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { BandTag, Empty, ExposureBar, FormulaTip, PageLoading, Panel, Tag, useTerm } from "@/components/desk/bits";
 import { AuditList, BlockList, DecisionStatusTag, DraftCard, useProposalText } from "@/components/desk/parts";
+import { TrendChart } from "@/components/desk/TrendChart";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n, type TKey } from "@/i18n";
 import { en } from "@/i18n/en";
@@ -18,8 +19,9 @@ import { generateDraftFn, saveDecisionFn, submitDecisionFn } from "@/lib/desk/de
 import type { MerchantView, Portfolio } from "@/lib/desk/portfolio";
 import { auditQuery, dailyQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
+import { useMerchantTrend } from "@/lib/desk/trends";
 import { addDays } from "@/lib/format";
-import { BANDS, BAND_RANGES, levelCondition, smallestChangeToLowerBand, sortedFactors, type Band, type Block, type Explained } from "@/lib/risk";
+import { BANDS, BAND_RANGES, levelCondition, smallestChangeToLowerBand, sortedFactors, trendRatio, type Band, type Block, type Explained } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 
 const TABS = ["exposure", "disputes", "score", "reserve", "decisions", "log"] as const;
@@ -213,7 +215,28 @@ function ExposureTab({ v, p }: { v: MerchantView; p: Portfolio }) {
           {source ? <SourceRows v={v} p={p} source={source} /> : null}
         </SheetContent>
       </Sheet>
+      <MerchantTrends v={v} p={p} />
     </div>
+  );
+}
+
+function MerchantTrends({ v, p }: { v: MerchantView; p: Portfolio }) {
+  const { t } = useI18n();
+  const f = useFmt();
+  const { points, failed } = useMerchantTrend(v, p);
+  if (failed) return null;
+  return (
+    <Panel className="lg:col-span-2" title={t("trend.title")} hint={t("trend.hint")}>
+      {points ? (
+        <div className="grid divide-y @2xl:grid-cols-3 @2xl:divide-x @2xl:divide-y-0">
+          <TrendChart title={t("term.ead")} points={points.map((x) => ({ date: x.date, value: x.exposure }))} format={f.eur} />
+          <TrendChart title={t("trend.sales")} points={points.map((x) => ({ date: x.date, value: x.sales }))} format={f.eur} />
+          <TrendChart title={t("trend.ratio")} points={points.map((x) => ({ date: x.date, value: trendRatio(x) }))} format={(x) => f.pct(x, 2)} />
+        </div>
+      ) : (
+        <div className="h-44 animate-pulse bg-muted" role="status" aria-label={t("common.loading")} />
+      )}
+    </Panel>
   );
 }
 

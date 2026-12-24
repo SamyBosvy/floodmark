@@ -1,7 +1,8 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { addDays, todayUtc } from "@/lib/format";
-import { loadAudit, loadDaily, loadDecisions, loadDisputes, loadDrafts, loadEvidence, loadPortfolio, loadSettingChanges } from "./load";
+import { TREND_WEEKS } from "@/lib/risk";
+import { loadAudit, loadDaily, loadDecisions, loadDisputes, loadDrafts, loadEvidence, loadPortfolio, loadPortfolioTrend, loadSettingChanges } from "./load";
 import type { Db } from "./types";
 
 const db = supabase as unknown as Db;
@@ -34,5 +35,9 @@ export const decisionsQuery = (ws: string) => queryOptions({ queryKey: ["decisio
 export const draftsQuery = (ws: string) => queryOptions({ queryKey: ["drafts", ws], queryFn: timed(() => loadDrafts(db, ws)), staleTime: STALE });
 export const auditQuery = (ws: string) => queryOptions({ queryKey: ["audit", ws], queryFn: timed(() => loadAudit(db, ws)), staleTime: STALE });
 export const settingChangesQuery = (ws: string) => queryOptions({ queryKey: ["setting-changes", ws], queryFn: timed(() => loadSettingChanges(db, ws)), staleTime: STALE });
+/** The trends are extra: a screen shows its figures without waiting for them. */
+export const portfolioTrendQuery = (ws: string) => queryOptions({ queryKey: ["portfolio-trend", ws], queryFn: timed(() => loadPortfolioTrend(db, ws)), staleTime: 10 * STALE });
+export const merchantYearQuery = (merchantId: string, today: string) =>
+  queryOptions({ queryKey: ["merchant-year", merchantId, today], queryFn: timed(() => loadDaily(db, merchantId, addDays(today, -7 * TREND_WEEKS - 30))), staleTime: 10 * STALE });
 export const dailyQuery = (merchantId: string) =>
   queryOptions({ queryKey: ["daily", merchantId], queryFn: () => loadDaily(db, merchantId, addDays(todayUtc(), -90)), staleTime: STALE });

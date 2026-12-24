@@ -14,6 +14,7 @@ import type {
   ScoreRow,
   SettingChangeRow,
   SettingRow,
+  TrendRow,
 } from "./types";
 
 /** Reads every page of a query: the Data API returns at most 1,000 rows per request. */
@@ -84,4 +85,10 @@ export function loadDaily(db: Db, merchantId: string, fromDay: string): Promise<
   return fetchAll<DailyRow>((from, to) =>
     db.from("v_daily_totals").select("*").eq("merchant_id", merchantId).gte("day", fromDay).order("day", { ascending: false }).order("id").range(from, to),
   );
+}
+/** Null when the database does not have the function yet: the trends are then left out. */
+export async function loadPortfolioTrend(db: Db, workspaceId: string): Promise<TrendRow[] | null> {
+  const { data, error } = await db.rpc("portfolio_trend" as "merchant_metrics", { p_ws: workspaceId });
+  if (error?.code === "PGRST202") return null;
+  return unwrap<TrendRow[]>({ data, error });
 }

@@ -65,6 +65,7 @@
   --color-ring-offset-background: var(--background);
   --color-water: var(--water);
   --color-water-soft: var(--water-soft);
+  --color-uncovered: var(--uncovered);
   --color-safe: var(--safe);
   --color-watch: var(--watch);
   --color-act: var(--act);
@@ -115,6 +116,8 @@
   --ring: oklch(0.43 0.07 186.8);
   --water: oklch(0.554 0.079 210.1);
   --water-soft: oklch(0.9 0.035 210);
+  /* Water past the reserve: paler than what is covered, and striped. */
+  --uncovered: oklch(0.86 0.045 40);
   --safe: oklch(0.5 0.106 154.6);
   --watch: oklch(0.492 0.11 66);
   --act: oklch(0.501 0.178 28.7);
@@ -142,6 +145,7 @@
   --ring: oklch(0.753 0.092 184.7);
   --water: oklch(0.709 0.081 211.1);
   --water-soft: oklch(0.34 0.045 211);
+  --uncovered: oklch(0.36 0.07 27);
   --safe: oklch(0.754 0.114 157.1);
   --watch: oklch(0.764 0.13 74.4);
   --act: oklch(0.744 0.127 27);
@@ -188,9 +192,9 @@
   }
 }
 
-/* The uncovered part of a bar: the same water, marked so colour is not the only signal. */
+/* The uncovered part of a bar: its own colour in both themes, and striped so colour is not the only signal. */
 @utility uncovered-fill {
-  background-color: var(--color-water);
+  background-color: var(--color-uncovered);
   background-image: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in oklab, var(--color-act) 70%, transparent) 4px 6px);
 }
 

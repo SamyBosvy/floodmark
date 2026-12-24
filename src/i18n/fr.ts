@@ -601,6 +601,8 @@ export const fr: Dictionary = {
     binFrom: "{v} ou plus",
   },
   drill: {
+    sideExposure: "Argent en risque",
+    sideNorthwind: "Ce que paie Northwind",
     title: "Exercice d'insolvabilité",
     lead: "Choisissez un marchand et un scénario. Voyez jusqu'où la perte dépasse la réserve.",
     merchant: "Marchand",

@@ -599,6 +599,8 @@ export const en = {
     binFrom: "{v} or more",
   },
   drill: {
+    sideExposure: "Money at risk",
+    sideNorthwind: "What Northwind pays",
     title: "Insolvency drill",
     lead: "Pick a merchant and a scenario. See how far the loss reaches past the reserve.",
     merchant: "Merchant",

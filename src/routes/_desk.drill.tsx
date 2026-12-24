@@ -22,6 +22,61 @@ export const Route = createFileRoute("/_desk/drill")({
   component: DrillPage,
 });
 
+const W = 600;
+const H = 300;
+const WALL = { x: 372, width: 14 };
+
+/**
+ * The exposure is the water on the left, the reserve is the wall, and Northwind is the dry side.
+ * Water stands on the right only when it comes over the wall, and only as much as the reserve does not cover.
+ * Both sides use the same scale, so the heights can be compared.
+ */
+function DrillPicture({ exposure, level, reserve, ran }: { exposure: number; level: number; reserve: number; ran: boolean }) {
+  const { t } = useI18n();
+  const f = useFmt();
+  const max = Math.max(exposure, reserve, 1) * 1.18;
+  const y = (value: number) => H - (value / max) * H;
+  const spilled = Math.max(0, level - reserve);
+  const dry = WALL.x + WALL.width;
+  const wallTop = Math.min(H - 4, y(reserve));
+  const levelText = Math.max(17, y(level) - 9);
+  // Under the wall's top when the high-water label is in the way above it.
+  const reserveText = ran && Math.abs(levelText - (wallTop - 9)) < 24 ? Math.min(H - 8, wallTop + 20) : Math.max(17, wallTop - 9);
+  const label = (x: number, at: number, text: string, anchor: "start" | "end", strong = false) => (
+    <text x={x} y={at} textAnchor={anchor} strokeWidth="5" paintOrder="stroke" className={cn("fill-foreground stroke-card font-mono text-[13px]", strong && "font-medium")}>
+      {text}
+    </text>
+  );
+  return (
+    <svg viewBox={`0 0 ${W} ${H + 24}`} className="h-auto w-full" role="img" aria-label={t("drill.chartLabel", { exposure: f.eur(ran ? exposure : 0), reserve: f.eur(reserve), uncovered: f.eur(ran ? Math.max(0, exposure - reserve) : 0) })}>
+      <defs>
+        <pattern id="over" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="8" height="8" className="fill-uncovered" />
+          <rect width="3" height="8" className="fill-act" opacity="0.75" />
+        </pattern>
+      </defs>
+      <rect width={WALL.x} height={H} className="fill-muted" />
+      {/* Held back by the wall, then the part that rises above it. */}
+      <rect y={y(Math.min(level, reserve))} width={WALL.x} height={H - y(Math.min(level, reserve))} className="fill-water" />
+      {spilled > 0 ? (
+        <>
+          <rect data-part="over" y={y(level)} width={WALL.x} height={y(reserve) - y(level)} fill="url(#over)" />
+          <path data-part="spill" d={`M ${WALL.x} ${y(level)} H ${dry} Q ${dry + 26} ${y(level)} ${dry + 30} ${H} H ${dry} V ${wallTop} H ${WALL.x} Z`} fill="url(#over)" />
+          <rect data-part="pool" x={dry} y={y(spilled)} width={W - dry} height={H - y(spilled)} fill="url(#over)" />
+        </>
+      ) : null}
+      <rect data-part="wall" x={WALL.x} y={wallTop} width={WALL.width} height={H - wallTop} className="fill-foreground" />
+      <line x1="0" x2={W} y1={H} y2={H} className="stroke-foreground" strokeWidth="2" />
+      {ran ? <line x1="0" x2={WALL.x} y1={y(level)} y2={y(level)} className="stroke-foreground" strokeWidth="2" /> : null}
+      {label(WALL.x - 8, reserveText, `${t("drill.reserveWall")} ${f.eur(reserve)}`, "end")}
+      {ran ? label(8, levelText, `${t("drill.highWater")} ${f.eur(level)}`, "start", true) : null}
+      {spilled > 0 ? label(W - 8, Math.max(17, y(spilled) - 9), `${t("term.uncovered")} ${f.eur(spilled)}`, "end", true) : null}
+      <text x="4" y={H + 18} className="fill-muted-foreground text-[13px]">{t("drill.sideExposure")}</text>
+      <text x={W - 4} y={H + 18} textAnchor="end" className="fill-muted-foreground text-[13px]">{t("drill.sideNorthwind")}</text>
+    </svg>
+  );
+}
+
 function DrillPage() {
   const desk = useDesk();
   const can = permissions(desk);
@@ -83,10 +138,6 @@ function DrillPage() {
 
   const level = e.ead * (ran ? progress : 0);
   const shownUncovered = Math.max(0, level - e.reserveHeld);
-  const max = Math.max(e.ead, e.reserveHeld, 1) * 1.18;
-  const H = 300;
-  const W = 600;
-  const y = (value: number) => H - (value / max) * H;
   const sliderMax = Math.max(Math.ceil((e.ead * 1.2) / 1000) * 1000, held, 1000);
   const set = (patch: { merchant?: string; scenario?: string }) => navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }), replace: true });
 
@@ -135,40 +186,7 @@ function DrillPage() {
       <section className="mt-5 border bg-card" aria-label={t("drill.title")}>
         <div className="grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="border-b p-4 lg:border-b-0 lg:border-r">
-            <svg viewBox={`0 0 ${W} ${H + 8}`} className="h-auto w-full" role="img" aria-label={t("drill.chartLabel", { exposure: f.eur(ran ? e.ead : 0), reserve: f.eur(e.reserveHeld), uncovered: f.eur(ran ? e.uncovered : 0) })}>
-              <defs>
-                <pattern id="over" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                  <rect width="8" height="8" className="fill-water" />
-                  <rect width="3" height="8" className="fill-act" opacity="0.75" />
-                </pattern>
-              </defs>
-              {/* Gauge */}
-              <rect x="0" y="0" width={W} height={H} className="fill-muted" />
-              {[0.25, 0.5, 0.75, 1].map((k) => (
-                <line key={k} x1="0" x2="14" y1={y((max / 1.18) * k)} y2={y((max / 1.18) * k)} className="stroke-muted-foreground" strokeWidth="1" />
-              ))}
-              {/* Water up to the reserve wall, then the part above it */}
-              <rect x="0" y={y(Math.min(level, e.reserveHeld))} width={W} height={H - y(Math.min(level, e.reserveHeld))} className="fill-water" />
-              {level > e.reserveHeld ? <rect x="0" y={y(level)} width={W} height={y(e.reserveHeld) - y(level)} fill="url(#over)" /> : null}
-              {/* Reserve wall */}
-              <rect x={W * 0.62} y={y(e.reserveHeld)} width="16" height={H - y(e.reserveHeld)} className="fill-foreground" />
-              <line x1="0" x2={W} y1={y(e.reserveHeld)} y2={y(e.reserveHeld)} className="stroke-foreground" strokeWidth="1" strokeDasharray="6 5" />
-              <rect x={W - 232} y={Math.max(2, y(e.reserveHeld) - 22)} width="228" height="19" className="fill-card" />
-              <text x={W - 10} y={Math.max(16, y(e.reserveHeld) - 8)} textAnchor="end" className="fill-foreground font-mono text-[13px]">
-                {t("drill.reserveWall")} {f.eur(e.reserveHeld)}
-              </text>
-              {/* High-water line */}
-              {ran ? (
-                <>
-                  <line x1="0" x2={W} y1={y(level)} y2={y(level)} className="stroke-foreground" strokeWidth="2" />
-                  <rect x="20" y={Math.max(2, y(level) - 22)} width="236" height="19" className="fill-card" />
-                  <text x="26" y={Math.max(16, y(level) - 8)} className="fill-foreground font-mono text-[13px] font-medium">
-                    {t("drill.highWater")} {f.eur(level)}
-                  </text>
-                </>
-              ) : null}
-              <line x1="0" x2={W} y1={H} y2={H} className="stroke-foreground" strokeWidth="2" />
-            </svg>
+            <DrillPicture exposure={e.ead} level={level} reserve={e.reserveHeld} ran={ran} />
             <div className="mt-4 space-y-2">
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="drill-reserve">{t("drill.slider")}</Label>

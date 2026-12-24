@@ -32,7 +32,7 @@ export function PageHeader({ title, lead, actions }: { title: string; lead?: str
 
 export function Panel({ title, hint, actions, children, className }: { title?: string; hint?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("border bg-card", className)}>
+    <section className={cn("@container min-w-0 border bg-card", className)}>
       {title ? (
         <div className="flex flex-col gap-2 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">

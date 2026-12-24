@@ -296,16 +296,16 @@ function ProposeForm() {
                     <th className="px-4 py-2 font-medium" />
                     <th className="px-4 py-2 text-right font-medium">{t("calc.before")}</th>
                     <th className="px-4 py-2 text-right font-medium">{t(effect.buildDays > 0 ? "calc.afterFull" : "calc.after")}</th>
-                    <th className="hidden px-4 py-2 text-right font-medium sm:table-cell">{t("calc.change")}</th>
+                    <th className="hidden px-4 py-2 text-right font-medium @lg:table-cell">{t("calc.change")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {rowsOut.map(([k, a, b]) => (
                     <tr key={k}>
                       <td className="px-4 py-2.5">{t(k)}</td>
-                      <td className="num px-4 py-2.5 text-right text-muted-foreground">{f.eur(a)}</td>
-                      <td className="num px-4 py-2.5 text-right text-base font-medium">{f.eur(b)}</td>
-                      <td className="num hidden px-4 py-2.5 text-right sm:table-cell">{b - a === 0 ? "–" : `${b - a > 0 ? "+" : "−"}${f.eur(Math.abs(b - a))}`}</td>
+                      <td className="num whitespace-nowrap px-4 py-2.5 text-right text-muted-foreground">{f.eur(a)}</td>
+                      <td className="num whitespace-nowrap px-4 py-2.5 text-right text-base font-medium">{f.eur(b)}</td>
+                      <td className="num hidden whitespace-nowrap px-4 py-2.5 text-right @lg:table-cell">{b - a === 0 ? "–" : `${b - a > 0 ? "+" : "−"}${f.eur(Math.abs(b - a))}`}</td>
                     </tr>
                   ))}
                 </tbody>

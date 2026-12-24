@@ -51,6 +51,7 @@ async function snapshotFor(db: Db, actor: Actor, merchantId: string) {
       targetReserve: e.targetReserve,
       avgDailyCardSales30: view.payout.avgDailyCardSales30,
       avgDailyRefunds30: view.payout.avgDailyRefunds30,
+      payoutDelayDays: view.payout.payoutDelayDays ?? 0,
     },
   };
 }

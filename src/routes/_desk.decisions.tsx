@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { FileText } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -13,11 +14,12 @@ import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { generateDraftFn, reviewDecisionFn, submitDecisionFn } from "@/lib/desk/desk.functions";
 import type { Portfolio } from "@/lib/desk/portfolio";
+import { toProposal } from "@/lib/desk/memo";
 import { draftSources } from "@/lib/desk/figures";
 import { auditQuery, decisionsQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
-import type { DecisionRow, ProposalJson } from "@/lib/desk/types";
-import { SOURCE_FIELDS, checkDecision, proposalEffect, type Block, type Proposal } from "@/lib/risk";
+import type { DecisionRow } from "@/lib/desk/types";
+import { SOURCE_FIELDS, checkDecision, proposalEffect, type Block } from "@/lib/risk";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_desk/decisions")({
@@ -29,13 +31,6 @@ export const Route = createFileRoute("/_desk/decisions")({
 
 const FIELDS = new Set(SOURCE_FIELDS);
 type Tab = "review" | "mine" | "all";
-
-function toProposal(p: ProposalJson): Proposal | null {
-  if ("type" in p) return p.type === "fixed" ? { kind: "fixed", amount: p.amount } : { kind: "rolling", percentage: p.percentage, daysHeld: p.daysHeld };
-  if ("monthlySalesLimit" in p) return { kind: "limit", monthlySalesLimit: p.monthlySalesLimit };
-  if ("days" in p) return { kind: "payout_delay", days: p.days };
-  return null;
-}
 
 function DecisionsPage() {
   const desk = useDesk();
@@ -171,6 +166,10 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
     <Panel title={t("decisions.detail", { ref: d.ref })} hint={`${td(`decisionKind.${d.kind}`)} · ${f.dateTime(d.created_at)}`} actions={<DecisionStatusTag status={d.status} />}>
       <div className="space-y-5 px-4 py-4">
         <div>
+          <Link to="/memo/$decisionId" params={{ decisionId: d.id }} className="tap float-right inline-flex items-center gap-2 border px-3 text-sm font-medium hover:bg-accent">
+            <FileText className="size-4" aria-hidden="true" />
+            {t("memo.open")}
+          </Link>
           {v ? (
             <Link to="/merchants/$merchantId" params={{ merchantId: v.m.id }} className="text-base font-semibold underline underline-offset-4">
               {v.m.name}

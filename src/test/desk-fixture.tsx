@@ -6,7 +6,7 @@ import { I18nProvider } from "@/i18n";
 import { buildPortfolio, type PortfolioRaw } from "@/lib/desk/portfolio";
 import { auditQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, settingChangesQuery } from "@/lib/desk/queries";
 import { DeskProvider, demoDesk } from "@/lib/desk/session";
-import type { AiDraftRow, DecisionRow, SettingChangeRow } from "@/lib/desk/types";
+import type { AiDraftRow, DecisionRow, EvidenceRow, SettingChangeRow } from "@/lib/desk/types";
 import "@/routeTree.gen";
 
 const desk = demoDesk("risk_analyst");
@@ -29,7 +29,7 @@ export function portfolio() {
 }
 
 /** Opens one desk screen as a demo visitor, with fixed data and no network. */
-export function openScreen(route: AnyRoute, path: string, data: { decisions?: DecisionRow[]; drafts?: AiDraftRow[]; changes?: SettingChangeRow[] } = {}, search: Record<string, unknown> = {}, role: Parameters<typeof demoDesk>[0] = "risk_analyst") {
+export function openScreen(route: AnyRoute, path: string, data: { decisions?: DecisionRow[]; evidence?: EvidenceRow[]; drafts?: AiDraftRow[]; changes?: SettingChangeRow[] } = {}, search: Record<string, unknown> = {}, role: Parameters<typeof demoDesk>[0] = "risk_analyst", pattern = path) {
   const qc = new QueryClient();
   const ws = desk.workspaceId;
   qc.setQueryData(portfolioQuery(ws).queryKey, portfolio());
@@ -37,12 +37,12 @@ export function openScreen(route: AnyRoute, path: string, data: { decisions?: De
   qc.setQueryData(draftsQuery(ws).queryKey, data.drafts ?? []);
   qc.setQueryData(settingChangesQuery(ws).queryKey, data.changes ?? []);
   qc.setQueryData(disputesQuery(ws).queryKey, []);
-  qc.setQueryData(evidenceQuery(ws).queryKey, []);
+  qc.setQueryData(evidenceQuery(ws).queryKey, data.evidence ?? []);
   qc.setQueryData(auditQuery(ws).queryKey, []);
 
   const root = createRootRoute({ component: Outlet });
   const layout = createRoute({ getParentRoute: () => root, id: "_desk", component: Outlet });
-  const page = createRoute({ getParentRoute: () => layout, path, component: route.options.component!, validateSearch: (s: Record<string, unknown>) => s });
+  const page = createRoute({ getParentRoute: () => layout, path: pattern, component: route.options.component!, validateSearch: (s: Record<string, unknown>) => s });
   const query = new URLSearchParams(Object.entries(search).map(([k, v]) => [k, String(v)])).toString();
   const router = createRouter({ routeTree: root.addChildren([layout.addChildren([page])]), history: createMemoryHistory({ initialEntries: [`/${path}${query ? `?${query}` : ""}`] }) });
   render(

@@ -198,6 +198,22 @@
   background-image: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in oklab, var(--color-act) 70%, transparent) 4px 6px);
 }
 
+@page {
+  size: A4;
+  margin: 14mm;
+}
+@media print {
+  html,
+  body,
+  .paper {
+    background: white;
+  }
+  .paper {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

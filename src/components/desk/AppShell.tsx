@@ -95,12 +95,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
       {desk.mode === "demo" ? (
-        <div role="status" className="sticky top-0 z-40 flex min-h-7 items-center justify-center border-b border-watch bg-watch-soft px-4 py-1 text-center text-xs font-medium text-foreground">
+        <div role="status" className="sticky top-0 z-40 flex min-h-7 print:hidden items-center justify-center border-b border-watch bg-watch-soft px-4 py-1 text-center text-xs font-medium text-foreground">
           {t("app.demoBanner")}
         </div>
       ) : null}
       <div className="flex flex-1">
-        <aside className={cn("sticky hidden w-56 shrink-0 flex-col border-r bg-card md:flex", desk.mode === "demo" ? "top-7 h-[calc(100dvh-1.75rem)]" : "top-0 h-dvh")}>
+        <aside className={cn("sticky hidden w-56 shrink-0 flex-col border-r bg-card md:flex print:hidden", desk.mode === "demo" ? "top-7 h-[calc(100dvh-1.75rem)]" : "top-0 h-dvh")}>
           <Link to="/exposure" className="flex items-center gap-2 border-b px-4 py-3">
             <Logo />
             <span className="min-w-0">
@@ -128,7 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex items-center justify-between gap-3 border-b bg-card px-4 py-2">
+          <div className="flex items-center justify-between gap-3 border-b bg-card px-4 py-2 print:hidden">
             <div className="flex min-w-0 items-center gap-2">
               <Link to="/exposure" className="flex items-center gap-2 md:hidden" aria-label={t("app.name")}>
                 <Logo />
@@ -143,13 +143,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               <ThemeToggle className="hidden sm:inline-flex" />
             </div>
           </div>
-          <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-10">
+          <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-10 print:max-w-none print:p-0">
             <Suspense fallback={<PageLoading />}>{children}</Suspense>
           </main>
         </div>
       </div>
 
-      <nav aria-label={t("nav.main")} className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label={t("nav.main")} className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden">
         {MAIN.map((i) => (
           <NavLink key={i.to} item={i} compact />
         ))}

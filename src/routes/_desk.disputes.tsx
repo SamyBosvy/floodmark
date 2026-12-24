@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -55,6 +55,13 @@ function DisputesPage() {
   const rows = (showAll ? [...replies].sort((a, b) => b.reply_deadline.localeCompare(a.reply_deadline)) : toWork).slice(0, LIMIT);
   const total = showAll ? replies.length : toWork.length;
   const selected = search.d ? replies.find((d) => d.id === search.d) : undefined;
+  const detail = useRef<HTMLDivElement>(null);
+  // A newly opened dispute is read from its top. On a phone it takes the queue's place, so the page goes back up too.
+  useEffect(() => {
+    if (!search.d) return;
+    if (detail.current) detail.current.scrollTop = 0;
+    if (!window.matchMedia("(min-width: 1024px)").matches) window.scrollTo(0, 0);
+  }, [search.d]);
   const winRates = winRateByReason(replies);
   const check = (d: DisputeRow) => checkEvidence(d.reason, (byDispute.get(d.id) ?? []).map((e) => ({ type: e.type, date: e.dated_on })), d.payment_date);
 
@@ -96,15 +103,18 @@ function DisputesPage() {
                       <Link
                         to="/disputes"
                         search={(prev) => ({ ...prev, d: d.id })}
-                        className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-l-2 border-transparent px-4 py-2.5 hover:bg-accent", selected?.id === d.id && "border-primary bg-accent")}
+                        aria-current={selected?.id === d.id ? "true" : undefined}
+                        resetScroll={false}
+                        className={cn("block border-l-2 border-transparent px-4 py-2.5 hover:bg-accent", selected?.id === d.id && "border-primary bg-accent")}
                       >
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium">{names.get(d.merchant_id)}</span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            <span className="num">{d.ref}</span> · {td(`disputeReason.${d.reason}`)} · <span className="num">{f.eur(d.amount, 2)}</span>
-                          </span>
+                        <span className="flex items-baseline justify-between gap-3 text-sm font-medium">
+                          <span className="min-w-0">{names.get(d.merchant_id)}</span>
+                          <span className="num shrink-0">{f.eur(d.amount, 2)}</span>
                         </span>
-                        <span className="flex shrink-0 flex-col items-end gap-1">
+                        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span className="mr-auto text-xs text-muted-foreground">
+                            <span className="num">{d.ref}</span> · {td(`disputeReason.${d.reason}`)}
+                          </span>
                           {active ? (
                             <Tag level={days <= p.thresholds.disputeDueRedDays ? "act" : "neutral"}>{days < 0 ? t("desk.overdue") : days <= p.thresholds.disputeDueRedDays ? `${t("desk.dueSoon")}: ${f.rel(d.reply_deadline, p.today)}` : t("desk.due", { when: f.rel(d.reply_deadline, p.today) })}</Tag>
                           ) : (
@@ -144,7 +154,8 @@ function DisputesPage() {
             </table>
           </Panel>
         </div>
-        <div className="min-w-0">
+        {/* The opened dispute stays beside the queue while the queue scrolls, and scrolls by itself when it is taller than the window. */}
+        <div ref={detail} className={cn("min-w-0 lg:sticky lg:self-start lg:overflow-y-auto", desk.mode === "demo" ? "lg:top-11 lg:max-h-[calc(100dvh-3.75rem)]" : "lg:top-4 lg:max-h-[calc(100dvh-2rem)]")}>
           {selected ? (
             <>
               <Link to="/disputes" search={(prev) => ({ ...prev, d: undefined })} className="mb-3 inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:underline lg:hidden">

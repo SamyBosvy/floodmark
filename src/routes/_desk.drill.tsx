@@ -39,20 +39,20 @@ function DrillPicture({ exposure, level, reserve, ran }: { exposure: number; lev
   const spilled = Math.max(0, level - reserve);
   const dry = WALL.x + WALL.width;
   const wallTop = Math.min(H - 4, y(reserve));
-  const levelText = Math.max(17, y(level) - 9);
+  const levelText = Math.max(18, y(level) - 9);
   // Under the wall's top when the high-water label is in the way above it.
   const reserveText = ran && Math.abs(levelText - (wallTop - 9)) < 24 ? Math.min(H - 8, wallTop + 20) : Math.max(17, wallTop - 9);
   const label = (x: number, at: number, text: string, anchor: "start" | "end", strong = false) => (
-    <text x={x} y={at} textAnchor={anchor} strokeWidth="5" paintOrder="stroke" className={cn("fill-foreground stroke-card font-mono text-[13px]", strong && "font-medium")}>
+    <text x={x} y={at} textAnchor={anchor} strokeWidth="6" strokeLinejoin="round" paintOrder="stroke" className={cn("fill-foreground stroke-card font-mono text-[17px]", strong && "font-medium")}>
       {text}
     </text>
   );
   return (
-    <svg viewBox={`0 0 ${W} ${H + 24}`} className="h-auto w-full" role="img" aria-label={t("drill.chartLabel", { exposure: f.eur(ran ? exposure : 0), reserve: f.eur(reserve), uncovered: f.eur(ran ? Math.max(0, exposure - reserve) : 0) })}>
+    <svg viewBox={`0 0 ${W} ${H + 28}`} className="h-auto w-full" role="img" aria-label={t("drill.chartLabel", { exposure: f.eur(ran ? exposure : 0), reserve: f.eur(reserve), uncovered: f.eur(ran ? Math.max(0, exposure - reserve) : 0) })}>
       <defs>
-        <pattern id="over" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="8" height="8" className="fill-uncovered" />
-          <rect width="3" height="8" className="fill-act" opacity="0.75" />
+        <pattern id="over" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="14" height="14" className="fill-uncovered" />
+          <rect width="3" height="14" className="fill-act" opacity="0.45" />
         </pattern>
       </defs>
       <rect width={WALL.x} height={H} className="fill-muted" />
@@ -71,8 +71,8 @@ function DrillPicture({ exposure, level, reserve, ran }: { exposure: number; lev
       {label(WALL.x - 8, reserveText, `${t("drill.reserveWall")} ${f.eur(reserve)}`, "end")}
       {ran ? label(8, levelText, `${t("drill.highWater")} ${f.eur(level)}`, "start", true) : null}
       {spilled > 0 ? label(W - 8, Math.max(17, y(spilled) - 9), `${t("term.uncovered")} ${f.eur(spilled)}`, "end", true) : null}
-      <text x="4" y={H + 18} className="fill-muted-foreground text-[13px]">{t("drill.sideExposure")}</text>
-      <text x={W - 4} y={H + 18} textAnchor="end" className="fill-muted-foreground text-[13px]">{t("drill.sideNorthwind")}</text>
+      <text x="4" y={H + 20} className="fill-muted-foreground text-[16px]">{t("drill.sideExposure")}</text>
+      <text x={W - 4} y={H + 20} textAnchor="end" className="fill-muted-foreground text-[16px]">{t("drill.sideNorthwind")}</text>
     </svg>
   );
 }

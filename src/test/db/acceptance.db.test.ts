@@ -141,6 +141,19 @@ describe.skipIf(!psql)("database acceptance tests (local Postgres, real migratio
     });
   });
 
+  describe("A signed-in person cannot write around the server", () => {
+    const me = { role: "authenticated" as const, sub: maker };
+    it("changes their own language, but not their name or workspace", () => {
+      expect(sql(`update profiles set locale = 'fr' where id = '${maker}'`, me).ok).toBe(true);
+      expect(sql(`update profiles set display_name = 'Someone else' where id = '${maker}'`, me).err).toMatch(/permission denied/);
+      expect(sql(`update profiles set workspace_id = '${DEMO}' where id = '${maker}'`, me).err).toMatch(/permission denied/);
+    });
+    it("holds no right to write on any table or view, besides that column", () => {
+      const rights = "select count(*) from information_schema.role_table_grants where table_schema = 'public' and grantee in ('anon', 'authenticated') and privilege_type <> 'SELECT'";
+      expect(sql(rights).out).toBe("0");
+    });
+  });
+
   describe("Acceptance 4: a signed-out visitor cannot write any row or read any row outside the demo workspace", () => {
     const anon = { role: "anon" as const };
     const tables = ["merchants", "daily_totals", "disputes", "evidence", "reserves", "score_results", "ai_drafts", "decisions", "audit_events", "settings", "setting_changes"];

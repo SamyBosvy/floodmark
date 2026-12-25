@@ -16,3 +16,5 @@ $$;
 grant usage on schema auth to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
+-- The hosted database hands these out by default, so the migrations have to take them back.
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;

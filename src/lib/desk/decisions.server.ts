@@ -10,6 +10,8 @@ import { loadAudit, loadDecisions, loadPortfolio, loadPortfolioTrend } from "./l
 import { toProposal } from "./memo";
 import { fail, ok, type Result } from "./result";
 import { planFor } from "./review-plan";
+import { raiseReason, raisesOf } from "./raises";
+import type { Locale } from "@/i18n";
 import type { Db, DecisionKind, DecisionRow, DisputeRow, ProposalJson } from "./types";
 
 const FIELDS = new Set(SOURCE_FIELDS);
@@ -233,6 +235,25 @@ export async function acceptLosses(db: Db, actor: Actor, disputeIds: string[], r
     const saved = await saveDecision(db, actor, { merchantId: d.merchant_id, kind: "dispute_reply", proposal: { action: "accept_loss", disputeRef: d.ref }, evidenceIds: [], reason, disputeId: id });
     const sent = saved.ok ? await submitDecision(db, actor, saved.data.id) : saved;
     if (sent.ok) out.done.push(sent.data.ref);
+    else out.failed += 1;
+  }
+  return ok(out);
+}
+
+/**
+ * Sends the raises the delivery triggers call for. Which merchants, how much and why is worked out here again; the
+ * caller only says which of them to leave out. Sole traders are refused: their reason has to be written by a person.
+ */
+export async function sendRaises(db: Db, actor: Actor, merchantIds: string[], locale: Locale): Promise<Result<GroupResult>> {
+  if (!canPropose(actor)) return fail("forbidden");
+  const [p, trends, decisions] = await Promise.all([loadPortfolio(db, actor.workspaceId), loadPortfolioTrend(db, actor.workspaceId), loadDecisions(db, actor.workspaceId)]);
+  const ready = new Map(raisesOf(p, trends ?? [], decisions).filter((x) => !x.byHand).map((x) => [x.v.m.id, x]));
+  const out: GroupResult = { done: [], failed: 0 };
+  for (const id of [...new Set(merchantIds)].slice(0, MAX_BULK_LOSSES)) {
+    const x = ready.get(id);
+    const saved = x ? await saveDecision(db, actor, { merchantId: id, kind: "reserve", proposal: x.proposal, evidenceIds: [], reason: raiseReason(x, locale) }) : null;
+    const sent = saved?.ok ? await submitDecision(db, actor, saved.data.id) : null;
+    if (sent?.ok) out.done.push(sent.data.ref);
     else out.failed += 1;
   }
   return ok(out);

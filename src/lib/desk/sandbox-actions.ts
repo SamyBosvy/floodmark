@@ -14,6 +14,7 @@ import { agreeEntry, handlersOf, qualityOf, scoreEntry, type QualityInput } from
 import { planFor } from "./review-plan";
 import { exampleCandidates, merchantDisputes, planStepEntry, plansOf, startOf, startPlanEntry, type ExampleCandidate, type PlanStepInput, type StartPlanInput } from "./remediation-log";
 import { openScamEntry, scamCasesOf, scamStepEntry, setAsideEntry, type OpenScamInput, type ScamAnswers, type StepScamInput } from "./scam-log";
+import { raiseReason, raisesOf } from "./raises";
 import { SANDBOX_QUERIES, sandbox, withSandbox } from "./sandbox";
 import { DEMO_PEOPLE, demoDesk, makerOf, permissions, type Desk } from "./session";
 import { changeEntry, doneEntry, noteEntry, taskEntry, tasksOf, type AddTaskInput, type ChangeTaskInput } from "./task-log";
@@ -259,6 +260,21 @@ async function acceptLosses(c: DemoContext, input: { ids: string[]; reason: stri
     const d = disputes.find((x) => x.id === id);
     const free = d?.status === "open" && !decisions.some((x) => x.dispute_id === id && x.status === "Submitted");
     const saved = free ? await saveDecision(c, { merchantId: d.merchant_id, kind: "dispute_reply", proposal: { action: "accept_loss", disputeRef: d.ref }, evidenceIds: [], reason: input.reason, disputeId: id }) : null;
+    const sent = saved?.ok ? await submitDecision(c, { id: saved.data.id }) : null;
+    if (sent?.ok) out.done.push(sent.data.ref);
+    else out.failed += 1;
+  }
+  return ok(out);
+}
+async function sendRaises(c: DemoContext, input: { merchantIds: string[]; locale: Locale }): Promise<Result<{ done: string[]; failed: number }>> {
+  if (!permissions(c.desk).propose) return fail("forbidden");
+  const { portfolio, decisions } = await read(c);
+  const trends = await c.qc.ensureQueryData(portfolioTrendQuery(c.desk.workspaceId));
+  const ready = new Map(raisesOf(portfolio, trends ?? [], decisions).filter((x) => !x.byHand).map((x) => [x.v.m.id, x]));
+  const out = { done: [] as string[], failed: 0 };
+  for (const id of input.merchantIds.slice(0, MAX_BULK_LOSSES)) {
+    const x = ready.get(id);
+    const saved = x ? await saveDecision(c, { merchantId: id, kind: "reserve", proposal: x.proposal, evidenceIds: [], reason: raiseReason(x, input.locale) }) : null;
     const sent = saved?.ok ? await submitDecision(c, { id: saved.data.id }) : null;
     if (sent?.ok) out.done.push(sent.data.ref);
     else out.failed += 1;
@@ -594,4 +610,4 @@ async function resolveDraft(c: DemoContext, input: { id: string; action: "accept
   return ok(null);
 }
 
-export const DEMO_ACTIONS = { recordReview, addPurchaseHistory, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, scoreCase, agreeCase, submitCredit, decideCredit, planClosure, stepClosure, startPlan, stepPlan, openScam, setAsideScam, stepScam, proposeSetting, reviewSetting, generateDraft, resolveDraft };
+export const DEMO_ACTIONS = { recordReview, addPurchaseHistory, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, scoreCase, agreeCase, submitCredit, decideCredit, planClosure, stepClosure, startPlan, stepPlan, openScam, setAsideScam, stepScam, sendRaises, proposeSetting, reviewSetting, generateDraft, resolveDraft };

@@ -22,6 +22,7 @@ import { Route as DeskClosuresRouteImport } from './routes/_desk.closures'
 import { Route as DeskCompareRouteImport } from './routes/_desk.compare'
 import { Route as DeskCreditRouteImport } from './routes/_desk.credit'
 import { Route as DeskDecisionsRouteImport } from './routes/_desk.decisions'
+import { Route as DeskDeliveriesRouteImport } from './routes/_desk.deliveries'
 import { Route as DeskDisputesRouteImport } from './routes/_desk.disputes'
 import { Route as DeskDrillRouteImport } from './routes/_desk.drill'
 import { Route as DeskExposureRouteImport } from './routes/_desk.exposure'
@@ -104,6 +105,11 @@ const DeskCreditRoute = DeskCreditRouteImport.update({
 const DeskDecisionsRoute = DeskDecisionsRouteImport.update({
   id: '/decisions',
   path: '/decisions',
+  getParentRoute: () => DeskRoute,
+} as any)
+const DeskDeliveriesRoute = DeskDeliveriesRouteImport.update({
+  id: '/deliveries',
+  path: '/deliveries',
   getParentRoute: () => DeskRoute,
 } as any)
 const DeskDisputesRoute = DeskDisputesRouteImport.update({
@@ -216,6 +222,7 @@ export interface FileRoutesByFullPath {
   '/compare': typeof DeskCompareRoute
   '/credit': typeof DeskCreditRoute
   '/decisions': typeof DeskDecisionsRoute
+  '/deliveries': typeof DeskDeliveriesRoute
   '/disputes': typeof DeskDisputesRoute
   '/drill': typeof DeskDrillRoute
   '/exposure': typeof DeskExposureRoute
@@ -249,6 +256,7 @@ export interface FileRoutesByTo {
   '/compare': typeof DeskCompareRoute
   '/credit': typeof DeskCreditRoute
   '/decisions': typeof DeskDecisionsRoute
+  '/deliveries': typeof DeskDeliveriesRoute
   '/disputes': typeof DeskDisputesRoute
   '/drill': typeof DeskDrillRoute
   '/exposure': typeof DeskExposureRoute
@@ -284,6 +292,7 @@ export interface FileRoutesById {
   '/_desk/compare': typeof DeskCompareRoute
   '/_desk/credit': typeof DeskCreditRoute
   '/_desk/decisions': typeof DeskDecisionsRoute
+  '/_desk/deliveries': typeof DeskDeliveriesRoute
   '/_desk/disputes': typeof DeskDisputesRoute
   '/_desk/drill': typeof DeskDrillRoute
   '/_desk/exposure': typeof DeskExposureRoute
@@ -319,6 +328,7 @@ export interface FileRouteTypes {
     | '/compare'
     | '/credit'
     | '/decisions'
+    | '/deliveries'
     | '/disputes'
     | '/drill'
     | '/exposure'
@@ -352,6 +362,7 @@ export interface FileRouteTypes {
     | '/compare'
     | '/credit'
     | '/decisions'
+    | '/deliveries'
     | '/disputes'
     | '/drill'
     | '/exposure'
@@ -386,6 +397,7 @@ export interface FileRouteTypes {
     | '/_desk/compare'
     | '/_desk/credit'
     | '/_desk/decisions'
+    | '/_desk/deliveries'
     | '/_desk/disputes'
     | '/_desk/drill'
     | '/_desk/exposure'
@@ -507,6 +519,13 @@ declare module '@tanstack/react-router' {
       path: '/decisions'
       fullPath: '/decisions'
       preLoaderRoute: typeof DeskDecisionsRouteImport
+      parentRoute: typeof DeskRoute
+    }
+    '/_desk/deliveries': {
+      id: '/_desk/deliveries'
+      path: '/deliveries'
+      fullPath: '/deliveries'
+      preLoaderRoute: typeof DeskDeliveriesRouteImport
       parentRoute: typeof DeskRoute
     }
     '/_desk/disputes': {
@@ -653,6 +672,7 @@ interface DeskRouteChildren {
   DeskCompareRoute: typeof DeskCompareRoute
   DeskCreditRoute: typeof DeskCreditRoute
   DeskDecisionsRoute: typeof DeskDecisionsRoute
+  DeskDeliveriesRoute: typeof DeskDeliveriesRoute
   DeskDisputesRoute: typeof DeskDisputesRoute
   DeskDrillRoute: typeof DeskDrillRoute
   DeskExposureRoute: typeof DeskExposureRoute
@@ -682,6 +702,7 @@ const DeskRouteChildren: DeskRouteChildren = {
   DeskCompareRoute: DeskCompareRoute,
   DeskCreditRoute: DeskCreditRoute,
   DeskDecisionsRoute: DeskDecisionsRoute,
+  DeskDeliveriesRoute: DeskDeliveriesRoute,
   DeskDisputesRoute: DeskDisputesRoute,
   DeskDrillRoute: DeskDrillRoute,
   DeskExposureRoute: DeskExposureRoute,

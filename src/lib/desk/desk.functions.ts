@@ -104,6 +104,11 @@ export const acceptLossesFn = createServerFn({ method: "POST" })
   .inputValidator((d) => group.parse(d))
   .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).acceptLosses(context.supabase, a, data.ids, data.reason)));
 
+export const sendRaisesFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ merchantIds: z.array(uuid).min(1).max(50), locale: z.enum(["en", "fr"]) }).parse(d))
+  .handler(async ({ data, context }) => withActor(context, async (a) => (await import("./decisions.server")).sendRaises(context.supabase, a, data.merchantIds, data.locale)));
+
 export const approveLossesFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => group.parse(d))

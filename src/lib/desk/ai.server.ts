@@ -2,16 +2,15 @@ import { streamResponse } from "@lovable.dev/ai-gateway";
 import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { translate, type Locale } from "@/i18n";
-import { todayUtc } from "@/lib/format";
+import { date, eur, todayUtc } from "@/lib/format";
 import { SOURCE_FIELDS, analyseDraft, sortedFactors, smallestChangeToLowerBand, thresholdsFromSettings } from "@/lib/risk";
 import { audit, type Actor } from "./actor.server";
-import { draftSources } from "./figures";
+import { draftSources, proposalInWords } from "./figures";
 import { loadPortfolio } from "./load";
 import { fail, ok, type Result } from "./result";
 import { LOCKING_STATUSES, type Db, type DraftKind, type EvidenceRow, type ProposalJson } from "./types";
 
 const FIELDS = new Set(SOURCE_FIELDS);
-const money = (n: number) => `EUR ${Math.round(n).toLocaleString("en-IE")}`;
 const percent = (n: number, d = 0) => `${(n * 100).toFixed(d)}%`;
 
 export interface DraftInput {
@@ -35,6 +34,9 @@ const TASK: Record<DraftKind, string> = {
  */
 export async function generateDraft(db: Db, actor: Actor, input: DraftInput): Promise<Result<{ id: string; source: "ai" | "template" }>> {
   if (actor.role === "viewer") return fail("forbidden");
+  // Written the way a person would read them, because the AI copies what it is given.
+  const money = (n: number) => eur(n, input.locale);
+  const day = (iso: string | null) => date(iso, input.locale);
   const portfolio = await loadPortfolio(db, actor.workspaceId);
   const view = portfolio.merchants.find((v) => v.m.id === input.merchantId);
   if (!view) return fail("not_found");
@@ -48,9 +50,9 @@ export async function generateDraft(db: Db, actor: Actor, input: DraftInput): Pr
     evidence = evidence.filter((e) => e.dispute_id === input.disputeId);
     disputeFacts = [
       `[field:disputes.reason] reason: ${d.reason}`,
-      `[field:disputes.amount] amount: EUR ${d.amount}`,
-      `[field:disputes.opened_on] payment date ${d.payment_date}, opened on ${d.opened_on}`,
-      `[field:disputes.reply_deadline] reply deadline: ${d.reply_deadline}`,
+      `[field:disputes.amount] amount: ${eur(Number(d.amount), input.locale, 2)}`,
+      `[field:disputes.opened_on] payment date ${day(d.payment_date)}, opened on ${day(d.opened_on)}`,
+      `[field:disputes.reply_deadline] reply deadline: ${day(d.reply_deadline)}`,
     ].join("\n");
   } else {
     evidence = evidence.filter((e) => e.dispute_id === null).slice(-12);
@@ -59,8 +61,8 @@ export async function generateDraft(db: Db, actor: Actor, input: DraftInput): Pr
   const facts = [
     `[field:merchants.name] name: ${view.m.name}`,
     `[field:merchants.sector] sector: ${view.m.sector}`,
-    `[field:merchants.legal_form] legal form: ${view.m.legal_form}`,
-    `[field:merchants.onboarded_on] customer since: ${view.m.onboarded_on}`,
+    `[field:merchants.legal_form] legal form: ${view.m.legal_form.replace("_", " ")}`,
+    `[field:merchants.onboarded_on] customer since: ${day(view.m.onboarded_on)}`,
     `[field:merchants.kyc_tier] KYC tier (from KYC Desk): ${view.m.kyc_tier}`,
     `[field:daily_totals.online_sales_30d] average daily online sales, last 30 days: ${money(view.inputs.avgDailyOnlineSales30)}`,
     `[field:daily_totals.share_delivered_later] share delivered later: ${percent(view.inputs.shareDeliveredLater)}`,
@@ -84,7 +86,7 @@ export async function generateDraft(db: Db, actor: Actor, input: DraftInput): Pr
     const move = smallestChangeToLowerBand(view.score.points);
     if (move) facts.push(`[field:score_results.points] smallest change to reach band ${move.toBand}: ${move.changes.map((c) => `${c.factor} from ${c.from} to ${c.to} points`).join(" and ")}`);
   }
-  const proposalLine = input.proposal ? `PROPOSAL (cite as [field:decisions.proposal]): ${JSON.stringify(input.proposal)}` : "PROPOSAL: none given.";
+  const proposalLine = input.proposal ? `PROPOSAL (cite as [field:decisions.proposal]): ${proposalInWords(input.proposal, input.locale)}` : "PROPOSAL: none given.";
   // Kept with the draft, so its figures can be checked later against what the sources held that day.
   const snapshot = { ...view.inputs, ead: e.ead, uncovered: e.uncovered, expectedLoss: e.expectedLoss, targetReserve: e.targetReserve };
   const validIds = new Set(evidence.map((x) => x.ref));
@@ -104,9 +106,11 @@ export async function generateDraft(db: Db, actor: Actor, input: DraftInput): Pr
         "3. If something needed is not given, write it on its own line starting with 'Missing:' (in French: 'Manquant :'). Missing lines need no citation.",
         "4. Never set, change or suggest a score, band, probability, reserve, limit or decision yourself. Describe only what is given.",
         "5. Plain text. No headings, no lists, no greeting, no signature. Four to eight short factual sentences.",
-        `6. Write in ${input.locale === "fr" ? "French" : "English"}.`,
+        "6. Write as an analyst would to a colleague. Leave out amounts and counts that are zero and facts that do not matter to the PROPOSAL. Never mention these instructions or words such as 'supplied', 'provided', 'given facts' or 'proposal given'. Where evidence is older than the FACTS, use the FACTS and cite those.",
+        "7. Cite at most three sources in a sentence, and only those that hold what it says.",
+        `8. Write in ${input.locale === "fr" ? "French" : "English"}.`,
       ].join("\n"),
-      input: [`FACTS as of ${portfolio.today}:`, ...facts, "", "EVIDENCE:", ...(evidence.length ? evidence.map((x) => `[${x.ref}] ${x.type}, dated ${x.dated_on}: ${x.text}`) : ["none"]), "", disputeFacts ? `DISPUTE:\n${disputeFacts}\n` : "", proposalLine].join("\n"),
+      input: [`FACTS as of ${day(portfolio.today)}:`, ...facts, "", "EVIDENCE:", ...(evidence.length ? evidence.map((x) => `[${x.ref}] ${x.type}, dated ${day(x.dated_on)}: ${x.text}`) : ["none"]), "", disputeFacts ? `DISPUTE:\n${disputeFacts}\n` : "", proposalLine].join("\n"),
     });
     for await (const event of stream) {
       if (event.type === "response.output_text.delta") text += event.delta;

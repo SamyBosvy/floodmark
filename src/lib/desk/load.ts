@@ -54,10 +54,22 @@ export async function loadPortfolio(db: Db, workspaceId: string): Promise<Portfo
   });
 }
 
-export function loadDisputes(db: Db, workspaceId: string): Promise<DisputeRow[]> {
-  return fetchAll<DisputeRow>((from, to) =>
-    db.from("v_disputes").select("*").eq("workspace_id", workspaceId).order("reply_deadline").order("id").range(from, to),
-  );
+/** The log says when a reply was sent if the row does not: the example replies are dated there, so their day moves on with the demo. */
+export function withSentDates(disputes: DisputeRow[], sent: ReadonlyArray<Pick<AuditRow, "entity_id" | "at" | "actor_name">>): DisputeRow[] {
+  const by = new Map(sent.map((r) => [r.entity_id, r]));
+  return disputes.map((d) => {
+    const entry = d.status === "sent" && !d.sent_at ? by.get(d.ref) : undefined;
+    return entry ? { ...d, sent_at: entry.at, sent_by_name: entry.actor_name } : d;
+  });
+}
+export async function loadDisputes(db: Db, workspaceId: string): Promise<DisputeRow[]> {
+  const [disputes, sent] = await Promise.all([
+    fetchAll<DisputeRow>((from, to) => db.from("v_disputes").select("*").eq("workspace_id", workspaceId).order("reply_deadline").order("id").range(from, to)),
+    fetchAll<Pick<AuditRow, "entity_id" | "at" | "actor_name">>((from, to) =>
+      db.from("v_audit_events").select("entity_id, at, actor_name").eq("workspace_id", workspaceId).eq("action", "dispute.sent").order("id").range(from, to),
+    ),
+  ]);
+  return withSentDates(disputes, sent);
 }
 export function loadEvidence(db: Db, workspaceId: string): Promise<EvidenceRow[]> {
   return fetchAll<EvidenceRow>((from, to) => db.from("v_evidence").select("*").eq("workspace_id", workspaceId).order("ref").range(from, to));
@@ -72,10 +84,18 @@ export function loadDrafts(db: Db, workspaceId: string): Promise<AiDraftRow[]> {
     db.from("v_ai_drafts").select("*").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).order("id").range(from, to),
   );
 }
-export function loadAudit(db: Db, workspaceId: string): Promise<AuditRow[]> {
-  return fetchAll<AuditRow>((from, to) =>
+/** An example task has its due day counted from the day of its entry, so it moves on with the demo. */
+export function withDueDay(r: AuditRow): AuditRow {
+  const after = r.after as Record<string, unknown> | null;
+  if (r.action !== "task.added" || typeof after?.["due_in"] !== "number") return r;
+  const { due_in: days, ...rest } = after;
+  return { ...r, after: { ...rest, due_on: new Date(Date.parse(`${r.at.slice(0, 10)}T00:00:00Z`) + Number(days) * 86_400_000).toISOString().slice(0, 10) } } as AuditRow;
+}
+export async function loadAudit(db: Db, workspaceId: string): Promise<AuditRow[]> {
+  const rows = await fetchAll<AuditRow>((from, to) =>
     db.from("v_audit_events").select("*").eq("workspace_id", workspaceId).order("at", { ascending: false }).order("id", { ascending: false }).range(from, to),
   );
+  return rows.map(withDueDay);
 }
 /** Threshold changes waiting for a second person. */
 export async function loadSettingChanges(db: Db, workspaceId: string): Promise<SettingChangeRow[]> {

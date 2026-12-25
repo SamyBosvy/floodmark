@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { translate, type Locale } from "@/i18n";
 import { addDays, todayUtc } from "@/lib/format";
-import { CAUSE_SHARE, MAX_BULK_LOSSES, SOURCE_FIELDS, analyseDraft, ce3Text, checkCe3, causesOf, checkDecision, checkEvidence, measuresFor, nextMonth, planProgress, planState, type PlanState, scoreOf, type Block, type Ce3Input, type Flag, type Marks, type StepEvent } from "@/lib/risk";
+import { CAUSE_SHARE, SCAM_CHECKS, isNewMerchant, type CheckAnswer, type ScamTrigger, MAX_BULK_LOSSES, SOURCE_FIELDS, analyseDraft, ce3Text, checkCe3, causesOf, checkDecision, checkEvidence, measuresFor, nextMonth, planProgress, planState, type PlanState, scoreOf, type Block, type Ce3Input, type Flag, type Marks, type StepEvent } from "@/lib/risk";
 import type { SaveDecisionInput } from "./decisions.server";
 import { approvedReserve, figuresOf, reviewEntry } from "./effects";
 import { closureStepEntry, closuresOf, isOver, openDisputeValue, planClosureEntry, stageOf, withReserveOf, type PlanClosureInput, type StepClosureInput } from "./closure-log";
@@ -13,6 +13,7 @@ import { fail, ok, type Result } from "./result";
 import { agreeEntry, handlersOf, qualityOf, scoreEntry, type QualityInput } from "./quality-log";
 import { planFor } from "./review-plan";
 import { exampleCandidates, merchantDisputes, planStepEntry, plansOf, startOf, startPlanEntry, type ExampleCandidate, type PlanStepInput, type StartPlanInput } from "./remediation-log";
+import { openScamEntry, scamCasesOf, scamStepEntry, setAsideEntry, type OpenScamInput, type ScamAnswers, type StepScamInput } from "./scam-log";
 import { SANDBOX_QUERIES, sandbox, withSandbox } from "./sandbox";
 import { DEMO_PEOPLE, demoDesk, makerOf, permissions, type Desk } from "./session";
 import { changeEntry, doneEntry, noteEntry, taskEntry, tasksOf, type AddTaskInput, type ChangeTaskInput } from "./task-log";
@@ -317,6 +318,78 @@ async function recordStep(c: DemoContext, input: { disputeId: string; step: Step
   return ok({ ref: d.ref });
 }
 
+const scamWho = (c: DemoContext) => ({ id: me(c), mayWork: permissions(c.desk).propose, mayReview: permissions(c.desk).review });
+const scamCases = async (c: DemoContext) => scamCasesOf(await c.qc.ensureQueryData(auditQuery(c.desk.workspaceId)));
+async function openScam(c: DemoContext, input: OpenScamInput): Promise<Result<{ id: string }>> {
+  const { portfolio: p } = await read(c);
+  const v = p.merchants.find((x) => x.m.id === input.merchantId);
+  if (!v) return fail("not_found");
+  const days = input.trigger === "approval" ? await c.qc.ensureQueryData(merchantYearQuery(v.m.id, p.today)) : [];
+  const id = crypto.randomUUID();
+  const entry = openScamEntry(id, scamWho(c), v, await scamCases(c), input, days, p.today, now());
+  if ("refused" in entry) return fail(entry.refused);
+  log(c, entry);
+  return ok({ id });
+}
+async function setAsideScam(c: DemoContext, input: { merchantId: string; reason: string }): Promise<Result<null>> {
+  const { portfolio: p } = await read(c);
+  const v = p.merchants.find((x) => x.m.id === input.merchantId);
+  if (!v) return fail("not_found");
+  const entry = setAsideEntry(scamWho(c), v, input.reason, await c.qc.ensureQueryData(merchantYearQuery(v.m.id, p.today)), p.today);
+  if ("refused" in entry) return fail(entry.refused);
+  log(c, entry);
+  return ok(null);
+}
+async function stepScam(c: DemoContext, input: StepScamInput): Promise<Result<{ id: string }>> {
+  const { portfolio: p } = await read(c);
+  const x = (await scamCases(c)).find((y) => y.id === input.caseId);
+  const v = p.merchants.find((y) => y.m.id === x?.merchantId);
+  if (!x || !v) return fail("not_found");
+  const entry = scamStepEntry(scamWho(c), v, x, input, now());
+  if ("refused" in entry) return fail(entry.refused);
+  log(c, entry);
+  return ok({ id: x.id });
+}
+
+/** Four made-up alerts at different points of the clock, laid on demo merchants by the desk's own rules. */
+export async function loadScamExamples(c: DemoContext, locale: Locale): Promise<string | null> {
+  if (c.desk.mode !== "demo") return null;
+  const { portfolio: p } = await read(c);
+  const say = (key: string) => translate(locale, key);
+  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  // Shops that live from selling at a distance: a restaurant or a roofer would make no sense here.
+  const online = p.active.filter((v) => ["online_courses", "subscriptions", "electronics"].includes(v.m.sector) && v.metrics.online_count_30 >= 100 && !v.cardTesting.alert).sort((a, b) => b.m.onboarded_on.localeCompare(a.m.onboarded_on));
+  const used = new Set<string>();
+  const pick = (fits: (v: (typeof online)[number]) => boolean) => {
+    const v = online.find((x) => !used.has(x.m.id) && fits(x));
+    if (v) used.add(v.m.id);
+    return v;
+  };
+  const young = (v: (typeof online)[number]) => isNewMerchant(v.m.onboarded_on, p.today);
+  const [analyst, other, lead] = [demoDesk("risk_analyst"), { ...demoDesk("risk_lead"), userId: "example-analyst", name: "Mina Haddad", role: "risk_analyst" as const }, demoDesk("risk_lead")];
+  const all = (x: CheckAnswer) => Object.fromEntries(SCAM_CHECKS.map((k) => [k, x])) as ScamAnswers;
+  const plan: Array<{ v: (typeof online)[number] | undefined; trigger: ScamTrigger; met: number; steps: Array<[hours: number, who: Desk, input: Record<string, unknown>]> }> = [
+    { v: pick(young), trigger: "type56", met: 69.5, steps: [] },
+    { v: pick((v) => !young(v)), trigger: "letter", met: 30, steps: [[26, analyst, { step: "start" }]] },
+    { v: pick(young), trigger: "chargebacks", met: 120, steps: [[110, other, { step: "start" }], [40, other, { step: "finding", result: "scam", kind: "purchase", answers: { ...all("concern"), identity: "ok" }, reason: say("scam.ex.scam") }]] },
+    { v: pick((v) => v.m.sector === "electronics"), trigger: "provider", met: 288, steps: [[208, analyst, { step: "start" }], [180, analyst, { step: "finding", result: "legit", kind: null, answers: { ...all("ok"), customers: "concern" }, reason: say("scam.ex.legit") }], [160, lead, { step: "confirm", reason: say("scam.ex.legitDecision") }]] },
+  ];
+  let first: string | null = null;
+  for (const x of plan) {
+    if (!x.v) continue;
+    const id = crypto.randomUUID();
+    const as = (d: Desk) => ({ ...c, desk: d });
+    const put = (d: Desk, entry: ReturnType<typeof openScamEntry>) => {
+      if ("refused" in entry) throw new Error(`example refused: ${x.trigger}`);
+      log(as(d), entry);
+    };
+    put(analyst, openScamEntry(id, scamWho(as(analyst)), x.v, await scamCases(c), { merchantId: x.v.m.id, trigger: x.trigger, metAt: ago(x.met), note: say("scam.ex.note") }, [], p.today, ago(x.met - 1)));
+    for (const [hours, d, input] of x.steps) put(d, scamStepEntry(scamWho(as(d)), x.v, (await scamCases(c)).find((y) => y.id === id)!, { caseId: id, ...input } as StepScamInput, ago(hours)));
+    first ??= id;
+  }
+  return first;
+}
+
 const planner = (c: DemoContext) => ({ id: me(c), mayWork: permissions(c.desk).disputes, mayReview: permissions(c.desk).review });
 async function startPlan(c: DemoContext, input: StartPlanInput): Promise<Result<{ id: string }>> {
   const { portfolio: p, disputes } = await read(c);
@@ -521,4 +594,4 @@ async function resolveDraft(c: DemoContext, input: { id: string; action: "accept
   return ok(null);
 }
 
-export const DEMO_ACTIONS = { recordReview, addPurchaseHistory, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, scoreCase, agreeCase, submitCredit, decideCredit, planClosure, stepClosure, startPlan, stepPlan, proposeSetting, reviewSetting, generateDraft, resolveDraft };
+export const DEMO_ACTIONS = { recordReview, addPurchaseHistory, addNote, addTask, changeTask, finishTask, saveDecision, submitDecision, reviewDecision, acceptLosses, approveLosses, addEvidence, markSent, recordStep, scoreCase, agreeCase, submitCredit, decideCredit, planClosure, stepClosure, startPlan, stepPlan, openScam, setAsideScam, stepScam, proposeSetting, reviewSetting, generateDraft, resolveDraft };

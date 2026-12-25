@@ -30,6 +30,7 @@ import { Route as DeskPlansRouteImport } from './routes/_desk.plans'
 import { Route as DeskProposeRouteImport } from './routes/_desk.propose'
 import { Route as DeskQualityRouteImport } from './routes/_desk.quality'
 import { Route as DeskReviewsRouteImport } from './routes/_desk.reviews'
+import { Route as DeskScamsRouteImport } from './routes/_desk.scams'
 import { Route as DeskScoreRouteImport } from './routes/_desk.score'
 import { Route as DeskSettingsRouteImport } from './routes/_desk.settings'
 import { Route as DeskSqlRouteImport } from './routes/_desk.sql'
@@ -145,6 +146,11 @@ const DeskReviewsRoute = DeskReviewsRouteImport.update({
   path: '/reviews',
   getParentRoute: () => DeskRoute,
 } as any)
+const DeskScamsRoute = DeskScamsRouteImport.update({
+  id: '/scams',
+  path: '/scams',
+  getParentRoute: () => DeskRoute,
+} as any)
 const DeskScoreRoute = DeskScoreRouteImport.update({
   id: '/score',
   path: '/score',
@@ -218,6 +224,7 @@ export interface FileRoutesByFullPath {
   '/propose': typeof DeskProposeRoute
   '/quality': typeof DeskQualityRoute
   '/reviews': typeof DeskReviewsRoute
+  '/scams': typeof DeskScamsRoute
   '/score': typeof DeskScoreRoute
   '/settings': typeof DeskSettingsRoute
   '/sql': typeof DeskSqlRoute
@@ -250,6 +257,7 @@ export interface FileRoutesByTo {
   '/propose': typeof DeskProposeRoute
   '/quality': typeof DeskQualityRoute
   '/reviews': typeof DeskReviewsRoute
+  '/scams': typeof DeskScamsRoute
   '/score': typeof DeskScoreRoute
   '/settings': typeof DeskSettingsRoute
   '/sql': typeof DeskSqlRoute
@@ -284,6 +292,7 @@ export interface FileRoutesById {
   '/_desk/propose': typeof DeskProposeRoute
   '/_desk/quality': typeof DeskQualityRoute
   '/_desk/reviews': typeof DeskReviewsRoute
+  '/_desk/scams': typeof DeskScamsRoute
   '/_desk/score': typeof DeskScoreRoute
   '/_desk/settings': typeof DeskSettingsRoute
   '/_desk/sql': typeof DeskSqlRoute
@@ -318,6 +327,7 @@ export interface FileRouteTypes {
     | '/propose'
     | '/quality'
     | '/reviews'
+    | '/scams'
     | '/score'
     | '/settings'
     | '/sql'
@@ -350,6 +360,7 @@ export interface FileRouteTypes {
     | '/propose'
     | '/quality'
     | '/reviews'
+    | '/scams'
     | '/score'
     | '/settings'
     | '/sql'
@@ -383,6 +394,7 @@ export interface FileRouteTypes {
     | '/_desk/propose'
     | '/_desk/quality'
     | '/_desk/reviews'
+    | '/_desk/scams'
     | '/_desk/score'
     | '/_desk/settings'
     | '/_desk/sql'
@@ -553,6 +565,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeskReviewsRouteImport
       parentRoute: typeof DeskRoute
     }
+    '/_desk/scams': {
+      id: '/_desk/scams'
+      path: '/scams'
+      fullPath: '/scams'
+      preLoaderRoute: typeof DeskScamsRouteImport
+      parentRoute: typeof DeskRoute
+    }
     '/_desk/score': {
       id: '/_desk/score'
       path: '/score'
@@ -642,6 +661,7 @@ interface DeskRouteChildren {
   DeskProposeRoute: typeof DeskProposeRoute
   DeskQualityRoute: typeof DeskQualityRoute
   DeskReviewsRoute: typeof DeskReviewsRoute
+  DeskScamsRoute: typeof DeskScamsRoute
   DeskScoreRoute: typeof DeskScoreRoute
   DeskSettingsRoute: typeof DeskSettingsRoute
   DeskSqlRoute: typeof DeskSqlRoute
@@ -670,6 +690,7 @@ const DeskRouteChildren: DeskRouteChildren = {
   DeskProposeRoute: DeskProposeRoute,
   DeskQualityRoute: DeskQualityRoute,
   DeskReviewsRoute: DeskReviewsRoute,
+  DeskScamsRoute: DeskScamsRoute,
   DeskScoreRoute: DeskScoreRoute,
   DeskSettingsRoute: DeskSettingsRoute,
   DeskSqlRoute: DeskSqlRoute,

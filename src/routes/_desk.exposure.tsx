@@ -5,6 +5,7 @@ import { TrendChart } from "@/components/desk/TrendChart";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
+import { scamCasesOf, scamStage } from "@/lib/desk/scam-log";
 import { closingRisk } from "@/lib/desk/closure-log";
 import { auditQuery, decisionsQuery, disputesQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk } from "@/lib/desk/session";
@@ -107,6 +108,8 @@ function ExposurePage() {
   const { data: disputes } = useSuspenseQuery(disputesQuery(desk.workspaceId));
   const { data: audit } = useQuery(auditQuery(desk.workspaceId));
   const closing = closingRisk(p, audit ?? []);
+  // Scam alerts whose 72 hours are running and that nobody has started on.
+  const scams = scamCasesOf(audit ?? []).filter((c) => scamStage(c) === "waiting");
   const { data: decisions } = useSuspenseQuery(decisionsQuery(desk.workspaceId));
   const trends = usePortfolioTrends(p);
   const total = trends ? sumTrends([...trends.values()]) : null;
@@ -222,6 +225,14 @@ function ExposurePage() {
         <Stat label={t("term.uncovered")} value={f.eur(p.totals.uncovered)} tip={tip("formula.uncovered", t("term.uncovered"))} emphasis />
         <Stat label={t("term.expectedLoss")} value={f.eur(p.totals.expectedLoss)} sub={t("common.pdNote")} tip={tip("formula.expectedLoss", t("term.expectedLoss"))} />
       </section>
+      {scams.length > 0 ? (
+        <p className="mt-3 border border-act bg-act-soft px-4 py-2 text-sm">
+          {t("scam.exposureNote", { n: scams.length, at: f.dateTime(scams[0]!.due) })}{" "}
+          <Link to="/scams" className="font-medium underline underline-offset-4">
+            {t("scam.title")}
+          </Link>
+        </p>
+      ) : null}
       {closing.count > 0 ? (
         <p className="mt-3 border border-watch bg-watch-soft px-4 py-2 text-sm">
           {t("closure.exposureNote", { n: closing.count, amount: f.eur(closing.uncovered) })}{" "}

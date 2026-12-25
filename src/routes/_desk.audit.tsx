@@ -29,6 +29,7 @@ const GROUPS = {
   setting: (a: string) => a.startsWith("setting."),
   access: (a: string) => a.startsWith("access.") || a.startsWith("export."),
   task: (a: string) => a.startsWith("task.") || a.startsWith("note."),
+  scam: (a: string) => a.startsWith("scam."),
   remediation: (a: string) => a.startsWith("remediation."),
   closure: (a: string) => a.startsWith("closure."),
   credit: (a: string) => a.startsWith("credit."),

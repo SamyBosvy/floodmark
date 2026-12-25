@@ -219,7 +219,7 @@ type Fields = Record<string, unknown>;
 const isFields = (v: unknown): v is Fields => typeof v === "object" && v !== null && !Array.isArray(v);
 const list = (v: unknown) => (Array.isArray(v) ? v.join(", ") : typeof v === "string" ? v : "");
 /** Said already by the action's own name, or too long to repeat. */
-const NOT_SHOWN = new Set(["status", "kind", "text", "source", "type", "attempted", "snapshot", "snapshot_date", "task", "owner_id", "marks", "note", "review", "accounts", "figures", "standard", "conditions", "seats", "closure", "on", "lang", "left", "reserve", "plan", "start", "first"]);
+const NOT_SHOWN = new Set(["status", "kind", "text", "source", "type", "attempted", "snapshot", "snapshot_date", "task", "owner_id", "marks", "note", "review", "accounts", "figures", "standard", "conditions", "seats", "closure", "on", "lang", "left", "reserve", "plan", "start", "first", "case", "at", "answers", "late"]);
 
 /** What a log entry changed, in plain sentences. An unknown field is shown as it was stored rather than hidden. */
 export function useAuditChange() {
@@ -261,6 +261,11 @@ export function useAuditChange() {
       else if (k === "grade") out.push(`${t("credit.says")}: ${td(`credit.grade.${String(v)}`)}`);
       else if (k === "reserve_asked" && typeof v === "number") out.push(t("credit.asked", { reserve: f.eur(v) }));
       else if (k === "outcome") out.push(td(b["plan"] ? `plan.outcome.${String(v)}` : `credit.outcome.${String(v)}`));
+      else if (k === "trigger") out.push(td(`scam.trigger.${String(v)}`));
+      else if (k === "met_at") out.push(t("scam.metAt", { at: f.dateTime(String(v)) }));
+      else if (k === "due") out.push(t("scam.dueAt", { at: f.dateTime(String(v)) }));
+      else if (k === "result") out.push(td(`scam.found.${String(v)}`));
+      else if (k === "scam_kind") out.push(td(`scam.kind.${String(v)}`));
       else if (k === "measure") out.push(td(`plan.measure.${String(v)}`));
       else if (k === "length") out.push(t("credit.months", { n: Number(v) }));
       else if (k === "causes" && Array.isArray(v)) out.push(v.map((x) => td(`disputeReason.${String(x)}`)).join(", "));

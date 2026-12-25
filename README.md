@@ -4,7 +4,7 @@ A merchant-risk desk for a payments company. It answers one question:
 
 > If a merchant collapsed or was flooded with chargebacks today, how much would we lose, and what should we do about it?
 
-**[Open the app](https://floodmark-risk.lovable.app)** (the demo needs no account) · **[Case study](https://floodmark-risk.lovable.app/about)**
+**[Open the app](https://floodmark.samybosvy.com)** (the demo needs no account) · **[Case study](https://floodmark.samybosvy.com/about)**
 
 Portfolio project by Samy Bosvy. All data is synthetic: Northwind Payments, its 150 merchants and its staff are fictional. The app is not connected to Visa, Mastercard, any bank or any acquirer, and it never moves money.
 

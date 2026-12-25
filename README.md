@@ -4,6 +4,8 @@ A merchant-risk desk for a payments company. It answers one question:
 
 > If a merchant collapsed or was flooded with chargebacks today, how much would we lose, and what should we do about it?
 
+**[Open the app](https://floodmark-risk.lovable.app)** (the demo needs no account) · **[Case study](https://floodmark-risk.lovable.app/about)**
+
 Portfolio project by Samy Bosvy. All data is synthetic: Northwind Payments, its 150 merchants and its staff are fictional. The app is not connected to Visa, Mastercard, any bank or any acquirer, and it never moves money.
 
 ## The case that runs through it
@@ -86,3 +88,5 @@ The database tests also need a local PostgreSQL and are skipped without one.
 - Scheme thresholds come from public summaries. Check them against the current scheme rules before any real use.
 - Failure rates per band are assumptions, not a validated model.
 - Out of scope: merchant onboarding, anti-money-laundering alerts, lending, and sending emails.
+
+© 2026 Samy Bosvy. All rights reserved. See [LICENSE](LICENSE).

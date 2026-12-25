@@ -4,10 +4,11 @@ import { z } from "zod";
 import { Switch } from "@/components/ui/switch";
 import { Empty, FormulaTip, LevelTag, PageHeader, Panel, Tag } from "@/components/desk/bits";
 import { EarlyRefund } from "@/components/desk/EarlyRefund";
+import { SchemeMonitor } from "@/components/desk/SchemeMonitor";
 import { useFmt } from "@/hooks/use-fmt";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
-import { disputesQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
+import { disputesQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { useDesk } from "@/lib/desk/session";
 import type { Level } from "@/lib/risk";
 import { cn } from "@/lib/utils";
@@ -15,10 +16,11 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_desk/monitor")({
   validateSearch: z.object({ all: z.boolean().optional().catch(undefined), view: z.string().optional(), m: z.string().optional() }),
   head: () => ({ meta: [{ title: `${en.monitor.title} · ${en.app.name}` }, { name: "description", content: en.monitor.lead }] }),
-  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, disputesQuery]),
+  loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, disputesQuery, evidenceQuery]),
   component: MonitorPage,
 });
 
+const VIEWS = ["month", "schemes", "early"] as const;
 const RANK: Record<Level, number> = { act: 2, watch: 1, safe: 0 };
 
 function MonitorPage() {
@@ -27,18 +29,18 @@ function MonitorPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: p } = useSuspenseQuery(portfolioQuery(desk.workspaceId));
-  const early = search.view === "early";
+  const view = VIEWS.find((x) => x === search.view) ?? "month";
   return (
     <>
-      <PageHeader title={t("monitor.title")} lead={t(early ? "early.lead" : "monitor.lead")} />
+      <PageHeader title={t("monitor.title")} lead={t(view === "early" ? "early.lead" : view === "schemes" ? "schemes.lead" : "monitor.lead")} />
       <div role="tablist" className="mb-4 inline-flex border">
-        {([false, true] as const).map((x) => (
-          <button key={String(x)} type="button" role="tab" aria-selected={early === x} onClick={() => navigate({ to: ".", search: x ? { view: "early" } : {}, replace: true })} className={cn("tap px-3 text-sm font-medium", early === x ? "bg-primary text-primary-foreground" : "bg-card hover:bg-accent")}>
-            {t(x ? "early.tab" : "monitor.tab")}
+        {VIEWS.map((x) => (
+          <button key={x} type="button" role="tab" aria-selected={view === x} onClick={() => navigate({ to: ".", search: x === "month" ? {} : { view: x }, replace: true })} className={cn("tap px-3 text-sm font-medium", view === x ? "bg-primary text-primary-foreground" : "bg-card hover:bg-accent")}>
+            {t(x === "early" ? "early.tab" : x === "schemes" ? "schemes.tab" : "monitor.tab")}
           </button>
         ))}
       </div>
-      {early ? <EarlyRefund p={p} merchant={search.m} onMerchant={(m) => navigate({ to: ".", search: { view: "early", m }, replace: true, resetScroll: false })} /> : <MonthRatios />}
+      {view === "early" ? <EarlyRefund p={p} merchant={search.m} onMerchant={(m) => navigate({ to: ".", search: { view: "early", m }, replace: true, resetScroll: false })} /> : view === "schemes" ? <SchemeMonitor p={p} /> : <MonthRatios />}
     </>
   );
 }

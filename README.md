@@ -29,6 +29,7 @@ An analyst's draft asks for a €43,200 reserve. It rests on data that is 11 day
 - **Merchants list:** ready-made and personal views, sorting on any figure, CSV export, and two merchants side by side.
 - **Notes and tasks:** on each merchant and in one list, with an owner and a due date. They are entries in the audit log, so they stay on record.
 - **Credit reviews:** what a merchant's own accounts say about its ability to pay customers back, the reserve that follows, a decision by a Risk Lead or a committee depending on size, and a one-page committee memo.
+- **Visa and Mastercard programmes:** Northwind's own ratio in each scheme's eyes, the merchants that push it up, what is left out, Mastercard's fines month by month, and the rules with their date and source.
 - **Deliveries:** money paid for orders not delivered yet, by delivery date, against the reserve. Three triggers prepare a reserve raise with its amount and reason; a person sends it and a second one approves.
 - **Scam alerts:** the queue behind Mastercard's rule 7.2.1: 72 hours to start an investigation, five questions, a second person, then the block. A collapse in card approvals is found in the figures.
 - **Card-testing attack:** three made-up attacks played against four limits, with what gets through, what the thief finds and how many real customers each limit turns away.

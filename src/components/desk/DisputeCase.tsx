@@ -110,49 +110,53 @@ export function SchemeRules() {
   };
   return (
     <Panel title={t("desk.rules.title")} hint={t("desk.rules.hint")}>
-      <table className="w-full text-left text-sm">
-        <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-          <tr>
-            <th className={th}>{t("desk.winRateCol.reason")}</th>
-            {(["visa", "mastercard"] as Network[]).map((n) => (
-              <th key={n} className={th}>
-                {t(`network.${n}`)}
-              </th>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+            <tr>
+              <th className={th}>{t("desk.winRateCol.reason")}</th>
+              {(["visa", "mastercard"] as Network[]).map((n) => (
+                <th key={n} className={th}>
+                  {t(`network.${n}`)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {REASONS.map((r) => (
+              <tr key={r}>
+                <td className="px-4 py-2">{t(`disputeReason.${r}`)}</td>
+                <td className="num px-4 py-2">{SCHEME_CODES.visa[r]}</td>
+                <td className="num px-4 py-2">{SCHEME_CODES.mastercard[r]}</td>
+              </tr>
             ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {REASONS.map((r) => (
-            <tr key={r}>
-              <td className="px-4 py-2">{t(`disputeReason.${r}`)}</td>
-              <td className="num px-4 py-2">{SCHEME_CODES.visa[r]}</td>
-              <td className="num px-4 py-2">{SCHEME_CODES.mastercard[r]}</td>
+          </tbody>
+        </table>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full border-t text-left text-sm">
+          <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+            <tr>
+              <th className={th}>{t("desk.rules.path")}</th>
+              <th className={th}>{t("desk.rules.reply")}</th>
+              <th className={th}>{t("desk.rules.pushBack")}</th>
+              <th className={th}>{t("desk.rules.answer")}</th>
+              <th className={th}>{t("desk.rules.file")}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <table className="w-full border-t text-left text-sm">
-        <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-          <tr>
-            <th className={th}>{t("desk.rules.path")}</th>
-            <th className={th}>{t("desk.rules.reply")}</th>
-            <th className={th}>{t("desk.rules.pushBack")}</th>
-            <th className={th}>{t("desk.rules.answer")}</th>
-            <th className={th}>{t("desk.rules.file")}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {ROUTE_NAMES.map((r) => (
-            <tr key={r}>
-              <td className="px-4 py-2">{t(`desk.rules.route.${r}`)}</td>
-              <td className="px-4 py-2">{days(r, "reply")}</td>
-              <td className="px-4 py-2">{days(r, r === "visa_fraud" ? "answer" : "escalation")}</td>
-              <td className="px-4 py-2">{days(r, "response")}</td>
-              <td className="px-4 py-2">{days(r, "arbitration")}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y">
+            {ROUTE_NAMES.map((r) => (
+              <tr key={r}>
+                <td className="px-4 py-2">{t(`desk.rules.route.${r}`)}</td>
+                <td className="px-4 py-2">{days(r, "reply")}</td>
+                <td className="px-4 py-2">{days(r, r === "visa_fraud" ? "answer" : "escalation")}</td>
+                <td className="px-4 py-2">{days(r, "response")}</td>
+                <td className="px-4 py-2">{days(r, "arbitration")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <div className="space-y-1 border-t px-4 py-3 text-xs text-muted-foreground">
         <p>{t("desk.rules.desk")}</p>
         <p>

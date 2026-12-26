@@ -119,51 +119,53 @@ function ComparePage() {
         </Panel>
       ) : (
         <Panel>
-          <table className="w-full table-fixed text-left text-sm">
-            <colgroup>
-              <col className="w-[25%]" />
-              <col />
-              <col />
-            </colgroup>
-            <thead className="border-b">
-              <tr>
-                <td className="px-4 py-3 text-xs text-muted-foreground">{t("compare.legend")}</td>
-                {[a, b].map((v) => (
-                  <th key={v.m.id} scope="col" className="px-4 py-3 text-base font-semibold">
-                    <Link to="/merchants/$merchantId" params={{ merchantId: v.m.id }} className="mr-2 underline underline-offset-4">
-                      {v.m.name}
-                    </Link>
-                    <BandTag band={v.band} />
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            {groups.map((g) => (
-              <tbody key={g.title} className="divide-y border-b">
+          <div className="overflow-x-auto">
+            <table className="w-full table-fixed text-left text-sm">
+              <colgroup>
+                <col className="w-[25%]" />
+                <col />
+                <col />
+              </colgroup>
+              <thead className="border-b">
                 <tr>
-                  <th colSpan={3} scope="rowgroup" className="bg-muted px-4 py-1.5 text-xs font-semibold">
-                    {g.title}
-                  </th>
+                  <td className="px-4 py-3 text-xs text-muted-foreground">{t("compare.legend")}</td>
+                  {[a, b].map((v) => (
+                    <th key={v.m.id} scope="col" className="px-4 py-3 text-base font-semibold">
+                      <Link to="/merchants/$merchantId" params={{ merchantId: v.m.id }} className="mr-2 underline underline-offset-4">
+                        {v.m.name}
+                      </Link>
+                      <BandTag band={v.band} />
+                    </th>
+                  ))}
                 </tr>
-                {g.lines.map((l) => {
-                  const [x, y] = [l.risk?.(a) ?? 0, l.risk?.(b) ?? 0];
-                  return (
-                    <tr key={l.label}>
-                      <th scope="row" className="px-4 py-2 font-normal text-muted-foreground">
-                        {l.label}
-                      </th>
-                      {([[a, x > y], [b, y > x]] as const).map(([v, worse]) => (
-                        <td key={v.m.id} className={cn("num px-4 py-2", worse && "bg-act-soft font-semibold")}>
-                          {l.show(v)}
-                          {worse ? <span className="sr-only"> ({t("compare.riskier")})</span> : null}
-                        </td>
-                      ))}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            ))}
-          </table>
+              </thead>
+              {groups.map((g) => (
+                <tbody key={g.title} className="divide-y border-b">
+                  <tr>
+                    <th colSpan={3} scope="rowgroup" className="bg-muted px-4 py-1.5 text-xs font-semibold">
+                      {g.title}
+                    </th>
+                  </tr>
+                  {g.lines.map((l) => {
+                    const [x, y] = [l.risk?.(a) ?? 0, l.risk?.(b) ?? 0];
+                    return (
+                      <tr key={l.label}>
+                        <th scope="row" className="px-4 py-2 font-normal text-muted-foreground">
+                          {l.label}
+                        </th>
+                        {([[a, x > y], [b, y > x]] as const).map(([v, worse]) => (
+                          <td key={v.m.id} className={cn("num px-4 py-2", worse && "bg-act-soft font-semibold")}>
+                            {l.show(v)}
+                            {worse ? <span className="sr-only"> ({t("compare.riskier")})</span> : null}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              ))}
+            </table>
+          </div>
           {lines[0] && lines[1] ? (
             <div className="grid sm:grid-cols-2 sm:divide-x lg:ml-[25%]">
               {([[a, lines[0]], [b, lines[1]]] as const).map(([v, points]) => (

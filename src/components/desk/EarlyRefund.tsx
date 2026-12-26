@@ -160,62 +160,66 @@ export function EarlyRefund({ p, merchant, onMerchant }: { p: Portfolio; merchan
             {r.byReason.length === 0 ? (
               <Empty>{t("early.none")}</Empty>
             ) : (
-              <table className="w-full text-left text-sm">
-                <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className={th2}>{t("desk.winRateCol.reason")}</th>
-                    <th className={cn(th2, "text-right")}>{t("early.col.count")}</th>
-                    <th className={cn(th2, "text-right")}>{t("early.col.wait")}</th>
-                    <th className={cn(th2, "text-right")}>{t("early.col.refund")}</th>
-                    <th className={cn(th2, "text-right")}>{t("early.col.extra")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {r.byReason.map((x) => (
-                    <tr key={x.reason}>
-                      <td className="px-4 py-2">{t(`disputeReason.${x.reason}`)}</td>
-                      <td className="num px-4 py-2 text-right">{x.count}</td>
-                      <td className="num px-4 py-2 text-right">{f.eur(x.wait)}</td>
-                      <td className="num px-4 py-2 text-right">{f.eur(x.refund)}</td>
-                      <td className={cn("num px-4 py-2 text-right font-medium", x.extra > 0 ? "text-act" : "text-safe")}>{money(x.extra)}</td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+                    <tr>
+                      <th className={th2}>{t("desk.winRateCol.reason")}</th>
+                      <th className={cn(th2, "text-right")}>{t("early.col.count")}</th>
+                      <th className={cn(th2, "text-right")}>{t("early.col.wait")}</th>
+                      <th className={cn(th2, "text-right")}>{t("early.col.refund")}</th>
+                      <th className={cn(th2, "text-right")}>{t("early.col.extra")}</th>
                     </tr>
-                  ))}
-                  <tr className="border-t-2 font-medium">
-                    <td className="px-4 py-2">{t("common.total")}</td>
-                    <td className="num px-4 py-2 text-right">{r.refunded}</td>
-                    <td className="num px-4 py-2 text-right">{f.eur(r.wait)}</td>
-                    <td className="num px-4 py-2 text-right">{f.eur(r.refund)}</td>
-                    <td className="num px-4 py-2 text-right">{money(r.extra)}</td>
-                  </tr>
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y">
+                    {r.byReason.map((x) => (
+                      <tr key={x.reason}>
+                        <td className="px-4 py-2">{t(`disputeReason.${x.reason}`)}</td>
+                        <td className="num px-4 py-2 text-right">{x.count}</td>
+                        <td className="num px-4 py-2 text-right">{f.eur(x.wait)}</td>
+                        <td className="num px-4 py-2 text-right">{f.eur(x.refund)}</td>
+                        <td className={cn("num px-4 py-2 text-right font-medium", x.extra > 0 ? "text-act" : "text-safe")}>{money(x.extra)}</td>
+                      </tr>
+                    ))}
+                    <tr className="border-t-2 font-medium">
+                      <td className="px-4 py-2">{t("common.total")}</td>
+                      <td className="num px-4 py-2 text-right">{r.refunded}</td>
+                      <td className="num px-4 py-2 text-right">{f.eur(r.wait)}</td>
+                      <td className="num px-4 py-2 text-right">{f.eur(r.refund)}</td>
+                      <td className="num px-4 py-2 text-right">{money(r.extra)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             )}
           </Panel>
         </div>
       </div>
 
       <Panel className="mt-6" title={t("early.toolsTitle")} hint={t("early.toolsHint")}>
-        <table className="w-full text-left text-sm">
-          <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-            <tr>
-              {(["name", "how", "time", "counts"] as const).map((k) => (
-                <th key={k} className={th2}>
-                  {t(`early.toolCol.${k}`)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y align-top">
-            {TOOLS.map((x) => (
-              <tr key={x}>
-                <td className="px-4 py-2 font-medium">{t(`early.tool.${x}.name`)}</td>
-                <td className="px-4 py-2">{t(`early.tool.${x}.how`)}</td>
-                <td className="px-4 py-2">{t(`early.tool.${x}.time`)}</td>
-                <td className="px-4 py-2">{t(`early.tool.${x}.counts`)}</td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+              <tr>
+                {(["name", "how", "time", "counts"] as const).map((k) => (
+                  <th key={k} className={th2}>
+                    {t(`early.toolCol.${k}`)}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y align-top">
+              {TOOLS.map((x) => (
+                <tr key={x}>
+                  <td className="px-4 py-2 font-medium">{t(`early.tool.${x}.name`)}</td>
+                  <td className="px-4 py-2">{t(`early.tool.${x}.how`)}</td>
+                  <td className="px-4 py-2">{t(`early.tool.${x}.time`)}</td>
+                  <td className="px-4 py-2">{t(`early.tool.${x}.counts`)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <p className="border-t px-4 py-3 text-xs text-muted-foreground">
           {t("early.limits")} {t("desk.rules.checked", { date: f.date(PREVENTION_SOURCES.checkedOn) })}{" "}
           {(["visaRatio", "fraudReports", "tools", "toolPrices", "disputeFee"] as const).map((k, i) => (

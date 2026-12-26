@@ -178,30 +178,32 @@ function FineLadder({ p }: { p: Portfolio }) {
           </p>
         )}
       </div>
-      <table className="w-full text-left text-sm">
-        <thead className="border-y bg-muted text-xs text-muted-foreground">
-          <tr>
-            <th className={cn(cell, "font-medium")}>{t("schemes.fineCol.month")}</th>
-            <th className={cn(cell, "text-right font-medium")}>{t("schemes.fineCol.ecm")}</th>
-            <th className={cn(cell, "text-right font-medium")}>{t("schemes.fineCol.high")}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {FINE_STEPS.map((s) => {
-            const here = months >= s.from && months <= s.to;
-            return (
-              <tr key={s.from} className={cn(here && "bg-accent font-medium")}>
-                <td className={cell}>{s.to === Infinity ? t("schemes.fromMonth", { n: s.from }) : s.from === s.to ? s.from : `${s.from}–${s.to}`}</td>
-                <td className={cn(cell, "num text-right")}>{f.eur(s.ecm)}</td>
-                <td className={cn(cell, "num text-right")}>
-                  {f.eur(s.high)}
-                  {s.from >= PROGRAMMES.recovery.fromMonth ? " +" : ""}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-y bg-muted text-xs text-muted-foreground">
+            <tr>
+              <th className={cn(cell, "font-medium")}>{t("schemes.fineCol.month")}</th>
+              <th className={cn(cell, "text-right font-medium")}>{t("schemes.fineCol.ecm")}</th>
+              <th className={cn(cell, "text-right font-medium")}>{t("schemes.fineCol.high")}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {FINE_STEPS.map((s) => {
+              const here = months >= s.from && months <= s.to;
+              return (
+                <tr key={s.from} className={cn(here && "bg-accent font-medium")}>
+                  <td className={cell}>{s.to === Infinity ? t("schemes.fromMonth", { n: s.from }) : s.from === s.to ? s.from : `${s.from}–${s.to}`}</td>
+                  <td className={cn(cell, "num text-right")}>{f.eur(s.ecm)}</td>
+                  <td className={cn(cell, "num text-right")}>
+                    {f.eur(s.high)}
+                    {s.from >= PROGRAMMES.recovery.fromMonth ? " +" : ""}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       <p className="border-t px-4 py-3 text-xs text-muted-foreground">
         {t("schemes.fineNote", { fee: f.eur(PROGRAMMES.recovery.perChargeback), n: PROGRAMMES.recovery.above })} {near ? t("schemes.nearest", { name: near.m.name, count: near.metrics.mc_chargebacks_mtd, n: th.mcMinChargebacks }) : null}
       </p>
@@ -234,36 +236,38 @@ function RuleTable({ p }: { p: Portfolio }) {
   const cell = "px-4 py-2 align-top";
   return (
     <Panel title={t("schemes.rulesTitle", { date: f.date(PROGRAMMES.checkedOn) })} hint={t("schemes.rulesHint")}>
-      <table className="w-full text-left text-sm">
-        <thead className="border-b bg-muted text-xs text-muted-foreground">
-          <tr>
-            {(["rule", "line", "min", "since", "source"] as const).map((k) => (
-              <th key={k} className={cn(cell, "font-medium")}>
-                {t(`schemes.ruleCol.${k}`)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {rows.map((r) => (
-            <tr key={r.key}>
-              <td className={cell}>
-                <span className="font-medium">{t(`network.${r.scheme}`)}</span>: {t(`schemes.rule.${r.key}` as TKey)}
-              </td>
-              <td className={cn(cell, "num")}>{r.line}</td>
-              <td className={cell}>{r.min}</td>
-              <td className={cell}>
-                {r.planned ? <Tag level="neutral">{t("schemes.reported", { date: f.date(r.since) })}</Tag> : r.since ? f.date(r.since) : t("schemes.inForce")}
-              </td>
-              <td className={cell}>
-                <a href={PROGRAMME_SOURCES[r.source]} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-                  {t(`schemes.source.${r.source}`)}
-                </a>
-              </td>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b bg-muted text-xs text-muted-foreground">
+            <tr>
+              {(["rule", "line", "min", "since", "source"] as const).map((k) => (
+                <th key={k} className={cn(cell, "font-medium")}>
+                  {t(`schemes.ruleCol.${k}`)}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y">
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td className={cell}>
+                  <span className="font-medium">{t(`network.${r.scheme}`)}</span>: {t(`schemes.rule.${r.key}` as TKey)}
+                </td>
+                <td className={cn(cell, "num")}>{r.line}</td>
+                <td className={cell}>{r.min}</td>
+                <td className={cell}>
+                  {r.planned ? <Tag level="neutral">{t("schemes.reported", { date: f.date(r.since) })}</Tag> : r.since ? f.date(r.since) : t("schemes.inForce")}
+                </td>
+                <td className={cell}>
+                  <a href={PROGRAMME_SOURCES[r.source]} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                    {t(`schemes.source.${r.source}`)}
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="border-t px-4 py-3 text-xs text-muted-foreground">
         {t("schemes.rulesNote")}{" "}
         <a href={PROGRAMME_SOURCES.visaFee} target="_blank" rel="noreferrer" className="underline underline-offset-4">

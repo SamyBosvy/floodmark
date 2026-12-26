@@ -303,26 +303,28 @@ function ProposeForm() {
         <Panel title={`${t("calc.before")} / ${t("calc.after")}`} hint={v.m.name}>
           {effect ? (
             <div aria-live="polite">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-2 font-medium" />
-                    <th className="px-4 py-2 text-right font-medium">{t("calc.before")}</th>
-                    <th className="px-4 py-2 text-right font-medium">{t(effect.buildDays > 0 ? "calc.afterFull" : "calc.after")}</th>
-                    <th className="hidden px-4 py-2 text-right font-medium @lg:table-cell">{t("calc.change")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {rowsOut.map(([k, a, b]) => (
-                    <tr key={k}>
-                      <td className="px-4 py-2.5">{t(k)}</td>
-                      <td className="num whitespace-nowrap px-4 py-2.5 text-right text-muted-foreground">{f.eur(a)}</td>
-                      <td className="num whitespace-nowrap px-4 py-2.5 text-right text-base font-medium">{f.eur(b)}</td>
-                      <td className="num hidden whitespace-nowrap px-4 py-2.5 text-right @lg:table-cell">{b - a === 0 ? "–" : `${b - a > 0 ? "+" : "−"}${f.eur(Math.abs(b - a))}`}</td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-2 font-medium" />
+                      <th className="px-4 py-2 text-right font-medium">{t("calc.before")}</th>
+                      <th className="px-4 py-2 text-right font-medium">{t(effect.buildDays > 0 ? "calc.afterFull" : "calc.after")}</th>
+                      <th className="hidden px-4 py-2 text-right font-medium @lg:table-cell">{t("calc.change")}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y">
+                    {rowsOut.map(([k, a, b]) => (
+                      <tr key={k}>
+                        <td className="px-4 py-2.5">{t(k)}</td>
+                        <td className="num whitespace-nowrap px-4 py-2.5 text-right text-muted-foreground">{f.eur(a)}</td>
+                        <td className="num whitespace-nowrap px-4 py-2.5 text-right text-base font-medium">{f.eur(b)}</td>
+                        <td className="num hidden whitespace-nowrap px-4 py-2.5 text-right @lg:table-cell">{b - a === 0 ? "–" : `${b - a > 0 ? "+" : "−"}${f.eur(Math.abs(b - a))}`}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               <p className="border-t px-4 py-3 text-sm">
                 {effect.after.uncovered > 0 ? t("merchant.coverLine", { uncovered: f.eur(effect.after.uncovered), share: f.pct(effect.after.coveredShare) }) : t("merchant.fullyCovered")}
               </p>

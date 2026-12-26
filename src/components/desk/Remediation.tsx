@@ -156,34 +156,36 @@ export function PlanForm({ v, p, days, disputes }: { v: MerchantView; p: Portfol
             <Causes list={causes} />
           </Panel>
           <Panel title={t("plan.targets")} hint={t("plan.targetsHint")}>
-            <table className="w-full text-left text-sm">
-              <thead className="border-b bg-muted text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2 font-medium">{t("plan.month")}</th>
-                  {PLAN_SCHEMES.map((s) => (
-                    <th key={s} className="px-4 py-2 text-right font-medium">
-                      {t(`network.${s}`)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {Array.from({ length }, (_, i) => i + 1).map((n) => (
-                  <tr key={n}>
-                    <td className="px-4 py-2">{f.month(`${nextMonth(month, n)}-01`)}</td>
-                    {PLAN_SCHEMES.map((s) => {
-                      const target = targetOf(start[s], n, length, th);
-                      return (
-                        <td key={s} className="px-3 py-2 text-right">
-                          <span className="num whitespace-nowrap">{t("plan.below", { x: f.pct(target, 2) })}</span>
-                          <span className="block text-xs text-muted-foreground">{t("plan.atMost", { n: allowedEvents(target, last[s].payments, th) })}</span>
-                        </td>
-                      );
-                    })}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b bg-muted text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-2 font-medium">{t("plan.month")}</th>
+                    {PLAN_SCHEMES.map((s) => (
+                      <th key={s} className="px-4 py-2 text-right font-medium">
+                        {t(`network.${s}`)}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y">
+                  {Array.from({ length }, (_, i) => i + 1).map((n) => (
+                    <tr key={n}>
+                      <td className="px-4 py-2">{f.month(`${nextMonth(month, n)}-01`)}</td>
+                      {PLAN_SCHEMES.map((s) => {
+                        const target = targetOf(start[s], n, length, th);
+                        return (
+                          <td key={s} className="px-3 py-2 text-right">
+                            <span className="num whitespace-nowrap">{t("plan.below", { x: f.pct(target, 2) })}</span>
+                            <span className="block text-xs text-muted-foreground">{t("plan.atMost", { n: allowedEvents(target, last[s].payments, th) })}</span>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </Panel>
         </div>
         <Panel title={t("plan.formTitle")}>
@@ -242,36 +244,38 @@ function MonthTable({ progress, line }: { progress: PlanProgress[]; line: number
   const { t } = useI18n();
   const f = useFmt();
   return (
-    <table className="w-full text-left text-sm">
-      <thead className="border-y bg-muted text-xs text-muted-foreground">
-        <tr>
-          <th className="px-4 py-2 font-medium">{t("plan.month")}</th>
-          {PLAN_SCHEMES.map((s) => (
-            <th key={s} className="px-4 py-2 text-right font-medium">
-              {t(`network.${s}`)}
-            </th>
-          ))}
-          <th className="px-4 py-2 font-medium">{t("common.status")}</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y">
-        {progress.map((m) => (
-          <tr key={m.month} className="align-top">
-            <td className="px-4 py-2">{f.month(`${m.month}-01`)}</td>
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <thead className="border-y bg-muted text-xs text-muted-foreground">
+          <tr>
+            <th className="px-4 py-2 font-medium">{t("plan.month")}</th>
             {PLAN_SCHEMES.map((s) => (
-              <td key={s} className="px-4 py-2 text-right">
-                <span className={cn("num", !m.met[s] && "font-semibold text-act")}>{f.pct(m[s].ratio, 2)}</span>
-                <span className="block text-xs text-muted-foreground">{t("plan.targetWas", { x: f.pct(m.targets[s], 2), n: m[s].events })}</span>
-              </td>
+              <th key={s} className="px-4 py-2 text-right font-medium">
+                {t(`network.${s}`)}
+              </th>
             ))}
-            <td className="space-y-1 px-4 py-2">
-              <Tag level={m.verdict === "met" ? "safe" : m.verdict === "missed" ? "act" : "neutral"}>{t(`plan.verdict.${m.verdict}`)}</Tag>
-              {m.clean && m.verdict !== "running" ? <span className="block text-xs text-muted-foreground">{t(PLAN_SCHEMES.some((s) => m[s].ratio >= line) ? "plan.tooFew" : "plan.cleanMonth")}</span> : null}
-            </td>
+            <th className="px-4 py-2 font-medium">{t("common.status")}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody className="divide-y">
+          {progress.map((m) => (
+            <tr key={m.month} className="align-top">
+              <td className="px-4 py-2">{f.month(`${m.month}-01`)}</td>
+              {PLAN_SCHEMES.map((s) => (
+                <td key={s} className="px-4 py-2 text-right">
+                  <span className={cn("num", !m.met[s] && "font-semibold text-act")}>{f.pct(m[s].ratio, 2)}</span>
+                  <span className="block text-xs text-muted-foreground">{t("plan.targetWas", { x: f.pct(m.targets[s], 2), n: m[s].events })}</span>
+                </td>
+              ))}
+              <td className="space-y-1 px-4 py-2">
+                <Tag level={m.verdict === "met" ? "safe" : m.verdict === "missed" ? "act" : "neutral"}>{t(`plan.verdict.${m.verdict}`)}</Tag>
+                {m.clean && m.verdict !== "running" ? <span className="block text-xs text-muted-foreground">{t(PLAN_SCHEMES.some((s) => m[s].ratio >= line) ? "plan.tooFew" : "plan.cleanMonth")}</span> : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

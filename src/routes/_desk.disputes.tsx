@@ -262,31 +262,33 @@ function DisputesPage() {
               <div className="space-y-6">
                 <DisputeDetail key={selected.id} d={selected} merchantName={names.get(selected.merchant_id) ?? ""} evidence={byDispute.get(selected.id) ?? []} advice={advise(selected)} winRate={winRates[selected.reason].rate} state={states.get(selected.id)!} today={p.today} />
                 <Panel title={t("desk.winRateTitle")} hint={t("desk.fraudReportNote")}>
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-                      <tr>
-                        <th className="px-4 py-2 font-medium">{t("desk.winRateCol.reason")}</th>
-                        <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.won")}</th>
-                        <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.lost")}</th>
-                        <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.rate")}</th>
-                        <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.above")}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {REASONS.map((r) => {
-                        const w = winRates[r];
-                        return (
-                          <tr key={r}>
-                            <td className="px-4 py-2">{t(`disputeReason.${r}`)}</td>
-                            <td className="num px-4 py-2 text-right">{w.won}</td>
-                            <td className="num px-4 py-2 text-right">{w.lost}</td>
-                            <td className="num px-4 py-2 text-right font-medium">{w.rate === null ? "–" : f.pct(w.rate)}</td>
-                            <td className="num px-4 py-2 text-right">{w.rate ? f.eur(REPLY_COST_EUR / w.rate) : "–"}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+                        <tr>
+                          <th className="px-4 py-2 font-medium">{t("desk.winRateCol.reason")}</th>
+                          <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.won")}</th>
+                          <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.lost")}</th>
+                          <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.rate")}</th>
+                          <th className="px-4 py-2 text-right font-medium">{t("desk.winRateCol.above")}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {REASONS.map((r) => {
+                          const w = winRates[r];
+                          return (
+                            <tr key={r}>
+                              <td className="px-4 py-2">{t(`disputeReason.${r}`)}</td>
+                              <td className="num px-4 py-2 text-right">{w.won}</td>
+                              <td className="num px-4 py-2 text-right">{w.lost}</td>
+                              <td className="num px-4 py-2 text-right font-medium">{w.rate === null ? "–" : f.pct(w.rate)}</td>
+                              <td className="num px-4 py-2 text-right">{w.rate ? f.eur(REPLY_COST_EUR / w.rate) : "–"}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                   <p className="border-t px-4 py-2 text-xs text-muted-foreground">{t("desk.costNote", { cost: f.eur(REPLY_COST_EUR) })}</p>
                 </Panel>
                 <SchemeRules />

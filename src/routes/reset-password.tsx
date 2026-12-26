@@ -7,8 +7,8 @@ import { Label } from "@/components/ui/label";
 import { PublicShell } from "@/components/desk/PublicShell";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
-import { writeDemoRole } from "@/lib/desk/session";
 import { supabase } from "@/integrations/supabase/client";
+import { leaveDemo } from "@/lib/desk/leave-demo";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -56,7 +56,7 @@ function ResetPage() {
     const { error: err } = await supabase.auth.updateUser({ password });
     setBusy(false);
     if (err) return setError(t(err.message.toLowerCase().includes("password") ? "auth.errors.weak" : "auth.errors.generic"));
-    writeDemoRole(null);
+    leaveDemo();
     navigate({ to: "/exposure", replace: true });
   };
 

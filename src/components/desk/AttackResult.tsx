@@ -38,15 +38,17 @@ export function AttackChart({ run, hours }: { run: Run; hours: number }) {
           {t("attack.legendStopped", { n: f.num(run.tried - run.through) })}
         </span>
       </figcaption>
-      <table className="sr-only">
-        <tbody>
-          {run.steps.map((s, i) => (
-            <tr key={i}>
-              <td>{t("attack.step", { from: from(i), to: from(i + 1), tried: f.num(s.tried), through: f.num(s.through) })}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="sr-only">
+        <table>
+          <tbody>
+            {run.steps.map((s, i) => (
+              <tr key={i}>
+                <td>{t("attack.step", { from: from(i), to: from(i + 1), tried: f.num(s.tried), through: f.num(s.through) })}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

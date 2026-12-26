@@ -28,26 +28,28 @@ function ReleaseTable({ f: figures, d, done, on }: { f: ClosingFigures; d: Closi
   const th = "px-4 py-2 font-medium";
   return (
     <>
-      <table className="w-full text-left text-sm">
-        <thead className="border-b bg-muted text-xs text-muted-foreground">
-          <tr>
-            <th className={th}>{t("common.date")}</th>
-            <th className="py-2 font-medium">{t("closure.after")}</th>
-            <th className="py-2 pl-2 text-right font-medium">{t("closure.goesBack")}</th>
-            <th className="py-2 pl-2 pr-4 text-right font-medium">{t("closure.kept")}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {steps.map((s) => (
-            <tr key={s.on} className={cn(on && s.on <= on && "bg-accent")}>
-              <td className="num whitespace-nowrap px-4 py-2">{f.date(s.on)}</td>
-              <td className="py-2 text-xs text-muted-foreground">{t(s.on === lastDispute(d) ? "closure.step.end" : s.on === d.lastDelivery ? "closure.step.delivery" : s.on === d.lastDay ? "closure.step.lastDay" : "closure.step.half")}</td>
-              <td className="num py-2 pl-2 text-right">{f.eur(s.release)}</td>
-              <td className="num py-2 pl-2 pr-4 text-right">{f.eur(s.keep)}</td>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b bg-muted text-xs text-muted-foreground">
+            <tr>
+              <th className={th}>{t("common.date")}</th>
+              <th className="py-2 font-medium">{t("closure.after")}</th>
+              <th className="py-2 pl-2 text-right font-medium">{t("closure.goesBack")}</th>
+              <th className="py-2 pl-2 pr-4 text-right font-medium">{t("closure.kept")}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y">
+            {steps.map((s) => (
+              <tr key={s.on} className={cn(on && s.on <= on && "bg-accent")}>
+                <td className="num whitespace-nowrap px-4 py-2">{f.date(s.on)}</td>
+                <td className="py-2 text-xs text-muted-foreground">{t(s.on === lastDispute(d) ? "closure.step.end" : s.on === d.lastDelivery ? "closure.step.delivery" : s.on === d.lastDay ? "closure.step.lastDay" : "closure.step.half")}</td>
+                <td className="num py-2 pl-2 text-right">{f.eur(s.release)}</td>
+                <td className="num py-2 pl-2 pr-4 text-right">{f.eur(s.keep)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {done !== undefined ? <p className="border-t px-4 py-2 text-sm">{t("closure.releasedSoFar", { amount: f.eur(done), all: f.eur(figures.reserve) })}</p> : null}
     </>
   );

@@ -53,19 +53,21 @@ export function BuildUp({ effect, today }: { effect: ProposalEffect; today: stri
     <div className="border-t">
       <h3 className="px-4 pt-3 text-sm font-semibold">{t("calc.buildTitle")}</h3>
       <p className="px-4 text-xs text-muted-foreground">{t("calc.buildNote", { days: f.days(effect.buildDays) })}</p>
-      <table className="mt-2 w-full text-left text-sm">
-        <thead className="text-xs text-muted-foreground">
-          <tr>
-            <th className="px-4 py-1 font-medium">{t("calc.buildDate")}</th>
-            <th className="px-4 py-1 text-right font-medium">{t("term.reserve")}</th>
-            <th className="px-4 py-1 text-right font-medium">{t("term.uncovered")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {buildCheckpoints(effect.buildDays).map((n) => row(n))}
-          {ahead !== null && ahead >= 0 ? row(ahead, true) : null}
-        </tbody>
-      </table>
+      <div className="overflow-x-auto">
+        <table className="mt-2 w-full text-left text-sm">
+          <thead className="text-xs text-muted-foreground">
+            <tr>
+              <th className="px-4 py-1 font-medium">{t("calc.buildDate")}</th>
+              <th className="px-4 py-1 text-right font-medium">{t("term.reserve")}</th>
+              <th className="px-4 py-1 text-right font-medium">{t("term.uncovered")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {buildCheckpoints(effect.buildDays).map((n) => row(n))}
+            {ahead !== null && ahead >= 0 ? row(ahead, true) : null}
+          </tbody>
+        </table>
+      </div>
       <label className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
         {t("calc.buildPick")}
         <input type="date" min={today} value={day} onChange={(e) => setDay(e.target.value)} className="tap border bg-card px-2" />

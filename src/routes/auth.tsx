@@ -12,7 +12,8 @@ import { useI18n, type TKey } from "@/i18n";
 import { en } from "@/i18n/en";
 import { supabase } from "@/integrations/supabase/client";
 import { prepareSignupFn } from "@/lib/desk/desk.functions";
-import { readDemoRole, writeDemoRole } from "@/lib/desk/session";
+import { leaveDemo } from "@/lib/desk/leave-demo";
+import { readDemoRole } from "@/lib/desk/session";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/auth")({
@@ -65,6 +66,8 @@ function AuthPage() {
 
   // Someone already signed in goes straight to the desk (unless they were sent back for lack of a role).
   useEffect(() => {
+    // A confirmation link signs the person in on arrival: that is a sign-in too, so the demo is left behind.
+    if (window.location.hash.includes("access_token") || new URLSearchParams(window.location.search).has("code")) leaveDemo();
     if (search.notice === "norole" || readDemoRole()) return;
     let cancelled = false;
     void supabase.auth.getSession().then(({ data }) => {
@@ -87,8 +90,7 @@ function AuthPage() {
       if (mode === "signin") {
         const { error: err } = await supabase.auth.signInWithPassword({ email: mail, password });
         if (err) return setError(authError(err.message));
-        // A demo opened earlier in this browser must not stand in front of the account.
-        writeDemoRole(null);
+        leaveDemo();
         navigate({ to: "/exposure", replace: true });
       } else if (mode === "create") {
         await prepare({ data: { email: mail } });
@@ -100,7 +102,7 @@ function AuthPage() {
         if (err) return setError(authError(err.message));
         if (data.user && data.user.identities?.length === 0) return setError("auth.errors.exists");
         if (data.session) {
-          writeDemoRole(null);
+          leaveDemo();
           navigate({ to: "/exposure", replace: true });
         } else {
           setNotice("auth.checkEmail");

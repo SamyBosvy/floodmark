@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { BandBadge, BandTag, Empty, ExposureBar, FormulaTip, PageLoading, Panel, SisterLink, Tag, useTerm } from "@/components/desk/bits";
+import { BandBadge, BandTag, Empty, ExposureBar, FormulaTip, PageLoading, Panel, SisterLink, Tag, useTerm, Missing } from "@/components/desk/bits";
 import { useTriggerText } from "@/components/desk/ReviewText";
 import { NotesTab } from "@/components/desk/Tasks";
 import { AuditTimeline } from "@/components/desk/AuditTimeline";
@@ -54,9 +54,7 @@ function MerchantPage() {
   const v = p.merchants.find((x) => x.m.id === merchantId);
   if (!v) {
     return (
-      <Panel>
-        <Empty>{t("common.notFoundBody")}</Empty>
-      </Panel>
+      <Missing back={<Link to="/merchants">{t("nav.merchants")}</Link>}>{t("common.notFoundBody")}</Missing>
     );
   }
   const tab: Tab = TABS.includes(search.tab as Tab) ? (search.tab as Tab) : "exposure";
@@ -187,7 +185,7 @@ function NextReview({ v, p }: { v: MerchantView; p: Portfolio }) {
   const why = r.triggers.length ? r.triggers.map(text).join(" ") : r.state === "overdue" ? t("reviews.overdue", { when: f.rel(r.due, p.today) }) : t("reviews.every", { days: f.days(r.every) });
   return (
     <p className={cn("mt-3 border px-4 py-2 text-sm", r.state === "planned" ? "bg-card" : "border-act bg-act-soft")}>
-      <span className="font-medium">{r.state === "planned" ? `${t("reviews.next")}: ${f.date(r.due)}` : t("reviews.needed")}</span> · {why}{" "}
+      <span className="font-medium">{r.state === "planned" ? `${t("reviews.next")}${f.colon}${f.date(r.due)}` : t("reviews.needed")}</span> · {why}{" "}
       <Link to="/reviews" search={{ m: v.m.id }} className="font-medium underline underline-offset-4">
         {t("reviews.open")}
       </Link>
@@ -357,7 +355,7 @@ function SourceRows({ v, p, source }: { v: MerchantView; p: Portfolio; source: S
       body = (
         <>
           <p className="mb-3 text-sm">
-            {t("merchant.winRate")}: <span className="num">{f.pct(v.winRate)}</span> <span className="text-muted-foreground">({t(v.winRateOwn ? "merchant.winRateOwn" : "merchant.winRatePortfolio")})</span>
+            {t("merchant.winRate")}{f.colon}<span className="num">{f.pct(v.winRate)}</span> <span className="text-muted-foreground">({t(v.winRateOwn ? "merchant.winRateOwn" : "merchant.winRatePortfolio")})</span>
           </p>
           {rows.length ? (
             <table className="w-full text-left text-xs">
@@ -425,7 +423,7 @@ function ReserveFacts({ v }: { v: MerchantView }) {
         <dt>{t(`merchant.reserveType.${r.type}`)}</dt>
         <dd className="num font-medium">{f.eur(r.balance)}</dd>
       </div>
-      {r.type === "rolling" ? <p className="text-muted-foreground">{t("merchant.reserveTerms", { pct: f.pct(r.percentage), days: r.days_held })}</p> : null}
+      {r.type === "rolling" ? <p className="text-muted-foreground">{t("merchant.reserveTerms", { pct: f.share(r.percentage), days: r.days_held })}</p> : null}
       {r.payout_delay_days > 0 ? <p>{t("merchant.payoutDelay", { days: r.payout_delay_days })}</p> : null}
       {r.monthly_sales_limit ? <p>{t("merchant.salesLimit", { amount: f.eur(r.monthly_sales_limit) })}</p> : null}
     </dl>
@@ -526,7 +524,7 @@ function DisputesTab({ v }: { v: MerchantView }) {
   return (
     <Panel
       title={t("merchant.tabs.disputes")}
-      hint={`${t("merchant.ratio12")}: ${f.pct(v.ratio12, 2)} · ${t("merchant.winRate")}: ${f.pct(v.winRate)} (${t(v.winRateOwn ? "merchant.winRateOwn" : "merchant.winRatePortfolio")})`}
+      hint={`${t("merchant.ratio12")}${f.colon}${f.pct(v.ratio12, 2)} · ${t("merchant.winRate")}${f.colon}${f.pct(v.winRate)} (${t(v.winRateOwn ? "merchant.winRateOwn" : "merchant.winRatePortfolio")})`}
     >
       {rows.length === 0 ? (
         <Empty>{t("merchant.disputesNone")}</Empty>
@@ -655,7 +653,7 @@ function ScoreTab({ v, p }: { v: MerchantView; p: Portfolio }) {
                 </ul>
                 {!move.actionable ? <p className="text-xs text-muted-foreground">{t("score.moveFixed")}</p> : null}
                 <p className="num text-xs text-muted-foreground">
-                  {t(`band.${v.band}`)}: {BAND_RANGES[v.band].min}–{BAND_RANGES[v.band].max}
+                  {t(`band.${v.band}`)}{f.colon}{BAND_RANGES[v.band].min}–{BAND_RANGES[v.band].max}
                 </p>
               </>
             ) : (

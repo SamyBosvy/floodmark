@@ -79,29 +79,31 @@ export function AttackOutcome({ r, plan, limits, shop, th, failedAvg }: { r: Res
         </div>
       </Panel>
       <Panel title={t("attack.beforeAfter")} hint={t("attack.beforeAfterHint")}>
-        <table className="w-full text-left text-sm">
-          <thead className="border-b bg-muted text-xs text-muted-foreground">
-            <tr>
-              <th className={cn(cell, "font-medium")}>{t("attack.col.what")}</th>
-              <th className={cn(cell, "text-right font-medium")}>{t("attack.col.before")}</th>
-              <th className={cn(cell, "text-right font-medium")}>{t("attack.col.after")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {rows.map(([k, a, b]) => (
-              <tr key={k} className="align-top">
-                <td className={cell}>
-                  {t(`attack.row.${k}`)}
-                  <span className="block text-xs text-muted-foreground">
-                    {t(`attack.rowNote.${k}`, { fee: f.eur(DEFAULT_FEES.dispute), retry: f.eur(CARD_TESTING.mcRetryFee, 2), share: f.pct(CARD_TESTING.visaShare), count: f.num(CARD_TESTING.visaCount), tries: f.num(r.before.visaTries), multiple: th.cardTestingMultiple })}
-                  </span>
-                </td>
-                <td className={cn(cell, "num text-right")}>{a}</td>
-                <td className={cn(cell, "num text-right font-semibold")}>{b}</td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b bg-muted text-xs text-muted-foreground">
+              <tr>
+                <th className={cn(cell, "font-medium")}>{t("attack.col.what")}</th>
+                <th className={cn(cell, "text-right font-medium")}>{t("attack.col.before")}</th>
+                <th className={cn(cell, "text-right font-medium")}>{t("attack.col.after")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y">
+              {rows.map(([k, a, b]) => (
+                <tr key={k} className="align-top">
+                  <td className={cell}>
+                    {t(`attack.row.${k}`)}
+                    <span className="block text-xs text-muted-foreground">
+                      {t(`attack.rowNote.${k}`, { fee: f.eur(DEFAULT_FEES.dispute), retry: f.eur(CARD_TESTING.mcRetryFee, 2), share: f.pct(CARD_TESTING.visaShare), count: f.num(CARD_TESTING.visaCount), tries: f.num(r.before.visaTries), multiple: th.cardTestingMultiple })}
+                    </span>
+                  </td>
+                  <td className={cn(cell, "num text-right")}>{a}</td>
+                  <td className={cn(cell, "num text-right font-semibold")}>{b}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <p className="border-t px-4 py-3 text-sm">{r.month.customersStopped ? t("attack.monthSome", { n: r.month.customersStopped, all: f.num(r.month.customers) }) : t("attack.monthNone", { all: f.num(r.month.customers) })}</p>
       </Panel>
       <EachLimit shop={shop} plan={plan} limits={limits} />
@@ -115,37 +117,39 @@ function EachLimit({ shop, plan, limits }: { shop: Shop; plan: AttackPlan; limit
   const cell = "px-4 py-2.5";
   return (
     <Panel title={t("attack.eachTitle")} hint={t("attack.eachHint")}>
-      <table className="w-full text-left text-sm">
-        <thead className="border-b bg-muted text-xs text-muted-foreground">
-          <tr>
-            <th className={cn(cell, "font-medium")}>{t("attack.limitsTitle")}</th>
-            {ATTACKS.map((a) => (
-              <th key={a} className={cn(cell, "text-right font-medium", a === plan.attack && "text-foreground")}>
-                {t(`attack.kind.${a}`)}
-              </th>
-            ))}
-            <th className={cn(cell, "text-right font-medium")}>{t("attack.col.customers")}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {limitTable(shop, plan.size, plan.hours, limits).map((row) => (
-            <tr key={row.limit}>
-              <td className={cell}>
-                {t(`attack.limit.${row.limit}`)} <span className="num text-muted-foreground">({row.at})</span>
-              </td>
-              {ATTACKS.map((a) => {
-                const x = row.stopped[a];
-                return (
-                  <td key={a} className={cn(cell, "text-right", a === plan.attack && "bg-accent")}>
-                    <Tag level={VERDICT_LEVEL[verdictOf(x)]}>{f.pct(x)}</Tag>
-                  </td>
-                );
-              })}
-              <td className={cn(cell, "num text-right")}>{row.customers}</td>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b bg-muted text-xs text-muted-foreground">
+            <tr>
+              <th className={cn(cell, "font-medium")}>{t("attack.limitsTitle")}</th>
+              {ATTACKS.map((a) => (
+                <th key={a} className={cn(cell, "text-right font-medium", a === plan.attack && "text-foreground")}>
+                  {t(`attack.kind.${a}`)}
+                </th>
+              ))}
+              <th className={cn(cell, "text-right font-medium")}>{t("attack.col.customers")}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y">
+            {limitTable(shop, plan.size, plan.hours, limits).map((row) => (
+              <tr key={row.limit}>
+                <td className={cell}>
+                  {t(`attack.limit.${row.limit}`)} <span className="num text-muted-foreground">({row.at})</span>
+                </td>
+                {ATTACKS.map((a) => {
+                  const x = row.stopped[a];
+                  return (
+                    <td key={a} className={cn(cell, "text-right", a === plan.attack && "bg-accent")}>
+                      <Tag level={VERDICT_LEVEL[verdictOf(x)]}>{f.pct(x)}</Tag>
+                    </td>
+                  );
+                })}
+                <td className={cn(cell, "num text-right")}>{row.customers}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Panel>
   );
 }

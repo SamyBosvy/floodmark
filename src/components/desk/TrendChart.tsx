@@ -58,7 +58,7 @@ export function TrendChart({ title, points, format, note, top }: { title: string
           onChange={(e) => setAt(Number(e.target.value))}
           onBlur={() => setAt(null)}
           aria-label={title}
-          aria-valuetext={`${f.date(now.date)}: ${format(now.value)}`}
+          aria-valuetext={`${f.date(now.date)}${f.colon}${format(now.value)}`}
           className="peer absolute inset-0 size-full cursor-crosshair opacity-0"
         />
         <span className="pointer-events-none absolute -inset-1 hidden outline outline-2 outline-ring peer-focus-visible:block" aria-hidden="true" />

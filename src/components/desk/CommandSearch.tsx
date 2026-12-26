@@ -8,6 +8,7 @@ import { useFmt } from "@/hooks/use-fmt";
 import { keysBusy } from "@/hooks/use-row-keys";
 import { useI18n, type TKey } from "@/i18n";
 import { decisionsQuery, disputesQuery, portfolioQuery } from "@/lib/desk/queries";
+import { plainText as plain } from "@/lib/format";
 import { useDesk } from "@/lib/desk/session";
 import { useProposalText } from "./parts";
 
@@ -35,8 +36,6 @@ export const PAGES = [
 ] as const satisfies ReadonlyArray<{ to: string; label: TKey; key: string }>;
 
 const MAX = 6;
-/** "solene" finds "Solène". */
-export const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function CommandSearch() {
   const desk = useDesk();

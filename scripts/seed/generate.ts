@@ -518,7 +518,7 @@ function makeDaily(specs: MerchantSpec[], anchor: string): DailyRow[] {
         let sales: number;
         let failed: number;
         let refunds: number;
-        let shareLater = c.shareLater;
+        const shareLater = c.shareLater;
         let days = c.daysToDelivery;
         const age = -off - 1; // 0 = yesterday
         if (m.key === "fjord") {

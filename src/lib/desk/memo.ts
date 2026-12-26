@@ -10,6 +10,9 @@ export function toProposal(p: ProposalJson): Proposal | null {
   return null;
 }
 
+/** Whether the reserve calculator can open this proposal. A dispute reply or a band change has nothing to calculate there. */
+export const fitsCalculator = (p: ProposalJson): boolean => toProposal(p) !== null || ("action" in p && p.action === "close_account");
+
 const FIELDS = ["avgDailyOnlineSales30", "shareDeliveredLater", "avgDaysToDelivery", "cardSales90", "disputeValue90", "winRate", "sales30", "refunds30", "negativeBalance", "reserveHeld", "avgDailyCardSales30", "avgDailyRefunds30"] as const;
 
 /** The figures the decision itself recorded, when it recorded all that the formulas need. */

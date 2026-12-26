@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { plain } from "@/components/desk/CommandSearch";
+import { plainText } from "@/lib/format";
 import { sandbox } from "@/lib/desk/sandbox";
 import type { DisputeRow } from "@/lib/desk/types";
 import { Route } from "@/routes/_desk.disputes";
@@ -65,7 +65,7 @@ it("J and K move through the queue, but not while typing", async () => {
   expect(await screen.findByText("Dispute DP-0001")).toBeInTheDocument();
 });
 
-it("search ignores accents and capitals", () => expect(plain("Solène MOREAU")).toBe("solene moreau"));
+it("search ignores accents and capitals", () => expect(plainText("Solène MOREAU")).toBe("solene moreau"));
 
 it("shows the scheme's code and its limit next to Northwind's own date, and finds a dispute by code", async () => {
   const { go } = openScreen(Route, "disputes", { disputes: all }, {}, "disputes_specialist");

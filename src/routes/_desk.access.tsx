@@ -170,7 +170,7 @@ function AccessPage() {
                           t("roles.owner")
                         ) : (
                           <Select value={e.role} disabled={busy} onValueChange={(v) => run(() => act(() => changeRole({ data: { email: e.email, role: v as Invitable } }), { success: t("access.roleChanged") }))}>
-                            <SelectTrigger className="tap w-48" aria-label={`${t("access.changeRole")}: ${e.email}`}>
+                            <SelectTrigger className="tap w-48" aria-label={`${t("access.changeRole")}${f.colon}${e.email}`}>
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>

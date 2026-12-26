@@ -1,5 +1,5 @@
-import { Suspense, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, Truck, ShieldAlert, Bot, TrendingDown, DoorClosed, Landmark, Activity, CalendarCheck, ClipboardCheck, Database, Gauge, Info, KeyRound, ListChecks, ListTodo, LogOut, Menu, ScrollText, Settings, Store, TableProperties, Waves } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -75,10 +75,12 @@ function Freshness() {
   const f = useFmt();
   const { data } = useQuery(portfolioQuery(desk.workspaceId));
   if (!data?.lastLoadedAt) return null;
+  // The demo moves its dates forward by whole days, so early in the day the hour of loading can still lie ahead.
+  const ahead = Date.parse(data.lastLoadedAt) > Date.now();
   const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(data.lastLoadedAt));
   return (
     <p className="truncate text-xs text-muted-foreground">
-      {t("common.dataAsOf", { when: `${f.rel(data.lastLoadedAt.slice(0, 10), data.today)} ${time} UTC` })}
+      {t("common.dataAsOf", { when: `${f.rel(data.lastLoadedAt.slice(0, 10), data.today)}${ahead ? "" : ` ${time} UTC`}` })}
     </p>
   );
 }
@@ -89,6 +91,27 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [moreOpen, setMoreOpen] = useState(false);
+  const side = useRef<HTMLElement>(null);
+  const path = useLocation({ select: (l) => l.pathname });
+  // On a laptop the last items lie below the fold: the open page is always shown in the list.
+  useEffect(() => {
+    const box = side.current;
+    if (!box) return;
+    const show = () => {
+      const link = box.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!link) return;
+      const a = box.getBoundingClientRect();
+      const b = link.getBoundingClientRect();
+      if (b.bottom > a.bottom) box.scrollTop += b.bottom - a.bottom + 8;
+      else if (b.top < a.top) box.scrollTop -= a.top - b.top + 8;
+    };
+    show();
+    // The install button below appears a moment later and makes the list shorter.
+    if (typeof ResizeObserver === "undefined") return;
+    const sized = new ResizeObserver(show);
+    sized.observe(box);
+    return () => sized.disconnect();
+  }, [path]);
   const more = permissions(desk).owner && desk.mode === "live" ? [...MORE, ACCESS] : MORE;
 
   const leave = async () => {
@@ -105,7 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const leaveLabel = t(desk.mode === "demo" ? "common.exitDemo" : "common.signOut");
   const who = (
     <div className="min-w-0 text-xs">
-      <p className="truncate font-medium">{desk.name}</p>
+      {desk.roleLabel === "auditor" ? null : <p className="truncate font-medium">{desk.name}</p>}
       <p className="truncate text-muted-foreground">{t(`roles.${desk.roleLabel}`)}</p>
     </div>
   );
@@ -124,7 +147,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="block truncate text-xs text-muted-foreground">{t("app.company")}</span>
             </span>
           </Link>
-          <nav aria-label={t("nav.main")} className="flex-1 overflow-y-auto py-2">
+          <nav ref={side} aria-label={t("nav.main")} className="flex-1 overflow-y-auto py-2">
             {MAIN.map((i) => (
               <NavLink key={i.to} item={i} />
             ))}

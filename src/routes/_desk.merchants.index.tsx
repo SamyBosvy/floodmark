@@ -20,6 +20,7 @@ import { useDesk } from "@/lib/desk/session";
 import { usePortfolioTrends } from "@/lib/desk/trends";
 import { BANDS } from "@/lib/risk";
 import { cn } from "@/lib/utils";
+import { plainText } from "@/lib/format";
 import { downloadText, toCsv } from "@/lib/download";
 
 export const Route = createFileRoute("/_desk/merchants/")({
@@ -39,7 +40,7 @@ function MerchantsPage() {
   const navigate = Route.useNavigate();
   const { data: p } = useSuspenseQuery(portfolioQuery(desk.workspaceId));
   const trends = usePortfolioTrends(p);
-  const q = (search.q ?? "").trim().toLowerCase();
+  const q = plainText((search.q ?? "").trim());
   const status = search.status ?? "active";
   const reviews = useReviews(p);
   const toReview = new Set(reviews?.filter(needsReview).map((x) => x.v.m.id));
@@ -51,7 +52,7 @@ function MerchantsPage() {
   const [naming, setNaming] = useState<string | null>(null);
   const filtered = p.merchants
     .filter((v) => (status === "all" ? true : v.m.status === status))
-    .filter((v) => !q || v.m.name.toLowerCase().includes(q))
+    .filter((v) => !q || plainText(v.m.name).includes(q))
     .filter((v) => !search.band || v.band === search.band)
     .filter((v) => !search.sector || v.m.sector === search.sector)
     .filter((v) => !view || inView(view, v, p, toReview));
@@ -153,7 +154,7 @@ function MerchantsPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">
-              {t("merchants.filterBand")}: {t("common.all")}
+              {t("merchants.filterBand")}{f.colon}{t("common.all")}
             </SelectItem>
             {BANDS.map((b) => (
               <SelectItem key={b} value={b}>
@@ -168,7 +169,7 @@ function MerchantsPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">
-              {t("merchants.filterSector")}: {t("common.all")}
+              {t("merchants.filterSector")}{f.colon}{t("common.all")}
             </SelectItem>
             {SECTORS.map((s) => (
               <SelectItem key={s} value={s}>
@@ -186,7 +187,7 @@ function MerchantsPage() {
             <SelectItem value="failed">{t("merchantStatus.failed")}</SelectItem>
             <SelectItem value="closed">{t("merchantStatus.closed")}</SelectItem>
             <SelectItem value="all">
-              {t("merchants.filterStatus")}: {t("common.all")}
+              {t("merchants.filterStatus")}{f.colon}{t("common.all")}
             </SelectItem>
           </SelectContent>
         </Select>

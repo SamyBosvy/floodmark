@@ -38,7 +38,7 @@ export function ScenarioCompare({ p, v, merchants, left, right, own, onChange }:
   const report = {
     file: fileName("Floodmark-drill", v.m.name, "scenarios"),
     title: t("drill.share.compareTitle", { name: v.m.name }),
-    lines: [`${t("drill.scenarios.custom")}: ${say("custom", custom.shock)}`, `${t(`band.${v.band}`)} · ${t("term.reserve")} ${f.eur(v.exposure.reserveHeld)}`],
+    lines: [`${t("drill.scenarios.custom")}${f.colon}${say("custom", custom.shock)}`, `${t(`band.${v.band}`)} · ${t("term.reserve")} ${f.eur(v.exposure.reserveHeld)}`],
     pictures: [
       { caption: name(left), exposure: a.ead, reserve: a.reserveHeld },
       { caption: name(right), exposure: b.ead, reserve: b.reserveHeld },

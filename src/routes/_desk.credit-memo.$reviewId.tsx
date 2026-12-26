@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Empty, ExposureBar, Panel, Tag } from "@/components/desk/bits";
+import { ExposureBar, Tag, Missing } from "@/components/desk/bits";
 import { CreditChecks, GRADE_LEVEL } from "@/components/desk/Credit";
 import { Paper, PaperSection } from "@/components/desk/Paper";
 import { useFmt } from "@/hooks/use-fmt";
@@ -29,9 +29,7 @@ function CreditMemoPage() {
   const v = p.merchants.find((x) => x.m.id === r?.merchantId);
   if (!r || !v) {
     return (
-      <Panel>
-        <Empty>{t("credit.notFound")}</Empty>
-      </Panel>
+      <Missing back={<Link to="/credit">{t("nav.credit")}</Link>}>{t("credit.notFound")}</Missing>
     );
   }
   const g = r.figures;

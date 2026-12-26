@@ -90,10 +90,9 @@ function SettingsPage() {
   const [reviewReason, setReviewReason] = useState<Record<string, string>>({});
   const [exporting, setExporting] = useState<string | null>(null);
 
-  const show = (s: SettingRow, value = s.value) => (s.unit === "pct" ? f.pct(value, value < 0.1 ? 2 : 0) : s.unit === "days" ? f.days(value) : s.unit === "x" ? `${f.num(value, 1)}×` : f.num(value));
+  const show = (s: SettingRow, value = s.value) => (s.unit === "pct" ? f.rate(value) : s.unit === "days" ? f.days(value) : s.unit === "x" ? `${f.num(value, 1)}×` : f.num(value));
   const decide = async (c: SettingChangeRow, approve: boolean) => {
     setBusy(true);
-    const own = makerOf(desk, c) === desk.userId;
     await act(() => review({ data: { id: c.id, approve, reason: reviewReason[c.id] ?? "" } }), { success: t(approve ? "settings.changeApproved" : "settings.changeRejected") });
     setBusy(false);
   };
@@ -107,7 +106,7 @@ function SettingsPage() {
   const saveSetting = async () => {
     if (!editing) return;
     const n = Number(value.replace(",", "."));
-    if (!Number.isFinite(n) || n < 0) return void toast.error(t("errors.validation"));
+    if (!Number.isFinite(n) || n < 0 || (editing.unit === "pct" && n > 100)) return void toast.error(t("errors.validation"));
     setBusy(true);
     const done = await act(() => propose({ data: { key: editing.key, value: editing.unit === "pct" ? n / 100 : n, reason } }), { success: t("settings.saved") });
     setBusy(false);
@@ -210,7 +209,7 @@ function SettingsPage() {
               return (
                 <li key={c.id} className="space-y-2 px-4 py-3 text-sm">
                   <p className="font-medium">
-                    {td(`settings.key.${c.key}`)}: <span className="num">{s ? `${show(s, c.old_value)} → ${show(s, c.new_value)}` : `${c.old_value} → ${c.new_value}`}</span>
+                    {td(`settings.key.${c.key}`)}{f.colon}<span className="num">{s ? `${show(s, c.old_value)} → ${show(s, c.new_value)}` : `${c.old_value} → ${c.new_value}`}</span>
                   </p>
                   <p>{c.reason}</p>
                   <p className="text-xs text-muted-foreground">

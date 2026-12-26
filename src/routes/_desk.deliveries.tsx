@@ -34,7 +34,7 @@ function LedgerChart({ ledger }: { ledger: Ledger }) {
     <figure className="px-4 pb-3 pt-4">
       <div className="flex h-44 items-end gap-1.5 border-b border-foreground" aria-hidden="true">
         {ledger.steps.map((s, i) => (
-          <div key={s.from} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-0.5" title={`${f.date(s.from)}: ${f.eur(open(i))}`}>
+          <div key={s.from} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-0.5" title={`${f.date(s.from)}${f.colon}${f.eur(open(i))}`}>
             <div className="uncovered-fill" style={{ height: `${(s.uncovered / top) * 97}%` }} />
             <div className="bg-water" style={{ height: `${((open(i) - s.uncovered) / top) * 97}%` }} />
           </div>
@@ -75,26 +75,28 @@ function MerchantLedger({ v, today }: { v: MerchantView; today: string }) {
         {t("delivery.sentence", { total: f.eur(ledger.total), last: f.date(ledger.last), reserve: f.eur(reserve) })} {apart ? t(ledger.total > usual ? "delivery.moreThanUsual" : "delivery.lessThanUsual", { usual: f.eur(usual) }) : null}
       </p>
       <LedgerChart ledger={ledger} />
-      <table className="w-full text-left text-sm">
-        <thead className="border-y bg-muted text-xs text-muted-foreground">
-          <tr>
-            <th className={cn(cell, "font-medium")}>{t("delivery.col.when")}</th>
-            <th className={cn(cell, "text-right font-medium")}>{t("delivery.col.due")}</th>
-            <th className={cn(cell, "text-right font-medium")}>{t("delivery.col.left")}</th>
-            <th className={cn(cell, "text-right font-medium")}>{t("delivery.col.uncovered")}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {ledger.steps.map((s) => (
-            <tr key={s.from}>
-              <td className={cell}>{t("delivery.range", { from: f.date(s.from), to: f.date(s.to) })}</td>
-              <td className={cn(cell, "num text-right")}>{f.eur(s.due)}</td>
-              <td className={cn(cell, "num text-right")}>{f.eur(s.left)}</td>
-              <td className={cn(cell, "num text-right", s.uncovered > 0.5 && "font-medium text-act")}>{f.eur(s.uncovered)}</td>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-y bg-muted text-xs text-muted-foreground">
+            <tr>
+              <th className={cn(cell, "font-medium")}>{t("delivery.col.when")}</th>
+              <th className={cn(cell, "text-right font-medium")}>{t("delivery.col.due")}</th>
+              <th className={cn(cell, "text-right font-medium")}>{t("delivery.col.left")}</th>
+              <th className={cn(cell, "text-right font-medium")}>{t("delivery.col.uncovered")}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y">
+            {ledger.steps.map((s) => (
+              <tr key={s.from}>
+                <td className={cell}>{t("delivery.range", { from: f.date(s.from), to: f.date(s.to) })}</td>
+                <td className={cn(cell, "num text-right")}>{f.eur(s.due)}</td>
+                <td className={cn(cell, "num text-right")}>{f.eur(s.left)}</td>
+                <td className={cn(cell, "num text-right", s.uncovered > 0.5 && "font-medium text-act")}>{f.eur(s.uncovered)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

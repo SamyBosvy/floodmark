@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Empty, PageHeader, Panel, SisterLink, Tag } from "@/components/desk/bits";
-import { plain } from "@/components/desk/CommandSearch";
+import { plainText as plain } from "@/lib/format";
 import { Ce3Check } from "@/components/desk/Ce3Check";
 import { CasePath, NextStep, SchemeRules } from "@/components/desk/DisputeCase";
 import { LossGroup } from "@/components/desk/LossGroup";
@@ -223,11 +223,11 @@ function DisputesPage() {
                           <span className="min-w-0 text-xs text-muted-foreground">
                             <span className="num">{d.ref}</span> · {t(`network.${d.network}`)} <span className="num">{SCHEME_CODES[d.network][d.reason]}</span> · {td(`disputeReason.${d.reason}`)}
                             {active ? (
-                              <span className="block">{ours ? t("desk.step.pushedBack") : d.status === "ready_to_send" ? td("disputeStatus.ready_to_send") : `${t("desk.col.evidence")}: ${missing === 0 ? t("desk.evidenceReady") : t("desk.evidenceMissing", { n: missing })}`}</span>
+                              <span className="block">{ours ? t("desk.step.pushedBack") : d.status === "ready_to_send" ? td("disputeStatus.ready_to_send") : `${t("desk.col.evidence")}${f.colon}${missing === 0 ? t("desk.evidenceReady") : t("desk.evidenceMissing", { n: missing })}`}</span>
                             ) : null}
                           </span>
                           {active ? (
-                            <Tag level={days <= p.thresholds.disputeDueRedDays ? "act" : "neutral"}>{days < 0 ? t("desk.overdue") : days <= p.thresholds.disputeDueRedDays ? `${t("desk.dueSoon")}: ${f.rel(due, p.today)}` : t("desk.due", { when: f.rel(due, p.today) })}</Tag>
+                            <Tag level={days <= p.thresholds.disputeDueRedDays ? "act" : "neutral"}>{days < 0 ? t("desk.overdue") : days <= p.thresholds.disputeDueRedDays ? `${t("desk.dueSoon")}${f.colon}${f.rel(due, p.today)}` : t("desk.due", { when: f.rel(due, p.today) })}</Tag>
                           ) : (
                             <Tag level={d.outcome === "won" ? "safe" : d.outcome === "lost" ? "act" : "neutral"}>{d.outcome ? td(`outcome.${d.outcome}`) : state.turn === "issuer" || state.turn === "scheme" ? t(`desk.step.waitsFor.${state.turn}`) : td(`disputeStatus.${d.status}`)}</Tag>
                           )}

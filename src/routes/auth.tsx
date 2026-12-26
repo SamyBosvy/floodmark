@@ -12,7 +12,7 @@ import { useI18n, type TKey } from "@/i18n";
 import { en } from "@/i18n/en";
 import { supabase } from "@/integrations/supabase/client";
 import { prepareSignupFn } from "@/lib/desk/desk.functions";
-import { readDemoRole } from "@/lib/desk/session";
+import { readDemoRole, writeDemoRole } from "@/lib/desk/session";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/auth")({
@@ -87,6 +87,8 @@ function AuthPage() {
       if (mode === "signin") {
         const { error: err } = await supabase.auth.signInWithPassword({ email: mail, password });
         if (err) return setError(authError(err.message));
+        // A demo opened earlier in this browser must not stand in front of the account.
+        writeDemoRole(null);
         navigate({ to: "/exposure", replace: true });
       } else if (mode === "create") {
         await prepare({ data: { email: mail } });
@@ -97,8 +99,10 @@ function AuthPage() {
         });
         if (err) return setError(authError(err.message));
         if (data.user && data.user.identities?.length === 0) return setError("auth.errors.exists");
-        if (data.session) navigate({ to: "/exposure", replace: true });
-        else {
+        if (data.session) {
+          writeDemoRole(null);
+          navigate({ to: "/exposure", replace: true });
+        } else {
           setNotice("auth.checkEmail");
           setMode("signin");
           setPassword("");

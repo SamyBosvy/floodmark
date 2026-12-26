@@ -164,11 +164,11 @@ export function CreditForm({ v, p }: { v: MerchantView; p: Portfolio }) {
         }
       >
         <div className="grid gap-x-4 gap-y-3 px-4 py-4 @xs:grid-cols-2">
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 @xs:col-span-2">
             <Label htmlFor="credit-year">{t("credit.yearEnd")}</Label>
             <Input id="credit-year" type="date" className="tap" max={p.today} value={yearEnd} onChange={(e) => setYearEnd(e.target.value)} />
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 @xs:col-span-2">
             <Label htmlFor="credit-basis">{t("credit.basisLabel")}</Label>
             <Select value={basis} onValueChange={(x) => setBasis(x as AccountsBasis)}>
               <SelectTrigger id="credit-basis" className="tap">

@@ -34,3 +34,12 @@ it("shows the reserve on the day that matters, not only once it is full", async 
   fireEvent.change(screen.getByLabelText(/Check a date/), { target: { value: "2027-01-15" } });
   expect(screen.getByText("€26,400")).toBeInTheDocument();
 });
+
+it("an empty amount cannot be saved as a reserve of zero", async () => {
+  openScreen(ProposeRoute, "propose", {}, { merchant: "fjord" });
+  const save = await screen.findByRole("button", { name: /save/i });
+  fireEvent.change(screen.getByPlaceholderText(/your own words/i), { target: { value: "The merchant sells two months ahead." } });
+  expect(save).toBeEnabled();
+  fireEvent.change(screen.getByLabelText("Reserve amount"), { target: { value: "" } });
+  expect(save).toBeDisabled();
+});

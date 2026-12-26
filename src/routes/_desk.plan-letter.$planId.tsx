@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Empty, PageLoading, Panel } from "@/components/desk/bits";
+import { Empty, PageLoading, Missing } from "@/components/desk/bits";
 import { Paper, PaperSection } from "@/components/desk/Paper";
 import { translate, useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
@@ -29,9 +29,7 @@ function PlanLetterPage() {
   const year = useQuery({ ...merchantYearQuery(v?.m.id ?? "", p.today), enabled: Boolean(v) });
   if (!plan || !v) {
     return (
-      <Panel>
-        <Empty>{ui("plan.notFound")}</Empty>
-      </Panel>
+      <Missing back={<Link to="/plans">{ui("nav.plans")}</Link>}>{ui("plan.notFound")}</Missing>
     );
   }
   if (!year.data) return year.isError ? <Empty>{ui("common.loadFailed")}</Empty> : <PageLoading />;

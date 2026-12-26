@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { scamCasesOf, scamStage } from "@/lib/desk/scam-log";
 import { closingRisk } from "@/lib/desk/closure-log";
+import { fitsCalculator } from "@/lib/desk/memo";
 import { auditQuery, decisionsQuery, disputesQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk } from "@/lib/desk/session";
 import { usePortfolioTrends } from "@/lib/desk/trends";
@@ -169,7 +170,7 @@ function ExposurePage() {
     needs.push({
       key: `st-${stale.d.id}`,
       text: t("exposure.need.staleDraft", { name: stale.v.m.name, ref: stale.d.ref, uncovered: f.eur(stale.v.exposure.uncovered), age: f.days(snapshotAgeDays(stale.d.snapshot_date, p.today)) }),
-      action: can.propose ? (
+      action: can.propose && fitsCalculator(stale.d.proposal) ? (
         <Link to="/propose" search={{ decision: stale.d.id }} className={linkClass}>
           {t("exposure.action.updateDraft")}
         </Link>

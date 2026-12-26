@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Empty, ExposureBar, Panel } from "@/components/desk/bits";
+import { ExposureBar, Missing } from "@/components/desk/bits";
 import { Paper, PaperSection } from "@/components/desk/Paper";
 import { decisionAgeDays, useProposalText } from "@/components/desk/parts";
 import { useFmt } from "@/hooks/use-fmt";
@@ -31,9 +31,7 @@ function MemoPage() {
   const v = p.merchants.find((x) => x.m.id === d?.merchant_id);
   if (!d) {
     return (
-      <Panel>
-        <Empty>{t("memo.notFound")}</Empty>
-      </Panel>
+      <Missing back={<Link to="/decisions">{t("nav.decisions")}</Link>}>{t("memo.notFound")}</Missing>
     );
   }
   const draft = drafts.find((x) => x.id === d.ai_draft_id);

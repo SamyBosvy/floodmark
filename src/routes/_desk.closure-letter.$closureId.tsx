@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { Empty, Panel } from "@/components/desk/bits";
+import { Missing } from "@/components/desk/bits";
 import { ClosureLetter, letterTitle } from "@/components/desk/ClosureLetter";
 import { Paper } from "@/components/desk/Paper";
 import { translate, useI18n } from "@/i18n";
@@ -30,9 +30,7 @@ function LetterPage() {
   const release = letter === "release" ? planned?.releases[search.n ?? 0] : undefined;
   if (!planned || !v || (letter === "release" && !release)) {
     return (
-      <Panel>
-        <Empty>{t("closure.notFound")}</Empty>
-      </Panel>
+      <Missing back={<Link to="/closures">{t("nav.closures")}</Link>}>{t("closure.notFound")}</Missing>
     );
   }
   const mark = letter === "release" ? release : planned.sent[letter];

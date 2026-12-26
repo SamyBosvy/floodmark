@@ -40,7 +40,9 @@ function CreditPage() {
   const all = p.active.map((v) => ({ v, r: latest.get(v.m.id), state: creditState(v, latest.get(v.m.id), p.today) }));
   // A merchant opened from its own page is shown even when no review is due.
   const rows = all.filter((x) => x.state !== "none" || x.v.m.id === search.m).sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || b.v.exposure.ead - a.v.exposure.ead);
-  const selected = rows.find((x) => x.v.m.id === search.m) ?? rows[0];
+  // The list is sorted by state, so a decision moves its merchant: the page stays with it.
+  const [first] = useState(rows[0]?.v.m.id);
+  const selected = rows.find((x) => x.v.m.id === (search.m ?? first)) ?? rows[0];
   const open = (m: string) => navigate({ to: ".", search: { m }, replace: true, resetScroll: false });
   useRowKeys(rows.map((x) => x.v.m.id), selected?.v.m.id, open);
   const count = (...s: CreditState[]) => rows.filter((x) => s.includes(x.state)).length;

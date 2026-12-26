@@ -18,7 +18,7 @@ import { useI18n } from "@/i18n";
 import { draftNotice, useDeskFn } from "@/lib/desk/actions";
 import { en } from "@/i18n/en";
 import type { Portfolio } from "@/lib/desk/portfolio";
-import { toProposal } from "@/lib/desk/memo";
+import { fitsCalculator, toProposal } from "@/lib/desk/memo";
 import { draftSources } from "@/lib/desk/figures";
 import { auditQuery, decisionsQuery, disputesQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { makerOf, permissions, useDesk, useDeskAction } from "@/lib/desk/session";
@@ -194,7 +194,7 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
   };
 
   return (
-    <Panel title={t("decisions.detail", { ref: d.ref })} hint={`${td(`decisionKind.${d.kind}`)} · ${f.dateTime(d.created_at)}`} actions={<DecisionStatusTag status={d.status} />}>
+    <Panel title={t("decisions.detail", { ref: d.ref })} hint={`${td(`decisionKind.${d.kind}`)} · ${f.date(d.created_at)}`} actions={<DecisionStatusTag status={d.status} />}>
       <div className="space-y-5 px-4 py-4">
         <div>
           <Link to="/memo/$decisionId" params={{ decisionId: d.id }} className="tap float-right inline-flex items-center gap-2 border px-3 text-sm font-medium hover:bg-accent">
@@ -302,16 +302,18 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
           <BlockList blocks={serverBlocks.length ? serverBlocks : precheck} title={serverBlocks.length ? "block.title" : editable ? "block.titleWould" : "block.title"} />
         </div>
 
-        {editable && can.propose ? (
+        {editable && (d.kind === "dispute_reply" ? can.disputes : can.propose) ? (
           <div className="flex flex-wrap gap-2 border-t pt-4" data-tour="submit">
             <Button type="button" className="tap" disabled={busy} onClick={() => run(() => act(() => submit({ data: { id: d.id } }), { success: t("decisions.submittedOk"), onBlocked: setServerBlocks }))}>
               {t("decisions.submit")}
             </Button>
-            <Button asChild variant="outline" className="tap">
-              <Link to="/propose" search={{ decision: d.id }}>
-                {t("decisions.refreshFigures")}
-              </Link>
-            </Button>
+            {fitsCalculator(d.proposal) ? (
+              <Button asChild variant="outline" className="tap">
+                <Link to="/propose" search={{ decision: d.id }}>
+                  {t("decisions.refreshFigures")}
+                </Link>
+              </Button>
+            ) : null}
           </div>
         ) : null}
 

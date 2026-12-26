@@ -16,6 +16,10 @@ export function useFmt() {
     return {
       eur: (v: number, d = 0) => f.eur(v, locale, d),
       pct: (v: number, d = 0) => f.pct(v, locale, d),
+      share: (v: number, most = 2) => f.share(v, locale, most),
+      /** Between a label and its value: French puts a space before the colon. */
+      colon: locale === "fr" ? "\u00a0: " : ": ",
+      rate: (v: number) => f.rate(v, locale),
       num: (v: number, d = 0) => f.num(v, locale, d),
       date: (iso: string | null | undefined) => f.date(iso, locale),
       dateTime: (iso: string | null | undefined) => f.dateTime(iso, locale),

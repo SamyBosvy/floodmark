@@ -16,6 +16,7 @@ import { useI18n } from "@/i18n";
 import { draftNotice, useDeskFn } from "@/lib/desk/actions";
 import { en } from "@/i18n/en";
 import { draftSources } from "@/lib/desk/figures";
+import { fitsCalculator } from "@/lib/desk/memo";
 import { decisionsQuery, draftsQuery, evidenceQuery, portfolioQuery, startLoading } from "@/lib/desk/queries";
 import { permissions, useDesk, useDeskAction } from "@/lib/desk/session";
 import type { DecisionKind, ProposalJson } from "@/lib/desk/types";
@@ -59,7 +60,7 @@ function ProposeForm() {
   const { data: evidence } = useSuspenseQuery(evidenceQuery(desk.workspaceId));
   const { data: drafts } = useSuspenseQuery(draftsQuery(desk.workspaceId));
 
-  const existing = search.decision ? decisions.find((d) => d.id === search.decision && (d.status === "Draft" || d.status === "Returned")) : undefined;
+  const existing = search.decision ? decisions.find((d) => d.id === search.decision && fitsCalculator(d.proposal) && (d.status === "Draft" || d.status === "Returned")) : undefined;
   const merchantId = existing?.merchant_id ?? search.merchant;
   const v = merchantId ? p.merchants.find((x) => x.m.id === merchantId) : undefined;
   const ep = existing?.proposal;
@@ -69,7 +70,7 @@ function ProposeForm() {
 
   const [option, setOption] = useState<Option>(startOption);
   const [amount, setAmount] = useState(String(ep && "type" in ep && ep.type === "fixed" ? ep.amount : (search.amount ?? (v ? startingReserve(v.exposure) : 0))));
-  const [percentage, setPercentage] = useState(String(ep && "type" in ep && ep.type === "rolling" ? ep.percentage * 100 : 10));
+  const [percentage, setPercentage] = useState(String(ep && "type" in ep && ep.type === "rolling" ? Math.round(ep.percentage * 10000) / 100 : 10));
   const [daysHeld, setDaysHeld] = useState(String(ep && "type" in ep && ep.type === "rolling" ? ep.daysHeld : 90));
   const [delay, setDelay] = useState(String(ep && "days" in ep ? ep.days : 7));
   const [limit, setLimit] = useState(String(ep && "monthlySalesLimit" in ep ? ep.monthlySalesLimit : v ? Math.round((v.inputs.avgDailyOnlineSales30 * 30 * 0.7) / 500) * 500 : 0));
@@ -139,7 +140,12 @@ function ProposeForm() {
     : proposal?.kind === "payout_delay" ? { days: proposal.days }
     : proposal?.kind === "limit" ? { monthlySalesLimit: proposal.monthlySalesLimit }
     : { action: "close_account" };
-  const valid = proposal?.kind === "rolling" ? proposal.daysHeld >= 1 && proposal.percentage > 0 : proposal?.kind === "payout_delay" ? proposal.days >= 1 && proposal.days <= 90 : true;
+  const valid = proposal?.kind === "rolling" ? proposal.daysHeld >= 1 && proposal.daysHeld <= 365 && proposal.percentage > 0
+    : proposal?.kind === "payout_delay" ? proposal.days >= 1 && proposal.days <= 90
+    // An empty field is not a zero: zero has to be typed.
+    : proposal?.kind === "fixed" ? amount.trim() !== ""
+    : proposal?.kind === "limit" ? limit.trim() !== ""
+    : true;
   // What the server will check on submit, shown before the click. Saving refreshes the snapshot to today.
   const draftText = draft && draft.status !== "rejected" ? (draft.edited_text ?? draft.text) : null;
   const precheck = checkDecision({ phase: "submit", snapshotDate: p.today, today: p.today, makerId: "me", isSoleTrader: soleTrader, humanReason: reason, draftText, draftSnapshotDate: draft?.snapshot_date ?? null, draftFigures: draft ? draftSources(draft, merchantEvidence, p.thresholds, json) : undefined, validEvidenceIds: refs, validFields: FIELDS, citedEvidenceIds: picked }, p.thresholds);
@@ -279,7 +285,7 @@ function ProposeForm() {
             {option === "payout_delay" ? field("calc-delay", t("calc.delayDays"), delay, setDelay, t("common.days", { n: "" }).trim(), 1) : null}
             {option === "limit" ? field("calc-limit", t("calc.monthlyLimit"), limit, setLimit, "EUR", 500) : null}
             <p className="text-sm text-muted-foreground">
-              {proposal?.kind === "rolling" ? t("calc.rollingNote", { days: proposal.daysHeld, pct: f.pct(proposal.percentage) }) : null}
+              {proposal?.kind === "rolling" ? t("calc.rollingNote", { days: proposal.daysHeld, pct: f.share(proposal.percentage) }) : null}
               {effect && (proposal?.kind === "fixed" || proposal?.kind === "payout_delay") ? t("calc.oneOff", { amount: f.eur(effect.oneOffHeld), days: f.num(effect.daysOfPayoutsHeld, 1) }) : null}
               {proposal?.kind === "limit" ? t("calc.limitNote", { daily: f.eur(proposal.monthlySalesLimit / 30) }) : null}
               {option === "close_account" ? (

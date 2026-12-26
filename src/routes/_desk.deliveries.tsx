@@ -34,7 +34,7 @@ function LedgerChart({ ledger }: { ledger: Ledger }) {
     <figure className="px-4 pb-3 pt-4">
       <div className="flex h-44 items-end gap-1.5 border-b border-foreground" aria-hidden="true">
         {ledger.steps.map((s, i) => (
-          <div key={s.from} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-0.5" title={`${f.date(s.from)}: ${f.eur(open(i))}`}>
+          <div key={s.from} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-0.5" title={`${f.date(s.from)}${f.colon}${f.eur(open(i))}`}>
             <div className="uncovered-fill" style={{ height: `${(s.uncovered / top) * 97}%` }} />
             <div className="bg-water" style={{ height: `${((open(i) - s.uncovered) / top) * 97}%` }} />
           </div>

@@ -86,6 +86,16 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="px-4 py-8 text-center text-sm text-muted-foreground">{children}</p>;
 }
 
+/** An address whose record does not exist: say so, and lead back to the list. */
+export function Missing({ children, back }: { children: ReactNode; back: ReactNode }) {
+  return (
+    <section className="border bg-card px-4 py-10 text-center">
+      <h1 className="text-lg font-semibold">{children}</h1>
+      <p className="mt-3 text-sm [&_a]:underline [&_a]:underline-offset-4">{back}</p>
+    </section>
+  );
+}
+
 const block = "animate-pulse bg-muted";
 /** The outline of a desk screen while its data loads. The words are for screen readers. */
 export function PageLoading() {
@@ -146,12 +156,13 @@ const OP: Record<Explained["op"], string> = { x: "×", "+": "+", "/": "÷", "-":
 /** A formula in words with this merchant's own numbers filled in. Works on touch as well as hover. */
 export function FormulaTip({ explained, formulaKey, vars, label, children }: { explained?: Explained; formulaKey?: TKey; vars?: Record<string, string | number>; label: string; children?: ReactNode }) {
   const { t, td } = useI18n();
+  const f = useFmt();
   const term = useTerm();
   const text = explained ? td(explained.formula, vars) : formulaKey ? t(formulaKey, vars) : "";
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={`${t("common.how")}: ${label}`} className="inline-flex size-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground">
+        <button type="button" aria-label={`${t("common.how")}${f.colon}${label}`} className="inline-flex size-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground">
           <Info className="size-4" aria-hidden="true" />
         </button>
       </PopoverTrigger>

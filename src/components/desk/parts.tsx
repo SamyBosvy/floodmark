@@ -21,7 +21,7 @@ export function useProposalText() {
   const { t } = useI18n();
   const f = useFmt();
   return (p: ProposalJson): string => {
-    if ("type" in p) return p.type === "fixed" ? t("decisions.p.fixed", { amount: f.eur(p.amount) }) : t("decisions.p.rolling", { pct: f.pct(p.percentage), days: p.daysHeld });
+    if ("type" in p) return p.type === "fixed" ? t("decisions.p.fixed", { amount: f.eur(p.amount) }) : t("decisions.p.rolling", { pct: f.share(p.percentage), days: p.daysHeld });
     if ("monthlySalesLimit" in p) return t("decisions.p.limit", { amount: f.eur(p.monthlySalesLimit) });
     if ("days" in p) return t("decisions.p.payout_delay", { days: p.days });
     if ("band" in p) return t("decisions.p.score_override", { band: p.band });
@@ -169,7 +169,7 @@ export function DraftCard({ draft, evidenceRefs, proposal, compact }: { draft: A
             <ul>
               {changed.map((c) => (
                 <li key={c.field} className="num">
-                  {td(`ai.field.${c.field.replace(".", "_")}`)}: {t("calc.thenNow", { then: show(c, c.then), now: show(c, c.now) })}
+                  {td(`ai.field.${c.field.replace(".", "_")}`)}{f.colon}{t("calc.thenNow", { then: show(c, c.then), now: show(c, c.now) })}
                 </li>
               ))}
             </ul>
@@ -233,7 +233,7 @@ export function useAuditChange() {
     const b = isFields(r.after) ? r.after : {};
     const out: string[] = [];
     const change = (from: string | null, to: string) => (from && from !== to ? `${from} → ${to}` : to);
-    const value = (v: unknown) => (typeof v !== "number" ? String(v) : v > 0 && v < 1 ? f.pct(v, v < 0.1 ? 2 : 0) : f.num(v, Number.isInteger(v) ? 0 : 1));
+    const value = (v: unknown) => (typeof v !== "number" ? String(v) : v > 0 && v < 1 ? f.rate(v) : f.num(v, Number.isInteger(v) ? 0 : 1));
     for (const [k, v] of Object.entries(b)) {
       const old = a[k];
       if (k === "proposal" && isFields(v)) out.push(change(isFields(old) ? proposal(old as unknown as ProposalJson) : null, proposal(v as unknown as ProposalJson)));
@@ -245,22 +245,22 @@ export function useAuditChange() {
         const was = isFields(old) ? old : {};
         const to = v["target_balance"] ?? v["balance"];
         const from = was["target_balance"] ?? was["balance"];
-        if (typeof to === "number") out.push(`${t("term.reserve")}: ${change(typeof from === "number" ? f.eur(from) : null, f.eur(to))}`);
+        if (typeof to === "number") out.push(`${t("term.reserve")}${f.colon}${change(typeof from === "number" ? f.eur(from) : null, f.eur(to))}`);
       } else if (k === "value") out.push(change(old === undefined ? null : value(old), value(v)));
-      else if (k === "snapshot_age_days") out.push(`${t("audit.dataAge")}: ${change(typeof old === "number" ? f.days(old) : null, f.days(Number(v)))}`);
+      else if (k === "snapshot_age_days") out.push(`${t("audit.dataAge")}${f.colon}${change(typeof old === "number" ? f.days(old) : null, f.days(Number(v)))}`);
       else if (k === "evidence" || k === "cited") {
-        if (list(v)) out.push(`${t("audit.evidence")}: ${list(v)}`);
+        if (list(v)) out.push(`${t("audit.evidence")}${f.colon}${list(v)}`);
       } else if (k === "role") out.push(change(old ? td(`roles.${String(old)}`) : null, td(`roles.${String(v)}`)));
-      else if (k === "owner") out.push(`${t("tasks.owner")}: ${change(old ? String(old) : null, String(v))}`);
-      else if (k === "due_on") out.push(`${t("tasks.due")}: ${change(old ? f.date(String(old)) : null, f.date(String(v)))}`);
+      else if (k === "owner") out.push(`${t("tasks.owner")}${f.colon}${change(old ? String(old) : null, String(v))}`);
+      else if (k === "due_on") out.push(`${t("tasks.due")}${f.colon}${change(old ? f.date(String(old)) : null, f.date(String(v)))}`);
       else if (k === "score" && typeof v === "number" && isFields(b["marks"])) out.push(t("quality.scoreIs", { n: v }));
       else if (k === "ground") out.push(td(`closure.ground.${String(v)}`));
-      else if (k === "last_day") out.push(`${t("closure.lastDay")}: ${f.date(String(v))}`);
-      else if (k === "last_delivery") out.push(`${t("closure.lastDelivery")}: ${f.date(String(v))}`);
-      else if (k === "match") out.push(`MATCH ${String(v)}: ${td(`closure.code.${String(v)}`)}`);
+      else if (k === "last_day") out.push(`${t("closure.lastDay")}${f.colon}${f.date(String(v))}`);
+      else if (k === "last_delivery") out.push(`${t("closure.lastDelivery")}${f.colon}${f.date(String(v))}`);
+      else if (k === "match") out.push(`MATCH ${String(v)}${f.colon}${td(`closure.code.${String(v)}`)}`);
       else if (k === "letter") out.push(td(`closure.letterName.${String(v)}`));
       else if (k === "amount" && typeof v === "number") out.push(f.eur(v));
-      else if (k === "grade") out.push(`${t("credit.says")}: ${td(`credit.grade.${String(v)}`)}`);
+      else if (k === "grade") out.push(`${t("credit.says")}${f.colon}${td(`credit.grade.${String(v)}`)}`);
       else if (k === "reserve_asked" && typeof v === "number") out.push(t("credit.asked", { reserve: f.eur(v) }));
       else if (k === "outcome") out.push(td(b["plan"] ? `plan.outcome.${String(v)}` : `credit.outcome.${String(v)}`));
       else if (k === "trigger") out.push(td(`scam.trigger.${String(v)}`));
@@ -273,13 +273,13 @@ export function useAuditChange() {
       else if (k === "causes" && Array.isArray(v)) out.push(v.map((x) => td(`disputeReason.${String(x)}`)).join(", "));
       else if (k === "measures" && Array.isArray(v)) out.push(v.map((x) => (isFields(x) ? `${td(`plan.measure.${String(x["key"])}`)} (${f.date(String(x["due"]))})` : "")).join("; "));
       else if (k === "step") out.push(td(`desk.step.event.${String(v)}`));
-      else if (k === "next_review") out.push(`${t("reviews.next")}: ${f.date(String(v))}`);
-      else if (k === "uncovered" && typeof v === "number") out.push(`${t("term.uncovered")}: ${f.eur(v)}`);
+      else if (k === "next_review") out.push(`${t("reviews.next")}${f.colon}${f.date(String(v))}`);
+      else if (k === "uncovered" && typeof v === "number") out.push(`${t("term.uncovered")}${f.colon}${f.eur(v)}`);
       else if (k === "band") out.push(td(`band.${String(v)}`));
       else if (k === "triggers") {
         if (Array.isArray(v) && v.length) out.push(v.map((x) => td(`reviews.kind.${String(x)}`)).join(", "));
       } else if (k === "dated_on") out.push(f.date(String(v)));
-      else out.push(`${k.replaceAll("_", " ")}: ${change(old === undefined || isFields(old) ? null : value(old), isFields(v) || Array.isArray(v) ? JSON.stringify(v) : value(v))}`);
+      else out.push(`${k.replaceAll("_", " ")}${f.colon}${change(old === undefined || isFields(old) ? null : value(old), isFields(v) || Array.isArray(v) ? JSON.stringify(v) : value(v))}`);
     }
     return out;
   };

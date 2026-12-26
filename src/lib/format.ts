@@ -8,9 +8,17 @@ export function eur(v: number, locale: Locale, decimals = 0): string {
 export function pct(v: number, locale: Locale, decimals = 0): string {
   return new Intl.NumberFormat(TAG[locale], { style: "percent", minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(v);
 }
+/** A percentage with only the decimals it needs: 10%, 12.5%, 0.65%. */
+export function share(v: number, locale: Locale, most = 2): string {
+  return new Intl.NumberFormat(TAG[locale], { style: "percent", maximumFractionDigits: most }).format(v);
+}
+/** A limit or a change to one: small ratios keep two decimals so they line up (1.00% → 0.90%), larger ones only what they need. */
+export const rate = (v: number, locale: Locale): string => (v > 0 && v < 0.1 ? pct(v, locale, 2) : share(v, locale));
 export function num(v: number, locale: Locale, decimals = 0): string {
   return new Intl.NumberFormat(TAG[locale], { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(v);
 }
+/** Text for searching: no accents, no capitals. */
+export const plainText = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** A calendar date (YYYY-MM-DD or a timestamp), shown in UTC. */
 export function date(iso: string | null | undefined, locale: Locale): string {
   if (!iso) return "–";

@@ -23,7 +23,7 @@ import { BANDS, REVIEW_DAYS, REVIEW_TRIGGERS, latestReview, monthGrid, shiftMont
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_desk/reviews")({
-  validateSearch: z.object({ m: z.string().optional(), day: z.string().optional(), month: z.string().optional() }),
+  validateSearch: z.object({ m: z.string().optional(), day: z.string().optional(), month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional().catch(undefined) }),
   head: () => ({ meta: [{ title: `${en.reviews.title} · ${en.app.name}` }, { name: "description", content: en.reviews.lead }] }),
   loader: ({ context }) => startLoading(context.queryClient, context.desk.workspaceId, [portfolioQuery, decisionsQuery, auditQuery, portfolioTrendQuery]),
   component: ReviewsPage,

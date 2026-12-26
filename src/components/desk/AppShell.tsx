@@ -160,6 +160,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <LogOut className="size-4" aria-hidden="true" />
               {leaveLabel}
             </button>
+            <p className="text-[11px] leading-tight text-muted-foreground">{t("app.copyright")}</p>
           </div>
         </aside>
 
@@ -214,6 +215,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <LogOut className="size-4" aria-hidden="true" />
                 {leaveLabel}
               </button>
+              <p className="pb-1 text-[11px] leading-tight text-muted-foreground">{t("app.copyright")}</p>
             </div>
           </div>
         </SheetContent>

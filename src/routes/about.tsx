@@ -205,6 +205,8 @@ function AboutPage() {
           </Section>
 
           <Section title={t("about.limitsTitle")}>{list(t("about.limits"))}</Section>
+
+          <Section title={t("about.rightsTitle")}>{list(t("about.rights"))}</Section>
         </div>
       </main>
     </PublicShell>

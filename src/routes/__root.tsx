@@ -70,6 +70,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: `${en.app.name} · ${en.app.tagline}` },
       { name: "description", content: en.app.description },
       { name: "author", content: "Samy Bosvy" },
+      { name: "copyright", content: en.app.copyright },
       { property: "og:title", content: `${en.app.name} · ${en.app.tagline}` },
       { property: "og:description", content: en.app.description },
       { property: "og:type", content: "website" },

@@ -22,6 +22,7 @@ export function PublicShell({ children, className, banner }: { children: ReactNo
         <LanguageSwitch />
       </div>
       {children}
+      <footer className="mt-auto border-t px-4 py-4 text-center text-[11px] text-muted-foreground">{t("app.copyright")}</footer>
     </div>
   );
 }

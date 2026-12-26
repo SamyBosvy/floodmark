@@ -12,6 +12,7 @@ export const fr: Dictionary = {
     demoReadOnly: "Il faut un compte connecté pour cela.",
     company: "Northwind Payments",
     utcNote: "Les dates sont en UTC.",
+    copyright: "© 2026 Samy Bosvy. Tous droits réservés.",
   },
   common: {
     loading: "Chargement…",
@@ -1977,6 +1978,8 @@ export const fr: Dictionary = {
     rules: "Quatre yeux : la personne qui propose ne peut pas approuver.|Aucune proposition sur des données de plus de 7 jours.|Une décision sur un entrepreneur individuel exige un motif rédigé par une personne.|Un brouillon IA contenant une phrase sans référence ne peut pas être soumis.|Le journal d'audit est en ajout seul pour tous les rôles, imposé dans la base de données.|L'accès se fait sur invitation ; le propriétaire est défini par un secret serveur.",
     limitsTitle: "Ses limites",
     limits: "Toutes les données sont synthétiques. Aucune connexion à Visa, Mastercard, un acquéreur, une banque ou une agence de renseignement commercial.|Il ne déplace jamais d'argent : ici, une réserve est un nombre dans une table.|Les seuils des réseaux viennent de résumés publics et doivent être vérifiés face aux règles en vigueur avant tout usage réel.|Le score est une grille de points avec des taux de défaillance supposés, pas un modèle validé.|Hors périmètre : apprentissage automatique, entrée en relation des marchands, alertes LCB-FT, réclamations, crédit, envoi d'e-mails.",
+    rightsTitle: "Droits d'auteur",
+    rights: "Floodmark est un projet de portfolio de Samy Bosvy. © 2026 Samy Bosvy. Tous droits réservés.|Le nom Floodmark, l'interface, les écrans et les textes de ce projet appartiennent à Samy Bosvy. Toute reproduction demande une autorisation écrite.|Northwind Payments, chaque nom de marchand, chaque chiffre et chaque document présents ici sont inventés. Ils n'appartiennent à aucune entreprise réelle.",
     aiTitle: "Ce que l'IA peut faire / ne peut pas faire",
     aiMay: "Peut",
     aiMayNot: "Ne peut pas",

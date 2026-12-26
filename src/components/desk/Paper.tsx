@@ -40,6 +40,7 @@ export function Paper({ file, title, back, corner, children }: { file: string; t
           <div className="text-right">{corner}</div>
         </header>
         {children}
+        <footer className="mt-6 border-t pt-2 text-xs text-muted-foreground print:mt-4 print:text-[8pt]">{t("app.copyright")}</footer>
       </article>
     </>
   );

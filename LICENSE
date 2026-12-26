@@ -1,14 +1,28 @@
 Copyright (c) 2026 Samy Bosvy. All rights reserved.
 
-This software, including its source code, design, workflows, templates,
-documentation and associated materials ("the Software"), is proprietary.
+Floodmark — a merchant-risk desk for payments companies.
 
-No licence or other right is granted to any person to use, copy, modify,
-merge, publish, distribute, sublicense, sell, reverse engineer or create
-derivative works of the Software, in whole or in part, without the prior
-written permission of the copyright holder.
+This work, including its name, source code, interface design, screens,
+documentation and written material, is the property of Samy Bosvy and is
+protected by copyright law in the countries of the Berne Convention.
 
-Access to the hosted service is governed solely by a separate written
-agreement with the copyright holder.
+No part of this work may be reproduced, distributed, publicly displayed,
+publicly performed, modified, or used to create derivative works, in whole or
+in part, in any medium or by any means, without the prior written permission
+of Samy Bosvy.
 
-Contact: https://www.linkedin.com/in/samy-bosvy/
+Obtaining a copy of the source code, viewing the application, or receiving it
+by any other means does not grant any licence or right beyond reading it for
+personal, non-commercial evaluation.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE
+AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Floodmark is a training and portfolio simulator. All data it contains is
+synthetic: "Northwind Payments", every merchant name, every figure and every
+document are invented and belong to no real company, card scheme, bank or
+acquirer.

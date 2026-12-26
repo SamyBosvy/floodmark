@@ -10,6 +10,7 @@ export const en = {
     demoReadOnly: "This needs a signed-in account.",
     company: "Northwind Payments",
     utcNote: "Dates are in UTC.",
+    copyright: "© 2026 Samy Bosvy. All rights reserved.",
   },
   common: {
     loading: "Loading…",
@@ -1975,6 +1976,8 @@ export const en = {
     rules: "Four eyes: the person who proposes cannot approve.|No proposal on data older than 7 days.|A decision about a sole trader needs a reason written by a person.|An AI draft with an uncited sentence cannot be submitted.|The audit log is append-only for every role, enforced in the database.|Access is invite-only; the owner is set by a server secret.",
     limitsTitle: "Its limits",
     limits: "All data is synthetic. There is no connection to Visa, Mastercard, any acquirer, bank or credit bureau.|It never moves money: a reserve here is a number in a table.|Scheme thresholds are taken from public summaries and must be checked against current scheme rules before any real use.|The score is a points table with assumed failure rates, not a validated model.|Out of scope: machine learning, merchant onboarding, AML alerts, complaint handling, lending, email sending.",
+    rightsTitle: "Copyright",
+    rights: "Floodmark is a portfolio project by Samy Bosvy. © 2026 Samy Bosvy. All rights reserved.|The name Floodmark, the interface, the screens and the written material of this project belong to Samy Bosvy. Reproduction needs written permission.|Northwind Payments, every merchant name, every figure and every document here are invented. They belong to no real company.",
     aiTitle: "What the AI may do / may not do",
     aiMay: "May",
     aiMayNot: "May not",

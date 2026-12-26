@@ -215,6 +215,7 @@ export type Database = {
           refunds_eur: number
           sales_eur: number
           share_delivered_later: number
+          visa_payments: number
           workspace_id: string
         }
         ComputedFields: never
@@ -230,6 +231,7 @@ export type Database = {
           refunds_eur?: number
           sales_eur: number
           share_delivered_later?: number
+          visa_payments?: number
           workspace_id: string
         }
         Update: {
@@ -244,6 +246,7 @@ export type Database = {
           refunds_eur?: number
           sales_eur?: number
           share_delivered_later?: number
+          visa_payments?: number
           workspace_id?: string
         }
         Relationships: [
@@ -651,12 +654,15 @@ export type Database = {
       reserves: {
         Row: {
           balance: number
+          build_days: number
+          building_since: string | null
           days_held: number
           id: string
           merchant_id: string
           monthly_sales_limit: number | null
           payout_delay_days: number
           percentage: number
+          target_balance: number | null
           type: string
           updated_at: string
           workspace_id: string
@@ -664,24 +670,30 @@ export type Database = {
         ComputedFields: never
         Insert: {
           balance?: number
+          build_days?: number
+          building_since?: string | null
           days_held?: number
           id?: string
           merchant_id: string
           monthly_sales_limit?: number | null
           payout_delay_days?: number
           percentage?: number
+          target_balance?: number | null
           type: string
           updated_at?: string
           workspace_id: string
         }
         Update: {
           balance?: number
+          build_days?: number
+          building_since?: string | null
           days_held?: number
           id?: string
           merchant_id?: string
           monthly_sales_limit?: number | null
           payout_delay_days?: number
           percentage?: number
+          target_balance?: number | null
           type?: string
           updated_at?: string
           workspace_id?: string
@@ -772,6 +784,83 @@ export type Database = {
           },
         ]
       }
+      setting_changes: {
+        Row: {
+          checker_id: string | null
+          checker_name: string | null
+          created_at: string
+          decided_at: string | null
+          id: string
+          key: string
+          maker_id: string
+          maker_name: string
+          new_value: number
+          old_value: number
+          reason: string
+          rel: boolean
+          review_reason: string | null
+          status: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          checker_id?: string | null
+          checker_name?: string | null
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          key: string
+          maker_id: string
+          maker_name: string
+          new_value: number
+          old_value: number
+          reason: string
+          rel?: boolean
+          review_reason?: string | null
+          status?: string
+          workspace_id: string
+        }
+        Update: {
+          checker_id?: string | null
+          checker_name?: string | null
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          key?: string
+          maker_id?: string
+          maker_name?: string
+          new_value?: number
+          old_value?: number
+          reason?: string
+          rel?: boolean
+          review_reason?: string | null
+          status?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "setting_changes_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "setting_changes_workspace_id_key_fkey"
+            columns: ["workspace_id", "key"]
+            isOneToOne: false
+            referencedRelation: "settings"
+            referencedColumns: ["workspace_id", "key"]
+          },
+          {
+            foreignKeyName: "setting_changes_workspace_id_key_fkey"
+            columns: ["workspace_id", "key"]
+            isOneToOne: false
+            referencedRelation: "v_settings"
+            referencedColumns: ["workspace_id", "key"]
+          },
+        ]
+      }
       settings: {
         Row: {
           checked_on: string
@@ -839,6 +928,7 @@ export type Database = {
           id: string
           is_demo: boolean
           name: string
+          retired_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -846,12 +936,14 @@ export type Database = {
           id: string
           is_demo?: boolean
           name: string
+          retired_at?: string | null
         }
         Update: {
           anchor_date?: string
           id?: string
           is_demo?: boolean
           name?: string
+          retired_at?: string | null
         }
         Relationships: []
       }
@@ -941,44 +1033,6 @@ export type Database = {
           },
         ]
       }
-      v_reserves: {
-        Row: {
-          balance: number | null
-          days_held: number | null
-          full_on: string | null
-          id: string | null
-          merchant_id: string | null
-          monthly_sales_limit: number | null
-          payout_delay_days: number | null
-          percentage: number | null
-          target_balance: number | null
-          type: string | null
-          updated_at: string | null
-          workspace_id: string | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
-      v_setting_changes: {
-        Row: {
-          checker_id: string | null
-          checker_name: string | null
-          created_at: string | null
-          decided_at: string | null
-          id: string | null
-          key: string | null
-          maker_id: string | null
-          maker_name: string | null
-          new_value: number | null
-          old_value: number | null
-          reason: string | null
-          review_reason: string | null
-          status: string | null
-          workspace_id: string | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
       v_daily_totals: {
         Row: {
           avg_days_to_delivery: number | null
@@ -992,6 +1046,7 @@ export type Database = {
           refunds_eur: number | null
           sales_eur: number | null
           share_delivered_later: number | null
+          visa_payments: number | null
           workspace_id: string | null
         }
         ComputedFields: never
@@ -1219,6 +1274,74 @@ export type Database = {
           },
         ]
       }
+      v_reserves: {
+        Row: {
+          balance: number | null
+          days_held: number | null
+          full_on: string | null
+          id: string | null
+          merchant_id: string | null
+          monthly_sales_limit: number | null
+          payout_delay_days: number | null
+          percentage: number | null
+          target_balance: number | null
+          type: string | null
+          updated_at: string | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          balance?: never
+          days_held?: number | null
+          full_on?: never
+          id?: string | null
+          merchant_id?: string | null
+          monthly_sales_limit?: number | null
+          payout_delay_days?: number | null
+          percentage?: number | null
+          target_balance?: number | null
+          type?: string | null
+          updated_at?: string | null
+          workspace_id?: string | null
+        }
+        Update: {
+          balance?: never
+          days_held?: number | null
+          full_on?: never
+          id?: string | null
+          merchant_id?: string | null
+          monthly_sales_limit?: number | null
+          payout_delay_days?: number | null
+          percentage?: number | null
+          target_balance?: number | null
+          type?: string | null
+          updated_at?: string | null
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reserves_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: true
+            referencedRelation: "merchants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reserves_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: true
+            referencedRelation: "v_merchants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reserves_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       v_score_results: {
         Row: {
           band: string | null
@@ -1256,6 +1379,48 @@ export type Database = {
           },
         ]
       }
+      v_setting_changes: {
+        Row: {
+          checker_id: string | null
+          checker_name: string | null
+          created_at: string | null
+          decided_at: string | null
+          id: string | null
+          key: string | null
+          maker_id: string | null
+          maker_name: string | null
+          new_value: number | null
+          old_value: number | null
+          reason: string | null
+          review_reason: string | null
+          status: string | null
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "setting_changes_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "setting_changes_workspace_id_key_fkey"
+            columns: ["workspace_id", "key"]
+            isOneToOne: false
+            referencedRelation: "settings"
+            referencedColumns: ["workspace_id", "key"]
+          },
+          {
+            foreignKeyName: "setting_changes_workspace_id_key_fkey"
+            columns: ["workspace_id", "key"]
+            isOneToOne: false
+            referencedRelation: "v_settings"
+            referencedColumns: ["workspace_id", "key"]
+          },
+        ]
+      }
       v_settings: {
         Row: {
           checked_on: string | null
@@ -1289,7 +1454,12 @@ export type Database = {
         Returns: undefined
       }
       commit_decision: {
-        Args: { p_actor: string; p_id: string; p_values: Json; p_workspace: string }
+        Args: {
+          p_actor: string
+          p_id: string
+          p_values: Json
+          p_workspace: string
+        }
         Returns: Json
       }
       commit_dispute_sent: {
@@ -1329,38 +1499,6 @@ export type Database = {
         }
         Returns: string
       }
-      portfolio_trend: {
-        Args: { p_ws: string }
-        Returns: {
-          late_days_30: number[]
-          late_sales_30: number[]
-          merchant_id: string
-          online_count_30: number[]
-          online_sales_30: number[]
-          refunds_30: number[]
-          sales_30: number[]
-        }[]
-      }
-      propose_setting: {
-        Args: {
-          p_actor: string
-          p_key: string
-          p_reason: string
-          p_value: number
-          p_workspace: string
-        }
-        Returns: undefined
-      }
-      review_setting: {
-        Args: {
-          p_actor: string
-          p_approve: boolean
-          p_change: string
-          p_reason: string
-          p_workspace: string
-        }
-        Returns: undefined
-      }
       demo_workspace_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]
@@ -1373,6 +1511,21 @@ export type Database = {
         Returns: boolean
       }
       is_member: { Args: { _workspace_id: string }; Returns: boolean }
+      log_event: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_after: Json
+          p_before: Json
+          p_entity: string
+          p_entity_id: string
+          p_merchant: string
+          p_reason: string
+          p_roles: Database["public"]["Enums"]["app_role"][]
+          p_workspace: string
+        }
+        Returns: undefined
+      }
       merchant_metrics: {
         Args: { p_ws: string }
         Returns: {
@@ -1412,6 +1565,28 @@ export type Database = {
           visa_fraud_mtd: number
           visa_online_mtd: number
         }[]
+      }
+      portfolio_trend: {
+        Args: { p_ws: string }
+        Returns: {
+          late_days_30: number[]
+          late_sales_30: number[]
+          merchant_id: string
+          online_count_30: number[]
+          online_sales_30: number[]
+          refunds_30: number[]
+          sales_30: number[]
+        }[]
+      }
+      propose_setting: {
+        Args: {
+          p_actor: string
+          p_key: string
+          p_reason: string
+          p_value: number
+          p_workspace: string
+        }
+        Returns: undefined
       }
       q_band_vs_failed: {
         Args: { p_ws: string }
@@ -1462,6 +1637,16 @@ export type Database = {
       readable_workspace_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]
+      }
+      review_setting: {
+        Args: {
+          p_actor: string
+          p_approve: boolean
+          p_change: string
+          p_reason: string
+          p_workspace: string
+        }
+        Returns: undefined
       }
     }
     Enums: {

@@ -1944,7 +1944,7 @@ export const fr: Dictionary = {
     intro: "Floodmark répond à cette question pour chaque marchand, chaque matin, et exige que deux personnes s'accordent sur la suite à donner.",
     code: "Lire le code",
     linkedin: "Samy sur LinkedIn",
-    video: "Présentation de Floodmark",
+    video: "Vidéo de démonstration de Floodmark, 1 minute, sans son, en anglais",
     problemTitle: "Le problème",
     problem: "Certains marchands sont payés bien avant de livrer : agences de voyages, festivals, fabricants de meubles. Si l'un d'eux fait faillite, ses clients réclament leur argent à la société de paiement, qui l'a déjà reversé. La protection est une réserve, un montant retenu sur les versements du marchand. Trop faible, la société paie la différence. Trop élevée, une entreprise saine manque de trésorerie.",
     case: {

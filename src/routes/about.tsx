@@ -92,9 +92,8 @@ function AboutPage() {
         </header>
 
         {LINKS.video ? (
-          <div className="aspect-video w-full border bg-card">
-            <iframe src={LINKS.video} title={t("about.video")} className="size-full" allow="fullscreen" allowFullScreen loading="lazy" />
-          </div>
+          <video src={LINKS.video} poster="/floodmark-demo.jpg" aria-label={t("about.video")} controls playsInline preload="none"
+            className="aspect-video w-full border bg-card" />
         ) : (
           <img src={exposureImage} alt={t("about.screens.exposure")} width={1440} height={900} className="h-auto w-full border" />
         )}

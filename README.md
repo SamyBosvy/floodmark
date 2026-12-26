@@ -6,6 +6,10 @@ A merchant-risk desk for a payments company. It answers one question:
 
 **[Open the app](https://floodmark.samybosvy.com)** (the demo needs no account) · **[Case study](https://floodmark.samybosvy.com/about)**
 
+[![Watch the one-minute demo](public/floodmark-demo.jpg)](https://floodmark.samybosvy.com/floodmark-demo.mp4)
+
+*One-minute demo, no sound. Click the picture to play it.*
+
 Portfolio project by Samy Bosvy. All data is synthetic: Northwind Payments, its 150 merchants and its staff are fictional. The app is not connected to Visa, Mastercard, any bank or any acquirer, and it never moves money.
 
 ## The case that runs through it

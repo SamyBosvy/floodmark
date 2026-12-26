@@ -1942,7 +1942,7 @@ export const en = {
     intro: "Floodmark is the desk that answers that question for every merchant, every morning, and makes two people agree on what to do about it.",
     code: "Read the code",
     linkedin: "Samy on LinkedIn",
-    video: "Floodmark walkthrough",
+    video: "Floodmark demo video, 1 minute, no sound",
     problemTitle: "The problem",
     problem: "Some merchants are paid long before they deliver: travel agencies, festivals, furniture makers. If one of them fails, its customers claim their money back from the payments company, which has already passed it on. The defence is a reserve, an amount held back from the merchant's payouts. Too small, and the company pays the difference. Too large, and a healthy business runs short of cash.",
     case: {

@@ -9,8 +9,8 @@ interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
-type Platform = "androidChrome" | "iosSafari" | "iosOther" | "desktop" | "samsung" | "firefox";
-const PLATFORMS: Platform[] = ["androidChrome", "iosSafari", "iosOther", "desktop", "samsung", "firefox"];
+const PLATFORMS = ["chrome", "edge", "firefoxDesktop", "safariDesktop", "androidChrome", "samsung", "firefoxAndroid", "iosSafari", "iosOther"] as const;
+export type Platform = (typeof PLATFORMS)[number];
 
 let deferred: InstallPromptEvent | null = null;
 const listeners = new Set<() => void>();
@@ -26,14 +26,15 @@ if (typeof window !== "undefined") {
   });
 }
 
-function detect(): Platform {
-  const ua = navigator.userAgent;
-  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (ios) return /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua) ? "iosOther" : "iosSafari";
+/** Which steps to show. Firefox and Safari need other steps on a computer than on a phone. */
+export function detect(ua: string, touchMac = false): Platform {
+  if (/iPad|iPhone|iPod/.test(ua) || touchMac) return /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua) ? "iosOther" : "iosSafari";
+  const android = /Android/.test(ua);
   if (/SamsungBrowser/.test(ua)) return "samsung";
-  if (/Firefox/.test(ua)) return "firefox";
-  if (/Android/.test(ua)) return "androidChrome";
-  return "desktop";
+  if (/Firefox/.test(ua)) return android ? "firefoxAndroid" : "firefoxDesktop";
+  if (android) return "androidChrome";
+  if (/Edg\//.test(ua)) return "edge";
+  return /Safari/.test(ua) && !/Chrome|Chromium/.test(ua) ? "safariDesktop" : "chrome";
 }
 function isInstalled(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -44,12 +45,12 @@ export function InstallButton({ className, variant = "outline" }: { className?: 
   const { t } = useI18n();
   const [ready, setReady] = useState(false);
   const [installed, setInstalled] = useState(false);
-  const [platform, setPlatform] = useState<Platform>("desktop");
+  const [platform, setPlatform] = useState<Platform>("chrome");
   const [open, setOpen] = useState(false);
   const [, bump] = useState(0);
   useEffect(() => {
     setInstalled(isInstalled());
-    setPlatform(detect());
+    setPlatform(detect(navigator.userAgent, navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
     setReady(true);
     const l = () => {
       setInstalled(isInstalled());
@@ -82,7 +83,7 @@ export function InstallButton({ className, variant = "outline" }: { className?: 
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <SheetHeader>
+          <SheetHeader className="mx-auto mb-4 w-full max-w-2xl px-4">
             <SheetTitle>{t("install.title")}</SheetTitle>
             <SheetDescription>{t("install.intro")}</SheetDescription>
           </SheetHeader>
@@ -97,9 +98,9 @@ export function InstallButton({ className, variant = "outline" }: { className?: 
                 ))}
               </ol>
             </div>
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("install.otherDevices")}</p>
-              <div className="mt-2 grid gap-4 sm:grid-cols-2">
+            <details>
+              <summary className="cursor-pointer text-sm underline underline-offset-4">{t("install.otherDevices")}</summary>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 {PLATFORMS.filter((p) => p !== platform).map((p) => (
                   <div key={p}>
                     <h3 className="text-sm font-semibold">{t(`install.${p}` as TKey)}</h3>
@@ -111,7 +112,7 @@ export function InstallButton({ className, variant = "outline" }: { className?: 
                   </div>
                 ))}
               </div>
-            </div>
+            </details>
             <Button type="button" className="h-12 w-full" onClick={() => setOpen(false)}>
               {t("common.close")}
             </Button>

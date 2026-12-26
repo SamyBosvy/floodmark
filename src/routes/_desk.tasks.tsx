@@ -34,7 +34,8 @@ function TasksPage() {
   // A viewer owns no tasks, so their list starts with everyone's.
   const show = SHOWS.find((x) => x === search.show) ?? (can ? "mine" : "all");
   const rows = lists[show];
-  const late = lists.all.filter((x) => x.dueOn < p.today).length;
+  // Counted on the list in view, so the line never contradicts the rows under it.
+  const late = show === "done" ? 0 : rows.filter((x) => x.dueOn < p.today).length;
   return (
     <>
       <PageHeader title={t("tasks.title")} lead={t("tasks.lead")} />

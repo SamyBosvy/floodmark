@@ -8,6 +8,7 @@ import { PublicShell } from "@/components/desk/PublicShell";
 import { useI18n } from "@/i18n";
 import { en } from "@/i18n/en";
 import { supabase } from "@/integrations/supabase/client";
+import { leaveDemo } from "@/lib/desk/leave-demo";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -55,6 +56,7 @@ function ResetPage() {
     const { error: err } = await supabase.auth.updateUser({ password });
     setBusy(false);
     if (err) return setError(t(err.message.toLowerCase().includes("password") ? "auth.errors.weak" : "auth.errors.generic"));
+    leaveDemo();
     navigate({ to: "/exposure", replace: true });
   };
 

@@ -95,7 +95,7 @@ export function CommandSearch() {
   const side = "num shrink-0 text-xs text-muted-foreground";
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="tap flex w-full max-w-md items-center gap-2 border bg-background px-3 text-sm text-muted-foreground hover:bg-accent" aria-label={t("find.title")}>
+      <button type="button" onClick={() => setOpen(true)} className="tap flex w-12 shrink-0 items-center justify-center gap-2 border bg-background px-3 text-sm text-muted-foreground hover:bg-accent sm:w-full sm:max-w-md sm:shrink sm:justify-start" aria-label={t("find.title")}>
         <Search className="size-4 shrink-0" aria-hidden="true" />
         <span className="hidden min-w-0 flex-1 truncate text-left sm:block">{t("find.placeholder")}</span>
         <kbd className="num hidden border bg-card px-1.5 py-0.5 text-[11px] lg:block">Ctrl K</kbd>

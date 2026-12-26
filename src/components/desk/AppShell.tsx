@@ -7,8 +7,8 @@ import { useFmt } from "@/hooks/use-fmt";
 import { useI18n, type TKey } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { portfolioQuery } from "@/lib/desk/queries";
-import { sandbox } from "@/lib/desk/sandbox";
-import { permissions, useDesk, writeDemoRole } from "@/lib/desk/session";
+import { leaveDemo } from "@/lib/desk/leave-demo";
+import { permissions, useDesk } from "@/lib/desk/session";
 import { cn } from "@/lib/utils";
 import { Logo, PageLoading } from "./bits";
 import { CommandSearch } from "./CommandSearch";
@@ -16,7 +16,6 @@ import { DemoBar } from "./DemoBar";
 import { InstallButton } from "./InstallButton";
 import { LanguageSwitch, ThemeToggle } from "./Prefs";
 import { Tour } from "./Tour";
-import { setTourStep } from "./tour-state";
 
 type NavTo = "/exposure" | "/merchants" | "/disputes" | "/decisions" | "/drill" | "/tasks" | "/reviews" | "/monitor" | "/deliveries" | "/scams" | "/attack" | "/plans" | "/closures" | "/credit" | "/quality" | "/score" | "/sql" | "/audit" | "/settings" | "/about" | "/access";
 interface NavItem {
@@ -95,9 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     await qc.cancelQueries();
     qc.clear();
     if (desk.mode === "demo") {
-      writeDemoRole(null);
-      sandbox.reset();
-      setTourStep(null);
+      leaveDemo();
     }
     else await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });

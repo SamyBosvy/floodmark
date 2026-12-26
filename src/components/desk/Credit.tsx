@@ -47,29 +47,31 @@ export function CreditChecks({ result, compact }: { result: CreditResult; compac
   const rule = useCheckRule();
   return (
     <>
-      <table className="w-full text-left text-sm">
-        <thead className="sr-only">
-          <tr>
-            <th>{t("credit.check.title")}</th>
-            <th>{t("credit.result")}</th>
-            <th>{t("common.status")}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {result.checks.map((c) => (
-            <tr key={c.key}>
-              <td className={cn("py-2 pr-3", compact && "py-1")}>
-                {t(`credit.check.${c.key}`)}
-                {compact ? null : <span className="block text-xs text-muted-foreground">{rule(c.key)}</span>}
-              </td>
-              <td className="num py-1 pr-3 text-right">{value(c)}</td>
-              <td className="w-16 py-1 text-right">
-                <Tag level={c.level}>{t(`credit.level.${c.level}`)}</Tag>
-              </td>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="sr-only">
+            <tr>
+              <th>{t("credit.check.title")}</th>
+              <th>{t("credit.result")}</th>
+              <th>{t("common.status")}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y">
+            {result.checks.map((c) => (
+              <tr key={c.key}>
+                <td className={cn("py-2 pr-3", compact && "py-1")}>
+                  {t(`credit.check.${c.key}`)}
+                  {compact ? null : <span className="block text-xs text-muted-foreground">{rule(c.key)}</span>}
+                </td>
+                <td className="num py-1 pr-3 text-right">{value(c)}</td>
+                <td className="w-16 py-1 text-right">
+                  <Tag level={c.level}>{t(`credit.level.${c.level}`)}</Tag>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {result.flags.length ? (
         <ul className={cn("space-y-1 border border-watch bg-watch-soft px-3 py-2 text-sm", compact ? "mt-2" : "mt-3")}>
           {result.flags.map((x) => (

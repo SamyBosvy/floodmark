@@ -40,29 +40,31 @@ export function LossGroup({ kind, losses, onSend }: { kind: "accept" | "approve"
   return (
     <Panel title={t(`losses.${kind}.title`)} hint={t(`losses.${kind}.hint`)}>
       {losses.length > shown.length ? <p className="border-b px-4 py-2 text-xs text-muted-foreground">{t("losses.first", { n: shown.length, total: losses.length })}</p> : null}
-      <table className="w-full text-left text-sm">
-        <tbody className="divide-y">
-          {shown.map((l) => (
-            <tr key={l.id}>
-              <td className="w-10 py-1.5 pl-4">
-                <Checkbox checked={!off.has(l.id)} onCheckedChange={() => toggle(l.id)} aria-label={t("losses.pick", { ref: l.ref })} />
-              </td>
-              <td className="px-3 py-1.5">
-                <span className="font-medium">{l.merchant}</span> <span className="text-xs text-muted-foreground">
-                  <span className="num">{l.ref}</span> · {l.detail}
-                </span>
-              </td>
-              <td className="num py-1.5 pr-4 text-right">{f.eur(l.amount, 2)}</td>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <tbody className="divide-y">
+            {shown.map((l) => (
+              <tr key={l.id}>
+                <td className="w-10 py-1.5 pl-4">
+                  <Checkbox checked={!off.has(l.id)} onCheckedChange={() => toggle(l.id)} aria-label={t("losses.pick", { ref: l.ref })} />
+                </td>
+                <td className="px-3 py-1.5">
+                  <span className="font-medium">{l.merchant}</span> <span className="text-xs text-muted-foreground">
+                    <span className="num">{l.ref}</span> · {l.detail}
+                  </span>
+                </td>
+                <td className="num py-1.5 pr-4 text-right">{f.eur(l.amount, 2)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot className="border-t bg-muted font-medium">
+            <tr>
+              <td colSpan={2} className="px-4 py-2">{t("losses.total", { n: picked.length })}</td>
+              <td className="num py-2 pr-4 text-right">{f.eur(total, 2)}</td>
             </tr>
-          ))}
-        </tbody>
-        <tfoot className="border-t bg-muted font-medium">
-          <tr>
-            <td colSpan={2} className="px-4 py-2">{t("losses.total", { n: picked.length })}</td>
-            <td className="num py-2 pr-4 text-right">{f.eur(total, 2)}</td>
-          </tr>
-        </tfoot>
-      </table>
+          </tfoot>
+        </table>
+      </div>
       <div className="space-y-3 border-t px-4 py-4">
         <div className="space-y-1.5">
           <Label htmlFor={`losses-${kind}`}>{t(`losses.${kind}.reason`)}</Label>

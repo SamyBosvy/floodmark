@@ -309,42 +309,44 @@ function SourceRows({ v, p, source }: { v: MerchantView; p: Portfolio; source: S
     else {
       const rows = daily.data.filter((r) => r.day >= from30 && (source === "futureDelivery" ? r.channel === "online" : r.refunds_eur > 0));
       body = rows.length ? (
-        <table className="w-full text-left text-xs">
-          <thead className="border-b bg-muted uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th className={th}>{t("merchant.col.day")}</th>
-              <th className={th}>{t("merchant.col.channel")}</th>
-              <th className={cn(th, "text-right")}>{t("merchant.col.sales")}</th>
-              {source === "futureDelivery" ? (
-                <>
-                  <th className={cn(th, "text-right")}>{t("merchant.col.shareLater")}</th>
-                  <th className={cn(th, "text-right")}>{t("merchant.col.days")}</th>
-                </>
-              ) : (
-                <th className={cn(th, "text-right")}>{t("merchant.col.refunds")}</th>
-              )}
-              <th className={cn(th, "text-right")}>{t("merchant.col.loaded")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td className={td2}>{f.date(r.day)}</td>
-                <td className="px-2 py-1.5">{td(`channel.${r.channel}`)}</td>
-                <td className={cn(td2, "text-right")}>{f.eur(r.sales_eur)}</td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b bg-muted uppercase tracking-wide text-muted-foreground">
+              <tr>
+                <th className={th}>{t("merchant.col.day")}</th>
+                <th className={th}>{t("merchant.col.channel")}</th>
+                <th className={cn(th, "text-right")}>{t("merchant.col.sales")}</th>
                 {source === "futureDelivery" ? (
                   <>
-                    <td className={cn(td2, "text-right")}>{f.pct(r.share_delivered_later)}</td>
-                    <td className={cn(td2, "text-right")}>{f.num(r.avg_days_to_delivery)}</td>
+                    <th className={cn(th, "text-right")}>{t("merchant.col.shareLater")}</th>
+                    <th className={cn(th, "text-right")}>{t("merchant.col.days")}</th>
                   </>
                 ) : (
-                  <td className={cn(td2, "text-right")}>{f.eur(r.refunds_eur, 2)}</td>
+                  <th className={cn(th, "text-right")}>{t("merchant.col.refunds")}</th>
                 )}
-                <td className={cn(td2, "text-right text-muted-foreground")}>{f.dateTime(r.loaded_at)}</td>
+                <th className={cn(th, "text-right")}>{t("merchant.col.loaded")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y">
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td className={td2}>{f.date(r.day)}</td>
+                  <td className="px-2 py-1.5">{td(`channel.${r.channel}`)}</td>
+                  <td className={cn(td2, "text-right")}>{f.eur(r.sales_eur)}</td>
+                  {source === "futureDelivery" ? (
+                    <>
+                      <td className={cn(td2, "text-right")}>{f.pct(r.share_delivered_later)}</td>
+                      <td className={cn(td2, "text-right")}>{f.num(r.avg_days_to_delivery)}</td>
+                    </>
+                  ) : (
+                    <td className={cn(td2, "text-right")}>{f.eur(r.refunds_eur, 2)}</td>
+                  )}
+                  <td className={cn(td2, "text-right text-muted-foreground")}>{f.dateTime(r.loaded_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <Empty>{t("common.noRows")}</Empty>
       );
@@ -360,30 +362,32 @@ function SourceRows({ v, p, source }: { v: MerchantView; p: Portfolio; source: S
             {t("merchant.winRate")}: <span className="num">{f.pct(v.winRate)}</span> <span className="text-muted-foreground">({t(v.winRateOwn ? "merchant.winRateOwn" : "merchant.winRatePortfolio")})</span>
           </p>
           {rows.length ? (
-            <table className="w-full text-left text-xs">
-              <thead className="border-b bg-muted uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className={th}>{t("desk.col.ref")}</th>
-                  <th className={th}>{t("common.date")}</th>
-                  <th className={th}>{t("desk.col.reason")}</th>
-                  <th className={th}>{t("common.type")}</th>
-                  <th className={cn(th, "text-right")}>{t("common.amount")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((d) => (
-                  <tr key={d.id}>
-                    <td className={td2}>{d.ref}</td>
-                    <td className={td2}>{f.date(d.opened_on)}</td>
-                    <td className="px-2 py-1.5">{td(`disputeReason.${d.reason}`)}</td>
-                    <td className="px-2 py-1.5">
-                      {td(`network.${d.network}`)} · {td(`disputeType.${d.type}`)}
-                    </td>
-                    <td className={cn(td2, "text-right")}>{f.eur(d.amount, 2)}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b bg-muted uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    <th className={th}>{t("desk.col.ref")}</th>
+                    <th className={th}>{t("common.date")}</th>
+                    <th className={th}>{t("desk.col.reason")}</th>
+                    <th className={th}>{t("common.type")}</th>
+                    <th className={cn(th, "text-right")}>{t("common.amount")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y">
+                  {rows.map((d) => (
+                    <tr key={d.id}>
+                      <td className={td2}>{d.ref}</td>
+                      <td className={td2}>{f.date(d.opened_on)}</td>
+                      <td className="px-2 py-1.5">{td(`disputeReason.${d.reason}`)}</td>
+                      <td className="px-2 py-1.5">
+                        {td(`network.${d.network}`)} · {td(`disputeType.${d.type}`)}
+                      </td>
+                      <td className={cn(td2, "text-right")}>{f.eur(d.amount, 2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <Empty>{t("common.noRows")}</Empty>
           )}
@@ -450,24 +454,26 @@ function ReserveTab({ v, p }: { v: MerchantView; p: Portfolio }) {
   const target = r?.target_balance ?? 0;
   const steps = r && buildDays > 0 ? buildCheckpoints(buildDays).map((day) => ({ day, left: r.balance + (target - r.balance) * (day / buildDays) })) : [];
   const table = (rows: Array<{ day: number; left: number }>) => (
-    <table className="w-full text-left text-sm">
-      <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-        <tr>
-          <th className="px-4 py-2 font-medium">{t("common.date")}</th>
-          <th className="px-4 py-2 text-right font-medium">{t("term.reserve")}</th>
-          <th className="px-4 py-2 text-right font-medium">{t("term.uncovered")}</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y">
-        {rows.map((x) => (
-          <tr key={x.day}>
-            <td className="px-4 py-2">{x.day === 0 ? t("common.today") : f.date(addDays(p.today, x.day))}</td>
-            <td className="num px-4 py-2 text-right">{f.eur(x.left)}</td>
-            <td className="num px-4 py-2 text-right">{f.eur(Math.max(0, e.ead - x.left))}</td>
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+          <tr>
+            <th className="px-4 py-2 font-medium">{t("common.date")}</th>
+            <th className="px-4 py-2 text-right font-medium">{t("term.reserve")}</th>
+            <th className="px-4 py-2 text-right font-medium">{t("term.uncovered")}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody className="divide-y">
+          {rows.map((x) => (
+            <tr key={x.day}>
+              <td className="px-4 py-2">{x.day === 0 ? t("common.today") : f.date(addDays(p.today, x.day))}</td>
+              <td className="num px-4 py-2 text-right">{f.eur(x.left)}</td>
+              <td className="num px-4 py-2 text-right">{f.eur(Math.max(0, e.ead - x.left))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2">

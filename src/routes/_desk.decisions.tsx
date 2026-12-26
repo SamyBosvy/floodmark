@@ -219,31 +219,33 @@ function DecisionDetail({ d, p }: { d: DecisionRow; p: Portfolio }) {
 
         {effect ? (
           <div className="border" data-tour="effect">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2 font-medium" />
-                <th className="px-3 py-2 text-right font-medium">{t("calc.before")}</th>
-                <th className="px-3 py-2 text-right font-medium">{t(effect.buildDays > 0 ? "calc.afterFull" : "calc.after")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {(
-                [
-                  ["term.reserve", effect.before.reserveHeld, effect.after.reserveHeld],
-                  ["term.uncovered", effect.before.uncovered, effect.after.uncovered],
-                  ["term.expectedLoss", effect.before.expectedLoss, effect.after.expectedLoss],
-                  ["term.dailyPayout", effect.dailyPayoutBefore, effect.dailyPayoutAfter],
-                ] as const
-              ).map(([k, a, b]) => (
-                <tr key={k}>
-                  <td className="px-3 py-2">{t(k)}</td>
-                  <td className="num px-3 py-2 text-right">{f.eur(a)}</td>
-                  <td className="num px-3 py-2 text-right font-medium">{f.eur(b)}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b bg-muted text-xs uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 font-medium" />
+                  <th className="px-3 py-2 text-right font-medium">{t("calc.before")}</th>
+                  <th className="px-3 py-2 text-right font-medium">{t(effect.buildDays > 0 ? "calc.afterFull" : "calc.after")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y">
+                {(
+                  [
+                    ["term.reserve", effect.before.reserveHeld, effect.after.reserveHeld],
+                    ["term.uncovered", effect.before.uncovered, effect.after.uncovered],
+                    ["term.expectedLoss", effect.before.expectedLoss, effect.after.expectedLoss],
+                    ["term.dailyPayout", effect.dailyPayoutBefore, effect.dailyPayoutAfter],
+                  ] as const
+                ).map(([k, a, b]) => (
+                  <tr key={k}>
+                    <td className="px-3 py-2">{t(k)}</td>
+                    <td className="num px-3 py-2 text-right">{f.eur(a)}</td>
+                    <td className="num px-3 py-2 text-right font-medium">{f.eur(b)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
             <BuildUp effect={effect} today={p.today} />
           </div>
         ) : null}

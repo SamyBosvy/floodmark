@@ -4,9 +4,9 @@ A merchant-risk desk for a payments company. It answers one question:
 
 > If a merchant collapsed or was flooded with chargebacks today, how much would we lose, and what should we do about it?
 
-**[Open the app](https://floodmark.samybosvy.com)** (the demo needs no account) · **[Case study](https://floodmark.samybosvy.com/about)**
+*The live app is paused for now. The one-minute demo below shows it.*
 
-[![Watch the one-minute demo](public/floodmark-demo.jpg)](https://floodmark.samybosvy.com/floodmark-demo.mp4)
+[![Watch the one-minute demo](public/floodmark-demo.jpg)](public/floodmark-demo.mp4)
 
 *One-minute demo, no sound. Click the picture to play it.*
 

@@ -6,7 +6,7 @@ A merchant-risk desk for a payments company. It answers one question:
 
 **[Open the app](https://floodmark.samybosvy.com)** (the demo needs no account) · **[Case study](https://floodmark.samybosvy.com/about)**
 
-[![Watch the one-minute demo](public/floodmark-demo.jpg)](https://floodmark.samybosvy.com/floodmark-demo.mp4)
+[![Watch the one-minute demo](public/floodmark-demo.jpg)](public/floodmark-demo.mp4)
 
 *One-minute demo, no sound. Click the picture to play it.*
 
@@ -28,6 +28,15 @@ Fjord Getaways sells trips online and takes payment weeks before anyone travels.
 An analyst's draft asks for a €43,200 reserve. It rests on data that is 11 days old, so the desk refuses it, says why, and offers today's figure: €54,000.
 
 ## What it does
+
+- **Exposure:** the money at risk for each merchant, and how much of it the reserve covers
+- **Insolvency drill:** a merchant fails today; see what each earlier decision would have prevented
+- **Reserve and limit calculator:** before and after, with the date the reserve is really full
+- **Dispute desk:** Visa and Mastercard reason codes, evidence checklists and time limits
+- **Credit reviews, scam alerts and account closures**, each with two people involved
+
+<details>
+<summary><b>Full feature list</b> (21 features)</summary>
 
 - **Exposure:** the money at risk for each merchant, and how much of it the reserve covers.
 - **Insolvency drill:** a merchant fails today, stops delivering, is hit by card testing or has a holiday spike. The drill shows what each earlier decision would have prevented. You can also set your own scenario, compare two side by side, and share the result as an image, a PDF or a link.
@@ -51,7 +60,26 @@ An analyst's draft asks for a €43,200 reserve. It rests on data that is 11 day
 - **Score model:** eight factors in a readable points table, not machine learning.
 - **SQL library:** five read-only queries, each with its question and its live result.
 
+</details>
+
 The interface is in English and French, and is designed for a laptop or desktop screen. A public demo needs no account. Visitors can play each role, propose and approve; their changes stay in the browser tab and never reach the database. A three-step tour shows each role around, and Ctrl K searches the whole desk.
+
+## How it works
+
+```mermaid
+flowchart TD
+    A[Sales, refunds, disputes<br/>and deliveries] --> B[Exposure: what we would lose today]
+    B --> C[Analyst proposes a reserve,<br/>delay, limit or closure]
+    AI[AI draft memo<br/>every figure checked against its source] -.->|text only| C
+    C --> D{Is the data 7 days old or less?}
+    D -->|No| X[Refused, with the reason<br/>and today's figure]
+    D -->|Yes| E{A different person approves}
+    E -->|Refused| L
+    E -->|Approved| F[Decision recorded]
+    F & X --> L[(Append-only audit log)]
+```
+
+In words: the desk works out what could be lost, one person proposes a measure, stale data is refused, a second person approves, and every step and refusal is logged.
 
 ## Controls
 
@@ -66,7 +94,15 @@ The interface is in English and French, and is designed for a laptop or desktop 
 
 **AI drafts text only.** It never sets a score, a reserve or a decision. Every sentence must cite its source, and each amount, percentage and delivery time is compared with what that source held when the draft was written. A true citation next to a wrong figure is refused. A memo is locked once its decision is submitted.
 
-## How it is built
+## Testing
+
+319 automated tests (Vitest) cover the risk formulas, the decision rules, the seed data and the screens. Another 41 need a local PostgreSQL database and are skipped without one.
+
+## How I built this
+
+I chose the problem, the controls and which features went in. I built it with [Lovable](https://lovable.dev), an AI app builder, so some commits show Lovable's bot as the author. The engineering rules every change has to follow are in [`AGENTS.md`](AGENTS.md).
+
+## Under the hood
 
 TypeScript, React 19 and TanStack Start, with PostgreSQL (row-level security) hosted in the EU on Lovable Cloud.
 
@@ -84,8 +120,6 @@ bun install
 bun run test     # formulas, seed data and screens
 bun run dev
 ```
-
-The database tests also need a local PostgreSQL and are skipped without one.
 
 ## Limits
 
